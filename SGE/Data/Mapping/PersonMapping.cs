@@ -15,6 +15,11 @@ namespace SGE.Data.Mapping
     {
         public void Register(TypeAdapterConfig config)
         {
+            // Profesores para elegir (por ejemplo, en un préstamo sin reserva)
+            config.NewConfig<Professor, PersonOptionDto>()
+                .Map(dest => dest.Id, src => src.PersonId)
+                .Map(dest => dest.Name, src => src.Surname + ", " + src.Name);
+
             config.NewConfig<Person, EducationalEmailStatusDto>()
                 .Map(dest => dest.Shift, src => src is Student ? (TypeShifts?)((Student)src).Shift : null)
                 .Map(dest => dest.SchoolYear, src => src is Student ? ((Student)src).SchoolYear : null)

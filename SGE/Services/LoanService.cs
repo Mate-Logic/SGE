@@ -1,200 +1,256 @@
 using Mapster;
 using MapsterMapper;
-using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan;
 using Microsoft.AspNetCore.Components.Authorization;
-using SGE.Data.Models.PhysicalObjects;
-using SGE.Data.Models.Personal;
 using Microsoft.EntityFrameworkCore;
+using SGE.Data;
 using SGE.Data.DTOs;
 using SGE.Data.Enums;
-using System.Security.Claims;
-using SGE.Data;
-
-using SGE.Shared;
+using SGE.Data.Models.PhysicalObjects;
+using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan;
 
 namespace SGE.Services
 {
+    /// <summary>
+    /// Préstamos del lado del profesor (reservar, ver los suyos, cancelar) y consultas comunes
+    /// (detalle con el historial). La entrega, los cambios y las devoluciones están en LoanDeskService.
+    /// </summary>
     public interface ILoanService
     {
-        Task<List<LoanDto>> GetLoanList(TypeLoan typeLoan);
-        /// <summary>
-        /// Ids de las netbooks u objetos ya prestados ese día (préstamos sin devolver, de cualquier profesor),
-        /// para ofrecer solo los disponibles.
-        /// </summary>
-        Task<List<int>> GetBorrowedAssetIds(TypeLoan typeLoan, DateOnly date);
-        /// <summary>Pide un préstamo de netbooks a nombre del usuario conectado.</summary>
-        Task RequestNetbookLoan(LoanRequestDto request);
-        /// <summary>Pide un préstamo de objetos a nombre del usuario conectado.</summary>
-        Task RequestItemLoan(LoanRequestDto request);
-        Task<LoanDetailsDto> GetLoanDetails(int Id);
-        Task<LoanStatus?> UpdateStatus(int Id, LoanStatus status);
-        Task CancelLoan(int Id);
+        /// <summary>Préstamos recientes y futuros: el profesor ve los suyos; EMATP y directivos, todos.</summary>
+        Task<List<LoanDto>> GetLoansAsync();
+        /// <summary>Netbooks libres en un horario (las que funcionan, menos las reservadas en horarios que se superponen).</summary>
+        Task<NetbookAvailabilityDto> GetNetbookAvailabilityAsync(DateOnly date, TimeOnly start, TimeOnly finish);
+        /// <summary>Reserva una cantidad de netbooks a nombre del profesor conectado.</summary>
+        Task<OperationResult> ReserveNetbooksAsync(LoanReservationDto reservation);
+        /// <summary>Objetos que se pueden prestar, con su disponibilidad en el horario.</summary>
+        Task<List<LoanableItemDto>> GetLoanableItemsAsync(DateOnly date, TimeOnly start, TimeOnly finish);
+        /// <summary>Reserva objetos concretos a nombre del profesor conectado.</summary>
+        Task<OperationResult> ReserveItemsAsync(LoanReservationDto reservation);
+        /// <summary>Cancela una reserva (la cancela quien la hizo o el EMATP que la gestiona).</summary>
+        Task<OperationResult> CancelAsync(int loanId);
+        /// <summary>Detalle del préstamo con sus netbooks u objetos y todo su historial.</summary>
+        Task<LoanDetailsDto> GetLoanDetailsAsync(int loanId);
     }
 
-    public class LoanService : ILoanService
+    public class LoanService(SGEDbContext context, IMapper mapper, AuthenticationStateProvider authenticationStateProvider) : ILoanService
     {
-        private readonly AuthenticationStateProvider _authenticationStateProvider;
-        private readonly SGEDbContext _context;
-        private readonly IMapper _mapper;
+        /// <summary>Cuántos días hacia atrás muestra la lista de préstamos</summary>
+        private const int HistoryDays = 60;
 
-        public LoanService(SGEDbContext context, AuthenticationStateProvider authenticationStateProvider, IMapper mapper)
+        public async Task<List<LoanDto>> GetLoansAsync()
         {
-            _context = context;
-            _authenticationStateProvider = authenticationStateProvider;
-            _mapper = mapper;
-        }
-        public async Task RequestNetbookLoan(LoanRequestDto request)
-        {
-            // Fecha, horas y curso coinciden por nombre (Data/Mapping/LoanMapping)
-            NetbookLoan loan = _mapper.Map<NetbookLoan>(request);
-            await SetNewLoanData(loan);
+            var user = await LoanUser.FromAsync(authenticationStateProvider);
+            var from = Today.AddDays(-HistoryDays);
 
-            loan.Netbooks = await _context.Computers
-                .OfType<Netbook>()
-                .Where(n => request.AssetIds.Contains(n.Id))
+            var loans = await context.Loans.AsNoTracking()
+                .Where(l => l.RequiredDate >= from)
+                .Where(l => user.CanSeeAllLoans || l.ProfessorId == user.Id)
+                .OrderByDescending(l => l.RequiredDate).ThenByDescending(l => l.StartTime)
+                .ProjectToType<LoanDto>(mapper.Config)
                 .ToListAsync();
-            if (loan.RequiredDate == DateOnly.FromDateTime(DateTime.Now))
-                loan.Netbooks.ForEach(n => n.IsAvailable = false);
-
-            _context.Loans.Add(loan);
-            await _context.SaveChangesAsync();
-        }
-        public async Task RequestItemLoan(LoanRequestDto request)
-        {
-            ItemLoan loan = _mapper.Map<ItemLoan>(request);
-            await SetNewLoanData(loan);
-
-            loan.Items = await _context.Items
-                .OfType<ReturnableItem>()
-                .Where(i => request.AssetIds.Contains(i.Id))
-                .ToListAsync();
-
-            _context.Loans.Add(loan);
-            await _context.SaveChangesAsync();
-        }
-        /// <summary>
-        /// Datos de un préstamo nuevo que no vienen del formulario: lo pide el usuario conectado,
-        /// ahora, y queda pendiente.
-        /// </summary>
-        private async Task SetNewLoanData(Loan loan)
-        {
-            var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
-            loan.ProfessorId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
-            loan.Status = LoanStatus.Pending;
-            loan.SubmitDate = DateTime.Now;
-        }
-        public async Task<LoanDetailsDto> GetLoanDetails(int id)
-        {
-            TypeLoan? type = await _context.Loans.AsNoTracking()
-                .Where(l => l.Id == id)
-                .Select(l => (TypeLoan?)l.Type)
-                .SingleOrDefaultAsync();
-
-            // El mapeo (Data/Mapping/LoanMapping) se traduce a la consulta: del profesor solo trae el nombre
-            LoanDetailsDto? loan = type switch
-            {
-                TypeLoan.NetbookLoan => await _context.Loans.AsNoTracking().OfType<NetbookLoan>()
-                    .Where(l => l.Id == id)
-                    .ProjectToType<LoanDetailsDto>(_mapper.Config)
-                    .SingleOrDefaultAsync(),
-                TypeLoan.ItemLoan => await _context.Loans.AsNoTracking().OfType<ItemLoan>()
-                    .Where(l => l.Id == id)
-                    .ProjectToType<LoanDetailsDto>(_mapper.Config)
-                    .SingleOrDefaultAsync(),
-                _ => null
-            };
-            if (loan == null)
-                throw new InvalidOperationException("No se encontró el Préstamo.");
-
-            // Sin repetidos (se hace en memoria: EF no traduce Distinct dentro de una colección proyectada)
-            loan.Assets = loan.Assets.Distinct().ToList();
-            return loan;
-        }
-        public async Task<List<LoanDto>> GetLoanList(TypeLoan typeLoan)
-        {
-            // Autenticación 
-            var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
-            var user = authState.User;
-            var personIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
-            // Un profesor solo ve sus préstamos
-            var onlyOwn = user.IsInRole(AppRoles.Profesor);
-
-            // El mapeo (Data/Mapping/LoanMapping) se traduce a la consulta, con los objetos de cada préstamo
-            List<LoanDto> loans = typeLoan switch
-            {
-                TypeLoan.NetbookLoan => await _context.Loans.AsNoTracking().OfType<NetbookLoan>()
-                    .Where(l => !onlyOwn || l.ProfessorId == personIdClaim)
-                    .ProjectToType<LoanDto>(_mapper.Config)
-                    .ToListAsync(),
-                TypeLoan.ItemLoan => await _context.Loans.AsNoTracking().OfType<ItemLoan>()
-                    .Where(l => !onlyOwn || l.ProfessorId == personIdClaim)
-                    .ProjectToType<LoanDto>(_mapper.Config)
-                    .ToListAsync(),
-                _ => new()
-            };
-
-            // Sin repetidos (se hace en memoria: EF no traduce Distinct dentro de una colección proyectada)
-            foreach (var loan in loans)
-            {
-                loan.Assets = loan.Assets.Distinct().ToList();
-                loan.ItemOrientationIds = loan.ItemOrientationIds.Distinct().ToList();
-            }
+            loans.ForEach(SetTimeFlags);
             return loans;
         }
-        public async Task<List<int>> GetBorrowedAssetIds(TypeLoan typeLoan, DateOnly date)
+
+        public async Task<NetbookAvailabilityDto> GetNetbookAvailabilityAsync(DateOnly date, TimeOnly start, TimeOnly finish)
         {
-            // Solo los ids, filtrados por fecha y estado en la consulta (antes se traían todos los préstamos)
-            return typeLoan switch
-            {
-                TypeLoan.NetbookLoan => await _context.Loans.AsNoTracking().OfType<NetbookLoan>()
-                    .Where(l => l.RequiredDate == date && l.Status != LoanStatus.Returned)
-                    .SelectMany(l => l.Netbooks.Select(n => n.Id))
-                    .Distinct()
-                    .ToListAsync(),
-                TypeLoan.ItemLoan => await _context.Loans.AsNoTracking().OfType<ItemLoan>()
-                    .Where(l => l.RequiredDate == date && l.Status != LoanStatus.Returned)
-                    .SelectMany(l => l.Items.Select(i => i.Id))
-                    .Distinct()
-                    .ToListAsync(),
-                _ => new()
-            };
+            // Netbooks que funcionan (las que tienen fallas o están en mantenimiento no se prestan)
+            var total = await context.Computers.OfType<Netbook>()
+                .CountAsync(n => n.Status == ComputerStatus.Operativo);
+
+            // Reservas de ese día cuyo horario se superpone
+            var reserved = await context.Loans.OfType<NetbookLoan>()
+                .Where(l => l.Status == LoanStatus.Pending && l.RequiredDate == date
+                    && l.StartTime < finish && start < l.FinishTime)
+                .SumAsync(l => l.Quantity ?? 0);
+
+            // Hoy, además, las que están afuera (de cualquier préstamo, incluidas las atrasadas)
+            var outNow = date == Today
+                ? await context.LoanAssets.CountAsync(a => a.NetbookId != null && a.DeliveredAt != null
+                    && a.ReturnedAt == null && a.Netbook!.Status == ComputerStatus.Operativo)
+                : 0;
+
+            return new NetbookAvailabilityDto { Total = total, Available = Math.Max(0, total - reserved - outNow) };
         }
-        public async Task<LoanStatus?> UpdateStatus(int Id, LoanStatus status )
+
+        public async Task<OperationResult> ReserveNetbooksAsync(LoanReservationDto reservation)
         {
-            Loan? loan = await _context.Loans.FirstOrDefaultAsync(l => l.Id == Id);
+            var user = await LoanUser.FromAsync(authenticationStateProvider);
+            if (!user.IsProfessor || user.Id is null)
+                return OperationResult.Fail("Solo los profesores pueden reservar.");
+            if (ValidateSchedule(reservation) is { } invalid)
+                return invalid;
+            if (reservation.Quantity < 1)
+                return OperationResult.Fail("Indicá cuántas netbooks necesitás.");
 
-            if (loan == null || loan.Status == status) return null;
+            var availability = await GetNetbookAvailabilityAsync(reservation.RequiredDate, reservation.StartTime, reservation.FinishTime);
+            if (reservation.Quantity > availability.Available)
+                return OperationResult.Fail(availability.Available == 0
+                    ? "No quedan netbooks libres en ese horario."
+                    : $"En ese horario quedan {availability.Available} netbooks libres.");
 
-            loan.Status = status;
+            var loan = mapper.Map<NetbookLoan>(reservation);
+            NewReservation(loan, user);
+            loan.Quantity = reservation.Quantity;
+            loan.Events.Add(Event(LoanEventType.Reserved, user,
+                $"{reservation.Quantity} netbooks · {reservation.StartTime:HH\\:mm} a {reservation.FinishTime:HH\\:mm} · {reservation.SchoolGrade}"));
 
-            if (status == LoanStatus.Returned && loan.RequiredDate == DateOnly.FromDateTime(DateTime.Now)
-                && loan is NetbookLoan netbookLoan)
-                await ReleaseNetbooks(netbookLoan);
-
-            await _context.SaveChangesAsync();
-            return loan.Status;
+            context.Loans.Add(loan);
+            await context.SaveChangesAsync();
+            return OperationResult.Ok();
         }
-        public async Task CancelLoan(int Id)
+
+        public async Task<List<LoanableItemDto>> GetLoanableItemsAsync(DateOnly date, TimeOnly start, TimeOnly finish)
         {
-            Loan? loan = await _context.Loans.FirstOrDefaultAsync(l => l.Id == Id);
+            var busyIds = await BusyItemIds(date, start, finish).ToListAsync();
 
-            if (loan == null) return;
-
-            if (loan is NetbookLoan netbookLoan && loan.RequiredDate == DateOnly.FromDateTime(DateTime.Now))
-                await ReleaseNetbooks(netbookLoan);
-
-            _context.Loans.Remove(loan);
-            await _context.SaveChangesAsync();
+            // Solo los objetos que se devuelven (los consumibles no se prestan)
+            // El mapeo (Data/Mapping/ItemMapping) se traduce a la consulta
+            var items = await context.Items.OfType<ReturnableItem>().AsNoTracking()
+                .OrderBy(i => i.Name)
+                .ProjectToType<LoanableItemDto>(mapper.Config)
+                .ToListAsync();
+            var busy = busyIds.ToHashSet();
+            items.ForEach(i => i.Available = !busy.Contains(i.Id));
+            return items;
         }
+
+        public async Task<OperationResult> ReserveItemsAsync(LoanReservationDto reservation)
+        {
+            var user = await LoanUser.FromAsync(authenticationStateProvider);
+            if (!user.IsProfessor || user.Id is null)
+                return OperationResult.Fail("Solo los profesores pueden reservar.");
+            if (ValidateSchedule(reservation) is { } invalid)
+                return invalid;
+            var ids = reservation.ItemIds.Distinct().ToList();
+            if (ids.Count == 0)
+                return OperationResult.Fail("Elegí los objetos que necesitás.");
+
+            var items = await context.Items.OfType<ReturnableItem>()
+                .Where(i => ids.Contains(i.Id))
+                .Select(i => new { i.Id, i.Name, i.Code })
+                .ToListAsync();
+            if (items.Count != ids.Count)
+                return OperationResult.Fail("Alguno de los objetos ya no existe o no se presta.");
+
+            var busy = await BusyItemIds(reservation.RequiredDate, reservation.StartTime, reservation.FinishTime)
+                .Where(id => ids.Contains(id)).ToListAsync();
+            if (busy.Count > 0)
+                return OperationResult.Fail("Alguno de los objetos ya está reservado o prestado en ese horario: "
+                    + string.Join(", ", items.Where(i => busy.Contains(i.Id)).Select(i => i.Name)));
+
+            var loan = mapper.Map<ItemLoan>(reservation);
+            NewReservation(loan, user);
+            loan.Assets = ids.Select(id => new LoanAsset { ItemId = id }).ToList();
+            loan.Events.Add(Event(LoanEventType.Reserved, user,
+                $"{string.Join(", ", items.Select(i => $"{i.Name} ({i.Code})"))} · {reservation.StartTime:HH\\:mm} a {reservation.FinishTime:HH\\:mm} · {reservation.SchoolGrade}"));
+
+            context.Loans.Add(loan);
+            await context.SaveChangesAsync();
+            return OperationResult.Ok();
+        }
+
+        public async Task<OperationResult> CancelAsync(int loanId)
+        {
+            var user = await LoanUser.FromAsync(authenticationStateProvider);
+            var loan = await context.Loans.FirstOrDefaultAsync(l => l.Id == loanId);
+            if (loan is null)
+                return OperationResult.Fail("El préstamo ya no existe.");
+            if (loan.Status != LoanStatus.Pending)
+                return OperationResult.Fail("Solo se pueden cancelar las reservas que todavía no se entregaron.");
+
+            var isOwner = loan.ProfessorId == user.Id;
+            var manages = loan is NetbookLoan ? user.ManagesNetbooks
+                : user.CanManageItems(await context.LoanAssets.Where(a => a.LoanId == loanId && a.Item != null)
+                    .Select(a => a.Item!.OrientationId).ToListAsync());
+            if (!isOwner && !manages)
+                return OperationResult.Fail("No podés cancelar este préstamo.");
+
+            loan.Status = LoanStatus.Cancelled;
+            context.LoanEvents.Add(Event(LoanEventType.Cancelled, user, null, loanId));
+            await context.SaveChangesAsync();
+            return OperationResult.Ok();
+        }
+
+        public async Task<LoanDetailsDto> GetLoanDetailsAsync(int loanId)
+        {
+            var user = await LoanUser.FromAsync(authenticationStateProvider);
+
+            // El mapeo (Data/Mapping/LoanMapping) se traduce a la consulta, con netbooks u objetos e historial
+            var details = await context.Loans.AsNoTracking()
+                .Where(l => l.Id == loanId && (user.CanSeeAllLoans || l.ProfessorId == user.Id))
+                .ProjectToType<LoanDetailsDto>(mapper.Config)
+                .SingleOrDefaultAsync()
+                ?? throw new InvalidOperationException("No se encontró el préstamo.");
+
+            // En orden: netbooks u objetos como se agregaron; historial por fecha
+            details.Assets = details.Assets.OrderBy(a => a.Id).ToList();
+            details.Events = details.Events.OrderBy(e => e.At).ToList();
+            details.IsOverdue = details.Status == LoanStatus.Busy && IsPast(details.RequiredDate, details.FinishTime)
+                && details.Assets.Any(a => a.DeliveredAt != null && a.ReturnedAt == null);
+            return details;
+        }
+
+        // ---------- Auxiliares ----------
+
+        private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+
+        /// <summary>Si ya pasó ese día y hora</summary>
+        internal static bool IsPast(DateOnly date, TimeOnly time) =>
+            date < Today || (date == Today && time < TimeOnly.FromDateTime(DateTime.Now));
+
+        /// <summary>Atrasado (entregado y vencido) o sin retirar (reservado y vencido)</summary>
+        internal static void SetTimeFlags(LoanDto loan)
+        {
+            var past = IsPast(loan.RequiredDate, loan.FinishTime);
+            loan.IsOverdue = past && loan.Status == LoanStatus.Busy && loan.DeliveredCount > loan.ReturnedCount;
+            loan.IsExpired = past && loan.Status == LoanStatus.Pending;
+        }
+
+        private static OperationResult? ValidateSchedule(LoanReservationDto reservation)
+        {
+            if (reservation.FinishTime <= reservation.StartTime)
+                return OperationResult.Fail("La hora de devolución tiene que ser posterior a la de inicio.");
+            if (IsPast(reservation.RequiredDate, reservation.FinishTime))
+                return OperationResult.Fail("El horario elegido ya pasó.");
+            if (string.IsNullOrWhiteSpace(reservation.SchoolGrade))
+                return OperationResult.Fail("Indicá el curso.");
+            return null;
+        }
+
         /// <summary>
-        /// Vuelve a dejar disponibles las netbooks del préstamo. Las carga solo cuando hace falta
-        /// (antes no se cargaban, así que nunca se liberaban).
+        /// Objetos ocupados en ese horario: reservados o entregados en préstamos que se superponen, y (si
+        /// es hoy) los que están afuera.
         /// </summary>
-        private async Task ReleaseNetbooks(NetbookLoan loan)
+        private IQueryable<int> BusyItemIds(DateOnly date, TimeOnly start, TimeOnly finish)
         {
-            await _context.Entry(loan).Collection(l => l.Netbooks).LoadAsync();
-            loan.Netbooks.ForEach(n => n.IsAvailable = true);
+            var today = date == Today;
+            return context.LoanAssets
+                .Where(a => a.ItemId != null && a.ReturnedAt == null
+                    && (((a.Loan.Status == LoanStatus.Pending || a.Loan.Status == LoanStatus.Busy)
+                            && a.Loan.RequiredDate == date && a.Loan.StartTime < finish && start < a.Loan.FinishTime)
+                        || (today && a.DeliveredAt != null)))
+                .Select(a => a.ItemId!.Value)
+                .Distinct();
         }
+
+        private static void NewReservation(Loan loan, LoanUser user)
+        {
+            loan.ProfessorId = user.Id!;
+            loan.Status = LoanStatus.Pending;
+            loan.SubmitDate = DateTime.Now;
+            loan.SchoolGrade = loan.SchoolGrade?.Trim();
+        }
+
+        internal static LoanEvent Event(LoanEventType type, LoanUser user, string? detail, int loanId = 0, int? requestId = null) => new()
+        {
+            LoanId = loanId,
+            Type = type,
+            At = DateTime.Now,
+            PerformedById = user.Id,
+            PerformedByName = user.Name,
+            Detail = detail,
+            RequestId = requestId
+        };
     }
 }

@@ -7,6 +7,7 @@
 @inject IOrientationService OrientationService
 @inject NavigationManager NavigationManager
 @inject IMapper Mapper
+@inject IMessageService message
 
 <style>
     .template {
@@ -170,7 +171,15 @@
     //Metodo para Borrar Objetos
     private async Task DelItem(int ID)
     {
-        await ItemService.DeleteItem(ID);
+        try
+        {
+            await ItemService.DeleteItem(ID);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await message.ErrorAsync(ex.Message);
+            return;
+        }
         await OnInitializedAsync();
     }
 

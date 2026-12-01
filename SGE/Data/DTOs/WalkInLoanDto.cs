@@ -1,12 +1,11 @@
 namespace SGE.Data.DTOs
 {
     /// <summary>
-    /// Pedido de un préstamo de netbooks u objetos. El profesor lo pone el servicio.
+    /// Préstamo en el momento, sin reserva: se entrega ya.
     /// </summary>
-    public class LoanRequestDto
+    public class WalkInLoanDto
     {
-        public DateOnly RequiredDate { get; set; }
-        public TimeOnly StartTime { get; set; }
+        public string? ProfessorId { get; set; }
         public TimeOnly FinishTime { get; set; }
         public string? SchoolGrade { get; set; }
         public List<int> AssetIds { get; set; } = new();

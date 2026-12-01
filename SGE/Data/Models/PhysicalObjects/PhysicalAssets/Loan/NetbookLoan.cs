@@ -1,16 +1,9 @@
-﻿using Microsoft.EntityFrameworkCore.Metadata.Internal;
-using SGE.Data.Models.Personal;
-using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan;
-using System.ComponentModel.DataAnnotations.Schema;
-
-namespace SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan
+﻿namespace SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan
 {
+    /// <summary>
+    /// Préstamo de netbooks: se reserva una cantidad y las netbooks se eligen al entregarlo.
+    /// </summary>
     public class NetbookLoan : Loan
     {
-
-        /// <summary>
-        /// Relacion Con Netbooks (Obligatoria)
-        /// </summary>
-        public List<Netbook> Netbooks { get; set; } = null!;
     }
 }

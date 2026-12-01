@@ -1,0 +1,65 @@
+@using SGE.Data.ViewModels
+@using SGE.Services
+@inject ILoanDeskService LoanDesk
+@inject IMessageService message
+@inject IMapper Mapper
+
+<p>Marcá las que volvieron con un problema y describilo@(IsNetbook ? ": se crea un reporte de fallo y la netbook queda «con fallas»." : ".")</p>
+@foreach (var row in rows)
+{
+    <div style="padding: 8px 0; border-bottom: 1px solid #f0f0f0;">
+        <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center">
+            <span><b>@row.Name</b> <span style="color: #888;">· @row.ProfessorName · @row.SchoolGrade</span></span>
+            <Checkbox @bind-Value="row.Return.HasProblem">Volvió con un problema</Checkbox>
+        </Flex>
+        @if (row.Return.HasProblem)
+        {
+            <Input @bind-Value="row.Return.ProblemDescription" Placeholder="¿Qué problema tiene?" Style="margin-top: 6px;" />
+        }
+    </div>
+}
+<Button Type="ButtonType.Primary" Loading="saving" OnClick="Save" Style="margin-top: 16px;">
+    Registrar devolución (@rows.Count)
+</Button>
+
+@code {
+    [Parameter] public List<OutAssetViewModel> SelectedAssets { get; set; } = new();
+    [Parameter] public bool IsNetbook { get; set; }
+    [Parameter] public EventCallback<bool> OnClose { get; set; }
+
+    private List<Row> rows = new();
+    private bool saving;
+
+    private sealed class Row
+    {
+        public string Name { get; init; } = string.Empty;
+        public string ProfessorName { get; init; } = string.Empty;
+        public string? SchoolGrade { get; init; }
+        public ReturnAssetViewModel Return { get; init; } = new();
+    }
+
+    protected override void OnParametersSet()
+    {
+        rows = SelectedAssets.Select(a => new Row
+        {
+            Name = a.Name,
+            ProfessorName = a.ProfessorName,
+            SchoolGrade = a.SchoolGrade,
+            Return = new ReturnAssetViewModel { LoanAssetId = a.AssetId }
+        }).ToList();
+    }
+
+    private async Task Save()
+    {
+        saving = true;
+        var result = await LoanDesk.ReturnAsync(Mapper.Map<List<ReturnAssetDto>>(rows.Select(r => r.Return).ToList()));
+        saving = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo registrar la devolución.");
+            return;
+        }
+        await message.SuccessAsync("Devolución registrada.");
+        await OnClose.InvokeAsync(true);
+    }
+}

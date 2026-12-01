@@ -33,6 +33,8 @@ namespace SGE.Data
 
         // Tablas (Reportes / Planillas)
         public DbSet<Loan> Loans { get; set; }
+        public DbSet<LoanAsset> LoanAssets { get; set; }
+        public DbSet<LoanEvent> LoanEvents { get; set; }
         public DbSet<RequestEMATP> ComputerRequests { get; set; }
 
         // Tablas Asistencia
@@ -151,23 +153,29 @@ namespace SGE.Data
                 .HasForeignKey(d => d.LocationId)
                 .OnDelete(DeleteBehavior.SetNull);
 
-            // Foraneas n:n con una tabla intermedia implícita
+            // Préstamos: netbooks u objetos prestados (LoanAsset) y su historial (LoanEvent)
 
-            modelBuilder.Entity<NetbookLoan>()
-                .HasMany(l => l.Netbooks)
-                .WithMany(n => n.Loans)
-                .UsingEntity<Dictionary<string, object>>(
-                    "Netbook_NetbookLoan",
-                    j => j.HasOne<Netbook>().WithMany().HasForeignKey("Netbookid"),
-                    j => j.HasOne<NetbookLoan>().WithMany().HasForeignKey("LoanId"));
+            modelBuilder.Entity<LoanAsset>(asset =>
+            {
+                asset.HasOne(a => a.Loan).WithMany(l => l.Assets).HasForeignKey(a => a.LoanId).OnDelete(DeleteBehavior.Cascade);
+                asset.HasOne(a => a.Netbook).WithMany(n => n.LoanAssets).HasForeignKey(a => a.NetbookId).OnDelete(DeleteBehavior.Restrict);
+                asset.HasOne(a => a.Item).WithMany(i => i.LoanAssets).HasForeignKey(a => a.ItemId).OnDelete(DeleteBehavior.Restrict);
+                asset.HasOne(a => a.Request).WithMany().HasForeignKey(a => a.RequestId).OnDelete(DeleteBehavior.SetNull);
+                asset.Property(a => a.ReturnReason).HasConversion<int>();
+                // Para saber rápido qué está afuera
+                asset.HasIndex(a => new { a.NetbookId, a.ReturnedAt });
+                asset.HasIndex(a => new { a.ItemId, a.ReturnedAt });
+            });
 
-            modelBuilder.Entity<ItemLoan>()
-                .HasMany(l => l.Items)
-                .WithMany(n => n.Loans)
-                .UsingEntity<Dictionary<string, object>>(
-                    "Item_ItemLoan",
-                    j => j.HasOne<ReturnableItem>().WithMany().HasForeignKey("ItemId"),
-                    j => j.HasOne<ItemLoan>().WithMany().HasForeignKey("LoanId"));
+            modelBuilder.Entity<LoanEvent>(loanEvent =>
+            {
+                loanEvent.HasOne(e => e.Loan).WithMany(l => l.Events).HasForeignKey(e => e.LoanId).OnDelete(DeleteBehavior.Cascade);
+                loanEvent.HasOne(e => e.Request).WithMany().HasForeignKey(e => e.RequestId).OnDelete(DeleteBehavior.SetNull);
+                loanEvent.Property(e => e.Type).HasConversion<int>();
+            });
+
+            // Para buscar los préstamos de un día
+            modelBuilder.Entity<Loan>().HasIndex(l => new { l.RequiredDate, l.Status });
 
             // Enums
 

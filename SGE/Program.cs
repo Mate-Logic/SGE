@@ -122,6 +122,7 @@ namespace SGE
             builder.Services.AddScoped<IImageService, ImageService>();
             builder.Services.AddScoped<ICategoryService, CategoryService>();
             builder.Services.AddScoped<ILoanService, LoanService>();
+            builder.Services.AddScoped<ILoanDeskService, LoanDeskService>();
             builder.Services.AddScoped<ISchoolEnrollmentService, SchoolEnrollmentService>();
             builder.Services.AddScoped<ISchoolSettingsService, SchoolSettingsService>();
             builder.Services.AddScoped<IEducationalEmailService, EducationalEmailService>();

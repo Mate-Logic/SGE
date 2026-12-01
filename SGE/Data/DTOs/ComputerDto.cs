@@ -12,5 +12,8 @@ namespace SGE.Data.DTOs
         public ComputerStatus Status { get; set; }
         public string? DeviceName { get; set; }
         public string? OperatingSystem { get; set; }
+        /// <summary>Computadora de escritorio: salón donde está</summary>
+        public string? LocationName { get; set; }
+        public int? LocationId { get; set; }
     }
 }

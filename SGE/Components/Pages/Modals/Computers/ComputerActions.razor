@@ -1,0 +1,62 @@
+@using SGE.Services
+@inject IComputerService ComputerService
+@inject IMessageService message
+
+<Space Wrap>
+    <SpaceItem>
+        <Button Size="ButtonSize.Small" OnClick="() => visDetails = true"><Icon Type="desktop" /> Detalles</Button>
+    </SpaceItem>
+    <SpaceItem>
+        <Button Size="ButtonSize.Small" OnClick="() => visEdit = true"><Icon Type="edit" /> Editar</Button>
+    </SpaceItem>
+    @ChildContent
+    <SpaceItem>
+        <Popconfirm Title="¿Eliminar esta computadora?" OnConfirm="Delete" OkText="Sí" CancelText="No">
+            <Button Size="ButtonSize.Small" Danger><Icon Type="delete" /></Button>
+        </Popconfirm>
+    </SpaceItem>
+</Space>
+
+@if (visDetails)
+{
+    <Modal Visible="true" Footer="null" OnCancel="() => visDetails = false">
+        <DetailsComputer ID="Id" />
+    </Modal>
+}
+@if (visEdit)
+{
+    <Modal Visible="true" Footer="null" OnCancel="() => visEdit = false">
+        <EditComputer ID="Id" OnClose="CloseEdit" />
+    </Modal>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+    /// <summary>Acciones extra (por ejemplo, el historial de una netbook)</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool visDetails;
+    private bool visEdit;
+
+    private async Task CloseEdit(bool saved)
+    {
+        visEdit = false;
+        if (saved) await OnChanged.InvokeAsync();
+    }
+
+    private async Task Delete()
+    {
+        try
+        {
+            await ComputerService.DelComputer(Id);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await message.ErrorAsync(ex.Message);
+            return;
+        }
+        await message.SuccessAsync("Computadora eliminada.");
+        await OnChanged.InvokeAsync();
+    }
+}

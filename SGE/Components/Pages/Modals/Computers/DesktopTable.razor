@@ -1,0 +1,69 @@
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Services
+@inject IComputerService ComputerService
+@inject IMessageService message
+@inject IMapper Mapper
+
+<Table TItem="ComputerViewModel" DataSource="@Filtered" Loading="loading" PageSize="10" Responsive>
+    <TitleTemplate>
+        <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
+            <Select TItem="string" TItemValue="string" @bind-Value="areaFilter" Style="width: 240px;">
+                <SelectOptions>
+                    <SelectOption TItem="string" TItemValue="string" Value="@AllAreas" Label="Todos los salones" />
+                    @foreach (var area in Areas)
+                    {
+                        <SelectOption TItem="string" TItemValue="string" Value="@area" Label="@area" />
+                    }
+                </SelectOptions>
+            </Select>
+            <Button Type="ButtonType.Primary" OnClick="() => visAdd = true"><Icon Type="plus" /> Agregar</Button>
+        </Flex>
+    </TitleTemplate>
+    <ColumnDefinitions>
+        <PropertyColumn Title="Nombre" Property="@(c => c.DeviceName)" Sortable />
+        <PropertyColumn Title="Salón" Property="@(c => c.LocationName ?? "Sin especificar")" Sortable />
+        <PropertyColumn Title="Sistema operativo" Property="@(c => c.OperatingSystem)" Sortable />
+        <Column Title="Estado" TData="string">
+            <Tag Color="@(context.Status == ComputerStatus.Operativo ? TagColor.Green : TagColor.Red)">@context.Status.GetDisplayName()</Tag>
+        </Column>
+        <ActionColumn Title="Acciones">
+            <ComputerActions Id="context.ID" OnChanged="Load" />
+        </ActionColumn>
+    </ColumnDefinitions>
+</Table>
+
+@if (visAdd)
+{
+    <Modal Visible="true" Footer="null" OnCancel="() => visAdd = false">
+        <AddComputer OnClose="CloseAdd" />
+    </Modal>
+}
+
+@code {
+    private const string AllAreas = "";
+    private List<ComputerViewModel> desktops = new();
+    private string areaFilter = AllAreas;
+    private bool loading = true;
+    private bool visAdd;
+
+    private IEnumerable<string> Areas => desktops.Select(d => d.LocationName ?? "Sin especificar").Distinct().OrderBy(a => a);
+    private IEnumerable<ComputerViewModel> Filtered => areaFilter == AllAreas
+        ? desktops
+        : desktops.Where(d => (d.LocationName ?? "Sin especificar") == areaFilter);
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        loading = true;
+        desktops = Mapper.Map<List<ComputerViewModel>>(await ComputerService.GetListComputerDevices(TypeComputer.Computer));
+        loading = false;
+    }
+
+    private async Task CloseAdd(bool saved)
+    {
+        visAdd = false;
+        if (saved) await Load();
+    }
+}

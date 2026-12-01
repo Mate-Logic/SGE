@@ -1,0 +1,63 @@
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Services
+@inject ILoanDeskService LoanDesk
+@inject IMapper Mapper
+
+@if (history is null)
+{
+    <Flex Justify="FlexJustify.Center"><Spin /></Flex>
+}
+else if (history.Count == 0)
+{
+    <Empty Description="@("Todavía no se prestó")" />
+}
+else
+{
+    <Timeline>
+        @foreach (var h in history)
+        {
+            <TimelineItem Color="@Color(h)">
+                <b>@h.RequiredDate.ToString("dd/MM/yyyy")</b> · @h.ProfessorName · @h.SchoolGrade
+                <div style="color: #666;">
+                    Entregada a las @h.DeliveredAt?.ToString("HH:mm")
+                    @if (h.ReturnedAt is { } returned)
+                    {
+                        <text> · @(h.WasSwapped ? "cambiada" : "devuelta") el @returned.ToString("dd/MM HH:mm")</text>
+                        @if (h.ReturnReason is { } reason && reason != LoanReturnReason.Normal)
+                        {
+                            <text> · @reason.GetDisplayName()</text>
+                        }
+                        @if (!string.IsNullOrEmpty(h.ReturnNote))
+                        {
+                            <text>: @h.ReturnNote</text>
+                        }
+                    }
+                    else
+                    {
+                        <text> · <b>todavía afuera</b></text>
+                    }
+                </div>
+                <a @onclick="() => OnOpenLoan.InvokeAsync(h.LoanId)">Ver el préstamo</a>
+            </TimelineItem>
+        }
+    </Timeline>
+}
+
+@code {
+    [Parameter] public int NetbookId { get; set; }
+    [Parameter] public EventCallback<int> OnOpenLoan { get; set; }
+
+    private List<NetbookHistoryViewModel>? history;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        history = Mapper.Map<List<NetbookHistoryViewModel>>(await LoanDesk.GetNetbookHistoryAsync(NetbookId));
+    }
+
+    private static string Color(NetbookHistoryViewModel h) =>
+        h.ReturnedAt is null ? "blue"
+        : h.ReturnReason == LoanReturnReason.Failure ? "red"
+        : h.WasSwapped ? "orange"
+        : "green";
+}

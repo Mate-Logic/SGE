@@ -1,0 +1,68 @@
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Services
+@inject ILoanDeskService LoanDesk
+@inject IMessageService message
+@inject IMapper Mapper
+
+<Form Model="@walkIn" OnFinish="OnFinish" Layout="FormLayout.Vertical">
+    <FormItem Label="Profesor">
+        <Select TItem="PersonOptionViewModel" TItemValue="string"
+                @bind-Value="walkIn.ProfessorId"
+                DataSource="@professors"
+                ItemLabel="@(p => p.Name)"
+                ItemValue="@(p => p.Id)"
+                Placeholder="Elegí el profesor"
+                EnableSearch />
+    </FormItem>
+    <FormItem Label="Curso">
+        <Input @bind-Value="walkIn.SchoolGrade" Placeholder="Ej.: 5.º B" />
+    </FormItem>
+    <FormItem Label="Se devuelve a las">
+        <TimePicker @bind-Value="walkIn.FinishTime" Format="HH:mm" AllowClear="false" />
+    </FormItem>
+    <FormItem Label="@(Type == TypeLoan.NetbookLoan ? "Netbooks" : "Objetos")">
+        <Select Mode="SelectMode.Multiple"
+                @bind-Values="@walkIn.AssetIds"
+                TItemValue="int"
+                TItem="AvailableAssetViewModel"
+                DataSource="@available"
+                ItemLabel="@(a => a.Name)"
+                ItemValue="@(a => a.Id)"
+                Placeholder="Elegí qué entregás"
+                EnableSearch />
+    </FormItem>
+    <FormItem>
+        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="saving">Entregar</Button>
+    </FormItem>
+</Form>
+
+@code {
+    [Parameter] public TypeLoan Type { get; set; }
+    [Parameter] public EventCallback<bool> OnClose { get; set; }
+
+    private WalkInLoanViewModel walkIn = new();
+    private List<PersonOptionViewModel> professors = new();
+    private List<AvailableAssetViewModel> available = new();
+    private bool saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        professors = Mapper.Map<List<PersonOptionViewModel>>(await LoanDesk.GetProfessorsAsync());
+        available = Mapper.Map<List<AvailableAssetViewModel>>(await LoanDesk.GetAvailableNowAsync(Type));
+    }
+
+    private async Task OnFinish()
+    {
+        saving = true;
+        var result = await LoanDesk.DeliverWalkInAsync(Type, Mapper.Map<WalkInLoanDto>(walkIn));
+        saving = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo prestar.");
+            return;
+        }
+        await message.SuccessAsync("Préstamo entregado.");
+        await OnClose.InvokeAsync(true);
+    }
+}

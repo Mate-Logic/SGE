@@ -1,0 +1,72 @@
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Services
+@inject ILoanDeskService LoanDesk
+@inject IMessageService message
+@inject IMapper Mapper
+
+<Form Model="@swap" OnFinish="Save" Layout="FormLayout.Vertical">
+    <FormItem Label="Motivo">
+        <Select TItem="LoanReturnReason" TItemValue="LoanReturnReason" @bind-Value="swap.Reason" DataSource="@reasons"
+                ItemLabel="@(r => r.GetDisplayName())" ItemValue="@(r => r)" />
+    </FormItem>
+    @if (swap.Reason == LoanReturnReason.MissingProgram)
+    {
+        <FormItem Label="¿Qué programa falta?" Help="Se crea una solicitud de instalación para esta netbook.">
+            <Input @bind-Value="swap.ProgramName" />
+        </FormItem>
+    }
+    else
+    {
+        <FormItem Label="@(swap.Reason == LoanReturnReason.Failure ? "Describí la falla" : "Observación")"
+                  Help="@(swap.Reason == LoanReturnReason.Failure && Type == TypeLoan.NetbookLoan ? "Se crea un reporte de fallo y la netbook queda «con fallas»." : null)">
+            <Input @bind-Value="swap.Note" />
+        </FormItem>
+    }
+    <FormItem Label="Se entrega en su lugar">
+        <Select TItem="AvailableAssetViewModel" TItemValue="int" @bind-Value="swap.ReplacementId" DataSource="@available"
+                ItemLabel="@(a => a.Name)" ItemValue="@(a => a.Id)" Placeholder="Elegí el reemplazo" EnableSearch />
+    </FormItem>
+    <FormItem>
+        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="saving">Cambiar</Button>
+    </FormItem>
+</Form>
+
+@code {
+    [Parameter] public OutAssetViewModel Asset { get; set; } = null!;
+    [Parameter] public TypeLoan Type { get; set; }
+    [Parameter] public EventCallback<bool> OnClose { get; set; }
+
+    private SwapAssetViewModel swap = new();
+    private List<AvailableAssetViewModel> available = new();
+    private List<LoanReturnReason> reasons = new();
+    private bool saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        reasons = Type == TypeLoan.NetbookLoan
+            ? new() { LoanReturnReason.NoBattery, LoanReturnReason.MissingProgram, LoanReturnReason.Failure, LoanReturnReason.Other }
+            : new() { LoanReturnReason.Failure, LoanReturnReason.Other };
+        swap = new SwapAssetViewModel { LoanAssetId = Asset.AssetId, Reason = reasons[0] };
+        available = Mapper.Map<List<AvailableAssetViewModel>>(await LoanDesk.GetAvailableNowAsync(Type));
+    }
+
+    private async Task Save()
+    {
+        if (swap.ReplacementId == 0)
+        {
+            await message.ErrorAsync("Elegí el reemplazo.");
+            return;
+        }
+        saving = true;
+        var result = await LoanDesk.SwapAsync(Mapper.Map<SwapAssetDto>(swap));
+        saving = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo hacer el cambio.");
+            return;
+        }
+        await message.SuccessAsync("Cambio registrado.");
+        await OnClose.InvokeAsync(true);
+    }
+}

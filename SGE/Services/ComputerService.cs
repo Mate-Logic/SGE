@@ -58,6 +58,9 @@ namespace SGE.Services
             Computer? computer = await _context.Computers.FindAsync(ID);
             if (computer == null)
                 throw new InvalidOperationException("No se encontró la Computadora.");
+            // El historial de préstamos se conserva: una netbook que ya se prestó no se borra
+            if (await _context.LoanAssets.AnyAsync(a => a.NetbookId == ID))
+                throw new InvalidOperationException("La netbook tiene préstamos registrados y no se puede eliminar. Cambiale el estado si ya no se usa.");
 
             _context.Computers.Remove(computer);
             await _context.SaveChangesAsync();
