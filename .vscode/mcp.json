@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "antdesign-docs": {
+      "type": "stdio",
+      "command": "dnx",
+      "args": [
+        "AntDesign.Docs.MCP@1.6.2",
+        "--yes"
+      ]
+    }
+  }
+}
