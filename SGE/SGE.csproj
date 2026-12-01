@@ -26,6 +26,10 @@
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
 		<PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="10.0.3" />
+		<!-- Dependencias transitivas de CodeGeneration.Design 10.0.3 fijadas a la versión corregida
+		     (GHSA-g4vj-cjjj-v7hg). Quitar cuando CodeGeneration.Design traiga una versión sin la vulnerabilidad. -->
+		<PackageReference Include="NuGet.Packaging" Version="6.12.5" />
+		<PackageReference Include="NuGet.Protocol" Version="6.12.5" />
 		<PackageReference Include="Microting.EntityFrameworkCore.MySql" Version="10.0.14" />
 		<PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
 	</ItemGroup>

@@ -137,14 +137,14 @@
     private List<SGE.Data.Models.Orientation> orientations = new();
 
     // Referencias
-    private Table<ItemViewModel> _table;
+    private Table<ItemViewModel>? _table;
 
     // Parámetro de Búsqueda
     string searchString = "";
 
     // Lista de Items
-    List<ItemViewModel?> Items = new();
-    List<ItemViewModel?> FilteredItems => FilterItems();
+    List<ItemViewModel> Items = new();
+    List<ItemViewModel> FilteredItems => FilterItems();
 
     //Id de Item seleccionado
     private int ItemSelID { get; set; }
@@ -205,13 +205,13 @@
     }
 
     // Método de filtrado
-    private List<ItemViewModel?> FilterItems()
+    private List<ItemViewModel> FilterItems()
     {
         var items = depotFilter switch
         {
             AllDepots => Items,
-            GeneralUse => Items.Where(item => item?.OrientationId is null).ToList(),
-            _ => Items.Where(item => item?.OrientationId?.ToString() == depotFilter).ToList()
+            GeneralUse => Items.Where(item => item.OrientationId is null).ToList(),
+            _ => Items.Where(item => item.OrientationId?.ToString() == depotFilter).ToList()
         };
 
         if (string.IsNullOrWhiteSpace(searchString))
@@ -219,7 +219,7 @@
 
         return items.Where(item =>
             item.Name.Contains(searchString, StringComparison.OrdinalIgnoreCase) ||
-            item.Category.Contains(searchString, StringComparison.OrdinalIgnoreCase) ||
+            (item.Category?.Contains(searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
             item.Code.Contains(searchString, StringComparison.OrdinalIgnoreCase)
         ).ToList();
     }

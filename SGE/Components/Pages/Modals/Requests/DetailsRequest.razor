@@ -69,7 +69,7 @@ else if (RequestSelect is StudentAccountRequest account)
         <p>Fecha estimada de terminación: </p> <DatePicker @bind-Value="@_estimatedCompletionDate" />
     }
     <br><br>
-    <Button Type="ButtonType.Primary" OnClick="() => UpdateRequestStatus(RequestSelect, ManualStatus)">Actualizar</Button>
+    <Button Type="ButtonType.Primary" OnClick="() => UpdateRequestStatus(ManualStatus)">Actualizar</Button>
 </div>
 
 @code {
@@ -83,15 +83,19 @@ else if (RequestSelect is StudentAccountRequest account)
     private DateTime? _estimatedCompletionDate;
     private RequestStatus ManualStatus { get; set; }
     private string? ComputerName { get; set; }
-    private RequestEMATP RequestSelect { get; set; } = null!;
+    // Null hasta que termina OnInitializedAsync (el primer renderizado ocurre antes)
+    private RequestEMATP? RequestSelect { get; set; }
 
     // Funciones
-    private async Task UpdateRequestStatus(RequestEMATP request, RequestStatus newStatus)
+    private async Task UpdateRequestStatus(RequestStatus newStatus)
     {
-        bool success = await RequestService.UpdateStatus(request.Id, newStatus);
+        if (RequestSelect is null)
+            return;
+
+        bool success = await RequestService.UpdateStatus(RequestSelect.Id, newStatus);
         if (success)
         {
-            request.Status = newStatus;
+            RequestSelect.Status = newStatus;
             await message.SuccessAsync("Estado actualizado correctamente");
         }
         else

@@ -70,7 +70,7 @@
 </style>
 
 <Layout Style="min-height: 100vh;">
-    <Sider Collapsible Theme="SiderTheme.Light" Width="250" Collapsed="@collapsed" OnCollapse="OnCollapse">
+    <Sider Collapsible Theme="SiderTheme.Light" Width="250" @bind-Collapsed="collapsed">
         <div class="logo-container">
             <img src="Images/System_Logo.webp" alt="Logo Sistema" class="logo-img" />
         </div>
@@ -164,11 +164,6 @@
 
 @code {
     private bool collapsed = true;
-
-    private void OnCollapse(bool collapsed)
-    {
-        this.collapsed = collapsed;
-    }
 
     private void Logout()
     {

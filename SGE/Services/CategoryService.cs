@@ -28,7 +28,7 @@ namespace SGE.Services
             if(typeCategory == TypeCategory.ItemCategory)
                 return await _context.Categories.AsNoTracking().OfType<ItemCategory>().Where(c => c.Name != null).Select(c => c.Name).Distinct().ToListAsync();
 
-            return null;
+            return new();
         }
         public async Task<Category?> SaveCategory(TypeCategory typeCategory, string name)
         {
