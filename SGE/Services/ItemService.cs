@@ -16,7 +16,7 @@ namespace SGE.Services
         /// Ítems del depósito de una orientación (los suyos y los de uso general, sin orientación).
         /// Con null devuelve los de todos los depósitos.
         /// </summary>
-        Task<List<ItemViewModel?>> GetListItems(int? depotOrientationId = null);
+        Task<List<ItemViewModel>> GetListItems(int? depotOrientationId = null);
         Task<Item?> SaveItem(Item Item);
         Task<ItemViewModel?> GetItemViewModel(int Id);
         Task DeleteItem(int ID);
@@ -55,17 +55,15 @@ namespace SGE.Services
             return item ?? throw new InvalidOperationException("No se encontró el Objeto.");
         }
 
-        public async Task<List<ItemViewModel?>> GetListItems(int? depotOrientationId = null)
+        public async Task<List<ItemViewModel>> GetListItems(int? depotOrientationId = null)
         {
             // Los ítems sin orientación son de uso general y aparecen en el depósito de todas las orientaciones
             // El mapeo (Data/Mapping/ItemMapping) se traduce a la consulta: categoría, imagen y orientación
             // vienen en la misma consulta (antes se hacía una consulta extra por cada ítem para la categoría)
-            List<ItemViewModel> items = await _context.Items.AsNoTracking()
+            return await _context.Items.AsNoTracking()
                 .Where(item => depotOrientationId == null || item.OrientationId == null || item.OrientationId == depotOrientationId)
                 .ProjectToType<ItemViewModel>(_mapper.Config)
                 .ToListAsync();
-
-            return items.ToList<ItemViewModel?>();
         }
 
         public async Task<Item?> SaveItem(Item save)

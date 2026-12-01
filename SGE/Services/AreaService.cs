@@ -40,10 +40,10 @@ namespace SGE.Services
                 if (save.Category != null){
                     AreaCategory? category = await _context.Categories
                         .OfType<AreaCategory>()
-                        .FirstOrDefaultAsync(v => v.Id == save.Category.Id);
+                        .FirstOrDefaultAsync(v => v.Id == save.Category.Id)
+                        ?? throw new InvalidOperationException("No se encontró la categoría.");
 
-                    if (category.Areas == null)
-                        category.Areas = new();
+                    category.Areas ??= new();
 
                     category.Areas.Add(save);
                     save.Category = category;
@@ -84,10 +84,10 @@ namespace SGE.Services
                 if (newArea.Category != null){
                     AreaCategory? category = await _context.Categories
                         .OfType<AreaCategory>()
-                        .FirstOrDefaultAsync(v => v.Id == newArea.Category.Id);
+                        .FirstOrDefaultAsync(v => v.Id == newArea.Category.Id)
+                        ?? throw new InvalidOperationException("No se encontró la categoría.");
 
-                    if (category.Areas == null)
-                        category.Areas = new();
+                    category.Areas ??= new();
 
                     category.Areas.Add(area);
                     area.Category = category;

@@ -17,9 +17,9 @@ namespace SGE.Services
         Task<bool> SaveRequest(RequestEMATP request);
         Task<bool> UpdateStatus(int Id, RequestStatus status);
         Task<bool> UpdateDate(int Id, DateTime estimated);
-        Task<RequestEMATP?> GetRequest(int Id);
+        Task<RequestEMATP> GetRequest(int Id);
         Task DelRequest(int Id);
-        Task<List<RequestViewModel?>> GetListRequests(bool? forManagement = false);
+        Task<List<RequestViewModel>> GetListRequests(bool? forManagement = false);
     }
 
     public class RequestService : IRequestService
@@ -37,22 +37,9 @@ namespace SGE.Services
             {
                 try
                 {
-                    if (request is FailureRequest failure)
-                    {
-                        failure.Professor = _context.People.OfType<Professor>().Where(p => p.PersonId == failure.ProfessorId).SingleOrDefault();
-                        failure.Computer = await _context.Computers.FindAsync(failure.ComputerId);
-                        _context.ComputerRequests.Add(failure);
-                    }
-                    if (request is InstallationRequest installation)
-                    {
-                        installation.Professor = _context.People.OfType<Professor>().Where(p => p.PersonId == installation.ProfessorId).SingleOrDefault();
-                        installation.Computer = await _context.Computers.FindAsync(installation.ComputerId);
-                        _context.ComputerRequests.Add(installation);
-                    }
-                    else
-                    {
-                        _context.ComputerRequests.Add(request);
-                    }
+                    // EF Core relaciona el profesor y el ordenador por sus claves foráneas
+                    // (ProfessorId y ComputerId), no hace falta cargar las entidades
+                    _context.ComputerRequests.Add(request);
 
                     if (request is RequestComputer requestComputer)
                         await UpdateComputerStatus(requestComputer.ComputerId);
@@ -68,7 +55,7 @@ namespace SGE.Services
             }
             return false;
         }
-        public async Task<RequestEMATP?> GetRequest(int Id)
+        public async Task<RequestEMATP> GetRequest(int Id)
         {
             RequestEMATP? request = await _context.ComputerRequests
                 .Where(r => r.Id == Id)
@@ -110,6 +97,9 @@ namespace SGE.Services
             try
             {
                 RequestEMATP? request = await _context.ComputerRequests.FindAsync(Id);
+                if (request == null)
+                    return false;
+
                 request.Status = status;
 
                 if (request is RequestComputer computerRequest)
@@ -130,7 +120,10 @@ namespace SGE.Services
         {
             try
             {
-                RequestEMATP request = await _context.ComputerRequests.FindAsync(Id);
+                RequestEMATP? request = await _context.ComputerRequests.FindAsync(Id);
+                if (request == null)
+                    return false;
+
                 request.RequestStartDate = DateTime.Now;
                 request.EstimatedCompletionDate = estimated;
                 await _context.SaveChangesAsync();
@@ -141,14 +134,14 @@ namespace SGE.Services
                 return false;
             }
         }
-        public async Task<List<RequestViewModel?>> GetListRequests(bool? forManagement = false)
+        public async Task<List<RequestViewModel>> GetListRequests(bool? forManagement = false)
         {
             // Autenticación 
             var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
             var user = authState.User;
             var personIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-            List<RequestViewModel?> requests = new();
+            List<RequestViewModel> requests = new();
 
             foreach (RequestEMATP i in await _context.ComputerRequests
                 .Where(e => e.Status != RequestStatus.Archivada)
@@ -180,7 +173,8 @@ namespace SGE.Services
             List<RequestComputer>? computerRequests = allRequests.OfType<RequestComputer>().Where(r => r.ComputerId == computerId).ToList();
             if (computerRequests == null || !computerRequests.Any())
             {
-                (await _context.Computers.FindAsync(computerId)).Status = ComputerStatus.Fallas;
+                var computer = await _context.Computers.FindAsync(computerId);
+                if (computer != null) computer.Status = ComputerStatus.Fallas;
                 return;
             }
             // Verificar el estado de las solicitudes

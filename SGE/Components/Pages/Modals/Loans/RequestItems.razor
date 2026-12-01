@@ -52,7 +52,7 @@
 
     // Variables
     private bool _disabledItems = true;
-    private List<ItemViewModel?> items = new();
+    private List<ItemViewModel> items = new();
     private ItemLoanVM itemLoanVM { get; set; } = new();
 
     // View Model
@@ -73,7 +73,7 @@
         DateOnly date = itemLoanVM.RequiredDate;
         // Quien pide el préstamo puede elegir objetos de cualquier depósito: la orientación solo
         // define qué EMATP lo gestiona
-        items = await ItemService.GetListItems() ?? new();
+        items = await ItemService.GetListItems();
 
         var borrowedItemNames = (await LoanService.GetLoanList(TypeLoan.ItemLoan))
             .Where(loan => loan.RequiredDate == date && loan.Status != LoanStatus.Returned)

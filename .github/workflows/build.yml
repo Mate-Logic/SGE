@@ -23,7 +23,7 @@ env:
   SOLUTION_PATH: "SGE.sln"
   # Advertencias que ya existen en el proyecto. La compilación falla si aparecen más.
   # Si se corrigen advertencias, bajar este número para que no vuelvan a subir.
-  MAX_WARNINGS: 26
+  MAX_WARNINGS: 0
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   # Salida de la CLI en inglés, para poder leer el número de advertencias de forma fiable.

@@ -37,7 +37,6 @@ namespace SGE.Services
         }
         public async Task<Loan> SaveLoan(Loan save)
         {
-            save.Professor = _context.People.OfType<Professor>().Where(p => p.PersonId == save.ProfessorId).SingleOrDefault();
             if (save is NetbookLoan netbookLoan)
             {
                 List<Netbook> netbooks = await _context.Computers
