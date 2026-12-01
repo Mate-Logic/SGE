@@ -76,10 +76,46 @@ Antes de hacer **ningún** cambio en el repositorio (editar archivos, commits, r
 
 ### Uso durante el trabajo
 
-- Antes de escribir o cambiar código que use una librería, framework, SDK o herramienta (.NET, ASP.NET Core, Blazor, Entity Framework Core, el proveedor de MySQL, AntDesign Blazor, Microsoft.Identity.Web, GitHub Actions, etc.), consultar **siempre** su documentación actual con el MCP de **Context7** (https://context7.com/).
+- Antes de escribir o cambiar código que use una librería, framework, SDK o herramienta (.NET, ASP.NET Core, Blazor, Entity Framework Core, el proveedor de MySQL, Microsoft.Identity.Web, GitHub Actions, etc.), consultar **siempre** su documentación actual con el MCP de **Context7** (https://context7.com/).
+- Excepción: para **Ant Design Blazor** se usa primero su MCP oficial (ver la sección siguiente); Context7 solo como respaldo.
 - Esto incluye actualizar o migrar versiones de paquetes, configurar librerías, usar APIs y resolver errores propios de una librería. No fiarse solo de lo que el agente «recuerda»: puede estar desactualizado.
 - Flujo: primero `resolve-library-id` para obtener el ID de la librería y después `query-docs` con ese ID, indicando la versión que usa el proyecto (la de `PaginaEEST1.csproj`) y `C#` como lenguaje.
 - Si Context7 no tiene la librería o no responde, avisar al usuario e indicar qué otra fuente se usó (documentación oficial, repositorio, NuGet).
+
+## Ant Design Blazor: MCP oficial obligatorio
+
+El proyecto usa [Ant Design Blazor](https://antblazor.com) (paquete `AntDesign`) para la interfaz. Para esta librería, la fuente **preferida y obligatoria** es su MCP oficial, **AntDesign.Docs.MCP** (https://antblazor.com/en-US/docs/mcp), y no Context7. Context7 queda solo como respaldo si el MCP oficial no tiene la información.
+
+### Instalación (ya incluida en el repositorio)
+
+No hay que instalar nada a mano: el servidor está configurado en el repositorio y se descarga solo desde NuGet con `dnx` (incluido en el SDK de .NET 10, que el proyecto ya necesita).
+
+| Cliente | Archivo |
+|---|---|
+| Claude Code | `.mcp.json` |
+| VS Code (Copilot) y Visual Studio | `.vscode/mcp.json` |
+
+- En Claude Code, al abrir el repositorio por primera vez hay que aprobar el servidor `antdesign-docs` (o revisarlo con `/mcp`).
+- Otros clientes (Cursor, Codex, etc.): añadir un servidor `stdio` con el comando `dnx AntDesign.Docs.MCP@1.6.2 --yes`.
+- Para actualizar la versión del MCP, cambiarla en los dos archivos a la vez.
+
+### Antes de cualquier cambio: comprobar que está disponible
+
+Igual que con Context7, antes de tocar el repositorio el agente comprueba que tiene las herramientas del servidor `antdesign-docs`: `list_components`, `get_components_by_category`, `search_components`, `list_all_demos`, `list_demos_for_component`, `search_component_demos` y `get_demo_source`.
+
+- Si no están cargadas, revisar que el cliente haya leído la configuración del repositorio (aprobar el servidor, reiniciar o recargar) y avisar al usuario.
+- Mientras tanto se puede consultar la misma documentación por línea de comandos:
+
+  ```bash
+  dnx AntDesign.Docs.MCP@1.6.2 --yes component search Button,Input   # documentación y API
+  dnx AntDesign.Docs.MCP@1.6.2 --yes demo list Table                  # ejemplos disponibles
+  dnx AntDesign.Docs.MCP@1.6.2 --yes demo source Table:Pagination     # código de un ejemplo
+  ```
+
+### Uso
+
+- Antes de usar o cambiar cualquier componente de Ant Design Blazor (`Table`, `Form`, `Modal`, `Layout`, `Sider`, `Flex`, etc.), consultar su API con `search_components` y los ejemplos con `search_component_demos` o `get_demo_source` (formato `Componente:Escenario`).
+- El MCP documenta la última versión de Ant Design Blazor. Comprobar la versión del paquete `AntDesign` en `PaginaEEST1.csproj` y, si es distinta, tenerlo en cuenta (puede haber parámetros nuevos o marcados como obsoletos).
 
 ## Mensajes de commit: Conventional Commits en español
 
