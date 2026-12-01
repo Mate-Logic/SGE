@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Mapster;
 using MapsterMapper;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -64,13 +65,12 @@ namespace SGE.Services
                     && l.StartTime < finish && start < l.FinishTime)
                 .SumAsync(l => l.Quantity ?? 0);
 
-            // Hoy, además, las que están afuera (de cualquier préstamo, incluidas las atrasadas)
-            var outNow = date == Today
-                ? await context.LoanAssets.CountAsync(a => a.NetbookId != null && a.DeliveredAt != null
-                    && a.ReturnedAt == null && a.Netbook!.Status == ComputerStatus.Operativo)
-                : 0;
+            // Las que están afuera y no vuelven antes de que empiece el horario (incluidas las atrasadas)
+            var stillOut = await context.LoanAssets
+                .Where(StillOutAt(date, start))
+                .CountAsync(a => a.NetbookId != null && a.Netbook!.Status == ComputerStatus.Operativo);
 
-            return new NetbookAvailabilityDto { Total = total, Available = Math.Max(0, total - reserved - outNow) };
+            return new NetbookAvailabilityDto { Total = total, Available = Math.Max(0, total - reserved - stillOut) };
         }
 
         public async Task<OperationResult> ReserveNetbooksAsync(LoanReservationDto reservation)
@@ -82,6 +82,10 @@ namespace SGE.Services
                 return invalid;
             if (reservation.Quantity < 1)
                 return OperationResult.Fail("Indicá cuántas netbooks necesitás.");
+
+            // En fila con las demás operaciones de netbooks: dos reservas a la vez no pueden tomar las mismas
+            await using var transaction = await LoanLocks.BeginAsync(context);
+            await LoanLocks.LockNetbooksAsync(context);
 
             var availability = await GetNetbookAvailabilityAsync(reservation.RequiredDate, reservation.StartTime, reservation.FinishTime);
             if (reservation.Quantity > availability.Available)
@@ -97,6 +101,7 @@ namespace SGE.Services
 
             context.Loans.Add(loan);
             await context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return OperationResult.Ok();
         }
 
@@ -126,6 +131,10 @@ namespace SGE.Services
             if (ids.Count == 0)
                 return OperationResult.Fail("Elegí los objetos que necesitás.");
 
+            // En fila con las demás operaciones sobre estos objetos: dos reservas a la vez no pueden tomar el mismo
+            await using var transaction = await LoanLocks.BeginAsync(context);
+            await LoanLocks.LockItemsAsync(context, ids);
+
             var items = await context.Items.OfType<ReturnableItem>()
                 .Where(i => ids.Contains(i.Id))
                 .Select(i => new { i.Id, i.Name, i.Code })
@@ -147,12 +156,18 @@ namespace SGE.Services
 
             context.Loans.Add(loan);
             await context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return OperationResult.Ok();
         }
 
         public async Task<OperationResult> CancelAsync(int loanId)
         {
             var user = await LoanUser.FromAsync(authenticationStateProvider);
+
+            // En fila con la entrega: que no se cancele una reserva mientras se está entregando
+            await using var transaction = await LoanLocks.BeginAsync(context);
+            await LoanLocks.LockLoansAsync(context, [loanId]);
+
             var loan = await context.Loans.FirstOrDefaultAsync(l => l.Id == loanId);
             if (loan is null)
                 return OperationResult.Fail("El préstamo ya no existe.");
@@ -169,6 +184,7 @@ namespace SGE.Services
             loan.Status = LoanStatus.Cancelled;
             context.LoanEvents.Add(Event(LoanEventType.Cancelled, user, null, loanId));
             await context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return OperationResult.Ok();
         }
 
@@ -219,19 +235,37 @@ namespace SGE.Services
         }
 
         /// <summary>
-        /// Objetos ocupados en ese horario: reservados o entregados en préstamos que se superponen, y (si
-        /// es hoy) los que están afuera.
+        /// Netbooks u objetos que todavía van a estar afuera cuando empiece el horario (día y hora de
+        /// inicio): los que se tienen que devolver después de esa hora y los atrasados (ya vencieron y no
+        /// volvieron, así que no se sabe cuándo vuelven). Los que se devuelven antes de que empiece no lo
+        /// ocupan: si se prestaron de 10 a 12, quedan libres para una reserva de 14 a 15.
+        /// </summary>
+        internal static Expression<Func<LoanAsset, bool>> StillOutAt(DateOnly date, TimeOnly start)
+        {
+            var today = Today;
+            var now = TimeOnly.FromDateTime(DateTime.Now);
+            return a => a.DeliveredAt != null && a.ReturnedAt == null
+                && (a.Loan.RequiredDate > date
+                    || (a.Loan.RequiredDate == date && a.Loan.FinishTime > start)
+                    || a.Loan.RequiredDate < today
+                    || (a.Loan.RequiredDate == today && a.Loan.FinishTime < now));
+        }
+
+        /// <summary>
+        /// Objetos ocupados en ese horario: reservados en reservas que se superponen, y los que están
+        /// afuera y no vuelven antes de que empiece (ver <see cref="StillOutAt"/>).
         /// </summary>
         private IQueryable<int> BusyItemIds(DateOnly date, TimeOnly start, TimeOnly finish)
         {
-            var today = date == Today;
-            return context.LoanAssets
-                .Where(a => a.ItemId != null && a.ReturnedAt == null
-                    && (((a.Loan.Status == LoanStatus.Pending || a.Loan.Status == LoanStatus.Busy)
-                            && a.Loan.RequiredDate == date && a.Loan.StartTime < finish && start < a.Loan.FinishTime)
-                        || (today && a.DeliveredAt != null)))
-                .Select(a => a.ItemId!.Value)
-                .Distinct();
+            var reserved = context.LoanAssets
+                .Where(a => a.ItemId != null && a.DeliveredAt == null && a.Loan.Status == LoanStatus.Pending
+                    && a.Loan.RequiredDate == date && a.Loan.StartTime < finish && start < a.Loan.FinishTime)
+                .Select(a => a.ItemId!.Value);
+            var stillOut = context.LoanAssets
+                .Where(StillOutAt(date, start))
+                .Where(a => a.ItemId != null)
+                .Select(a => a.ItemId!.Value);
+            return reserved.Union(stillOut);
         }
 
         private static void NewReservation(Loan loan, LoanUser user)
