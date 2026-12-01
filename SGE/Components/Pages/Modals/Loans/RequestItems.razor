@@ -31,7 +31,7 @@
                 TItemValue="int"
                 TItem="ItemViewModel"
                 DataSource="@items"
-                LabelName="@nameof(Item.Name)"
+                LabelName="@nameof(ItemViewModel.DisplayName)"
                 ValueName="@nameof(Item.Id)"
                 Disabled="_disabledItems"
                 EnableSearch/>
@@ -71,7 +71,9 @@
     private async Task HandleDate()
     {
         DateOnly date = itemLoanVM.RequiredDate;
-        items = await ItemService.GetListItems(ItemDepot.Ematp) ?? new();
+        // Quien pide el préstamo puede elegir objetos de cualquier depósito: la orientación solo
+        // define qué EMATP lo gestiona
+        items = await ItemService.GetListItems() ?? new();
 
         var borrowedItemNames = (await LoanService.GetLoanList(TypeLoan.ItemLoan))
             .Where(loan => loan.RequiredDate == date && loan.Status != LoanStatus.Returned)

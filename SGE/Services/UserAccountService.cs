@@ -24,7 +24,8 @@ namespace SGE.Services
         TypeShifts? Shift,
         int? SchoolYear,
         int? OrientationId,
-        string? OrientationName);
+        string? OrientationName,
+        bool ManagesComputers);
 
     public record AccountResult(bool Succeeded, string? Error = null)
     {
@@ -75,8 +76,14 @@ namespace SGE.Services
         /// <summary>Año que cursa el estudiante. Obligatorio si el rol es Estudiante.</summary>
         public int? SchoolYear { get; set; }
 
-        /// <summary>Orientación del estudiante. Obligatoria desde School:OrientationStartYear; antes, vacía.</summary>
+        /// <summary>
+        /// Estudiante: su orientación, obligatoria desde School:OrientationStartYear (antes, vacía).
+        /// EMATP: la orientación de su depósito; vacía si maneja todos los depósitos.
+        /// </summary>
         public int? OrientationId { get; set; }
+
+        /// <summary>Solo para EMATP: responsable de computadoras (ordenadores, peticiones y préstamos de netbooks).</summary>
+        public bool ManagesComputers { get; set; }
 
         public bool IsAdmin { get; set; }
     }
@@ -135,10 +142,15 @@ namespace SGE.Services
                 .Select(s => new { s.PersonId, s.Shift, s.SchoolYear, s.OrientationId, OrientationName = s.Orientation != null ? s.Orientation.Name : null })
                 .ToDictionaryAsync(s => s.PersonId);
 
+            var ematps = await context.People.OfType<EMATP>().AsNoTracking()
+                .Select(e => new { e.PersonId, e.ManagesComputers, e.OrientationId, OrientationName = e.Orientation != null ? e.Orientation.Name : null })
+                .ToDictionaryAsync(e => e.PersonId);
+
             var now = DateTimeOffset.UtcNow;
             return users.Select(u =>
             {
                 var roles = userRoles.Where(r => r.UserId == u.Id).Select(r => r.Name).ToList();
+                var ematp = roles.Contains(AppRoles.Ematp) && ematps.TryGetValue(u.Id, out var e) ? e : null;
                 return new UserListItem(
                     u.Id,
                     u.UserName ?? string.Empty,
@@ -151,8 +163,9 @@ namespace SGE.Services
                     u.MustChangePassword,
                     students.TryGetValue(u.Id, out var student) ? student.Shift : null,
                     student?.SchoolYear,
-                    student?.OrientationId,
-                    student?.OrientationName);
+                    student?.OrientationId ?? ematp?.OrientationId,
+                    student?.OrientationName ?? ematp?.OrientationName,
+                    ematp?.ManagesComputers == true);
             }).ToList();
         }
 
@@ -360,6 +373,9 @@ namespace SGE.Services
         {
             if (!IsValidFunctionalRole(model.FunctionalRole))
                 return AccountResult.Fail("El rol elegido no existe.");
+            // La responsabilidad de computadoras es propia del EMATP; para otros roles se descarta
+            if (model.FunctionalRole != AppRoles.Ematp)
+                model.ManagesComputers = false;
             return null;
         }
 
@@ -373,8 +389,13 @@ namespace SGE.Services
             {
                 model.Shift = null;
                 model.SchoolYear = null;
-                model.OrientationId = null;
-                return null;
+                // El EMATP puede tener la orientación de su depósito (opcional); el resto de los roles, no
+                if (model.FunctionalRole != AppRoles.Ematp || model.OrientationId is null)
+                {
+                    model.OrientationId = null;
+                    return null;
+                }
+                return await ValidateOrientationAsync(model.OrientationId.Value, model.Id);
             }
 
             var years = school.Value.SchoolYears;
@@ -394,18 +415,25 @@ namespace SGE.Services
             if (model.OrientationId is null)
                 return AccountResult.Fail($"Desde {startYear}.º año hay que elegir la orientación.");
 
-            var orientation = await context.Orientations.AsNoTracking().SingleOrDefaultAsync(o => o.Id == model.OrientationId);
+            return await ValidateOrientationAsync(model.OrientationId.Value, model.Id);
+        }
+
+        /// <summary>
+        /// La orientación tiene que existir. Una desactivada solo se acepta si el usuario ya la tenía
+        /// (como estudiante o como EMATP).
+        /// </summary>
+        private async Task<AccountResult?> ValidateOrientationAsync(int orientationId, string? userId)
+        {
+            var orientation = await context.Orientations.AsNoTracking().SingleOrDefaultAsync(o => o.Id == orientationId);
             if (orientation is null)
                 return AccountResult.Fail("La orientación elegida no existe.");
 
             if (!orientation.IsActive)
             {
-                // Una orientación desactivada solo se acepta si el estudiante ya la tenía
-                var current = model.Id is null ? null : await context.People.OfType<Student>().AsNoTracking()
-                    .Where(s => s.PersonId == model.Id)
-                    .Select(s => s.OrientationId)
-                    .SingleOrDefaultAsync();
-                if (current != orientation.Id)
+                var hadIt = userId is not null && (
+                    await context.People.OfType<Student>().AnyAsync(s => s.PersonId == userId && s.OrientationId == orientationId)
+                    || await context.People.OfType<EMATP>().AnyAsync(e => e.PersonId == userId && e.OrientationId == orientationId));
+                if (!hadIt)
                     return AccountResult.Fail("La orientación elegida está desactivada.");
             }
             return null;
@@ -495,6 +523,15 @@ namespace SGE.Services
                         .SetProperty(p => p.SchoolYear, model.SchoolYear)
                         .SetProperty(p => p.OrientationId, model.OrientationId));
             }
+
+            if (type == TypePerson.EMATP)
+            {
+                await context.People.OfType<EMATP>()
+                    .Where(e => e.PersonId == user.Id)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(e => e.ManagesComputers, model.ManagesComputers)
+                        .SetProperty(e => e.OrientationId, model.OrientationId));
+            }
         }
 
         private static Person CreatePerson(TypePerson type, ApplicationUser user, UserFormModel model)
@@ -502,10 +539,9 @@ namespace SGE.Services
             Person person = type switch
             {
                 TypePerson.SchoolDirector => new SchoolPrincipal(),
-                TypePerson.EMATP => new EMATP(),
+                TypePerson.EMATP => new EMATP { ManagesComputers = model.ManagesComputers, OrientationId = model.OrientationId },
                 TypePerson.Teacher => new Professor(),
                 TypePerson.Preceptor => new Preceptor(),
-                TypePerson.Warehouse => new Storeroom(),
                 TypePerson.Secretary => new Secretary(),
                 TypePerson.Student => new Student
                 {

@@ -4,14 +4,30 @@
 @using SGE.Data.Enums
 @using SGE.Shared
 @using SGE.Components.Pages.Modals.Warehouse
-@page "/SGE/EMATP/DepositoInformatica"
+@page "/SGE/EMATP/Deposito"
 
 @using SGE.Components.Layout
 @layout SGELayout
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 @attribute [Authorize(Roles = AppRoles.Ematp)]
-@*Definimos que esta pagina solo puede ser vista por EMATP*@
+@*Cada EMATP maneja el depósito de su orientación (más los ítems de uso general); sin orientación, todos*@
 
 <Flex Class="flex-container" Justify="FlexJustify.Center" Align="FlexAlign.Center" Style="height: 100%; width:100%;">
-    <ItemTable Owner="ItemDepot.Ematp"></ItemTable>
+    @if (loaded)
+    {
+        <ItemTable DepotOrientationId="depotOrientationId"></ItemTable>
+    }
 </Flex>
+
+@code {
+    private int? depotOrientationId;
+    private bool loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+        depotOrientationId = AppClaimTypes.GetEmatpOrientationId(user);
+        loaded = true;
+    }
+}

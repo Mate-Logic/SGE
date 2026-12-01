@@ -5,7 +5,10 @@ using SGE.Data.Models.Personal;
 
 namespace SGE.Services
 {
-    public record OrientationListItem(int Id, string Name, bool IsActive, int AreaCount, int StudentCount);
+    public record OrientationListItem(int Id, string Name, bool IsActive, int AreaCount, int StudentCount, int EmatpCount, int ItemCount)
+    {
+        public bool InUse => AreaCount + StudentCount + EmatpCount + ItemCount > 0;
+    }
 
     public record OperationResult(bool Succeeded, string? Error = null)
     {
@@ -49,13 +52,27 @@ namespace SGE.Services
                 .Select(g => new { Id = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.Id, x => x.Count);
 
+            var ematpCounts = await context.People.OfType<EMATP>().AsNoTracking()
+                .Where(e => e.OrientationId != null)
+                .GroupBy(e => e.OrientationId!.Value)
+                .Select(g => new { Id = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Id, x => x.Count);
+
+            var itemCounts = await context.Items.AsNoTracking()
+                .Where(i => i.OrientationId != null)
+                .GroupBy(i => i.OrientationId!.Value)
+                .Select(g => new { Id = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Id, x => x.Count);
+
             var orientations = await context.Orientations.AsNoTracking().OrderBy(o => o.Name).ToListAsync();
             return orientations.Select(o => new OrientationListItem(
                 o.Id,
                 o.Name,
                 o.IsActive,
                 areaCounts.GetValueOrDefault(o.Id),
-                studentCounts.GetValueOrDefault(o.Id))).ToList();
+                studentCounts.GetValueOrDefault(o.Id),
+                ematpCounts.GetValueOrDefault(o.Id),
+                itemCounts.GetValueOrDefault(o.Id))).ToList();
         }
 
         public async Task<OperationResult> CreateAsync(string name)
@@ -101,9 +118,11 @@ namespace SGE.Services
             if (orientation is null) return OperationResult.Fail("La orientación ya no existe.");
 
             var inUse = await context.Areas.AnyAsync(a => a.OrientationId == id)
-                || await context.People.OfType<Student>().AnyAsync(s => s.OrientationId == id);
+                || await context.People.OfType<Student>().AnyAsync(s => s.OrientationId == id)
+                || await context.People.OfType<EMATP>().AnyAsync(e => e.OrientationId == id)
+                || await context.Items.AnyAsync(i => i.OrientationId == id);
             if (inUse)
-                return OperationResult.Fail("La orientación está asignada a salones o estudiantes. Desactivala en lugar de eliminarla.");
+                return OperationResult.Fail("La orientación está asignada a salones, estudiantes, EMATP o ítems del depósito. Desactivala en lugar de eliminarla.");
 
             context.Orientations.Remove(orientation);
             await context.SaveChangesAsync();

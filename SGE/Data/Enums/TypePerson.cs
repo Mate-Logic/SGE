@@ -12,8 +12,7 @@ namespace SGE.Data.Enums
         [Display(Name = "EMATP")]
         EMATP = 2,
 
-        [Display(Name = "Pañol")]
-        Warehouse = 3,
+        // El 3 era «Pañol», que se unificó con EMATP. No reutilizar ese valor.
 
         [Display(Name = "Profesor")]
         Teacher = 4,

@@ -95,9 +95,13 @@
                             <span>EMATP</span>
                         </TitleTemplate>
                         <ChildContent>
-                            <MenuItem Key="4" RouterLink="/SGE/EMATP/GestionOrdenadores">Gestión de Ordenadores</MenuItem>
-                            <MenuItem Key="5" RouterLink="/SGE/EMATP/GestionSolicitudes">Gestión de Peticiones</MenuItem>
-                            <MenuItem Key="6" RouterLink="/SGE/EMATP/DepositoInformatica">Deposito</MenuItem>
+                            <AuthorizeView Policy="@AppPolicies.GestionComputadoras" Context="computers">
+                                <Authorized>
+                                    <MenuItem Key="4" RouterLink="/SGE/EMATP/GestionOrdenadores">Gestión de Ordenadores</MenuItem>
+                                    <MenuItem Key="5" RouterLink="/SGE/EMATP/GestionSolicitudes">Gestión de Peticiones</MenuItem>
+                                </Authorized>
+                            </AuthorizeView>
+                            <MenuItem Key="6" RouterLink="/SGE/EMATP/Deposito">Depósito</MenuItem>
                         </ChildContent>
                     </SubMenu>
                 </Authorized>

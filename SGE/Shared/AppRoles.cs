@@ -13,16 +13,15 @@ namespace SGE.Shared
         public const string Ematp = "Ematp";
         public const string Profesor = "Profesor";
         public const string Preceptor = "Preceptor";
-        public const string Panol = "Panol";
         public const string Secretario = "Secretario";
         public const string Estudiante = "Estudiante";
         public const string Tutor = "Tutor";
 
         /// <summary>Todos los roles, separados por comas, para [Authorize(Roles = ...)].</summary>
-        public const string Todos = Administrador + "," + Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Panol + "," + Secretario + "," + Estudiante + "," + Tutor;
+        public const string Todos = Administrador + "," + Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Secretario + "," + Estudiante + "," + Tutor;
 
         /// <summary>Roles funcionales de la escuela (cada usuario tiene como máximo uno).</summary>
-        public static readonly IReadOnlyList<string> Funcionales = [Directivo, Ematp, Profesor, Preceptor, Panol, Secretario, Estudiante, Tutor];
+        public static readonly IReadOnlyList<string> Funcionales = [Directivo, Ematp, Profesor, Preceptor, Secretario, Estudiante, Tutor];
 
         public static readonly IReadOnlyList<string> All = [Administrador, .. Funcionales];
 
@@ -33,7 +32,6 @@ namespace SGE.Shared
             Ematp => "EMATP",
             Profesor => "Profesor",
             Preceptor => "Preceptor",
-            Panol => "Pañol",
             Secretario => "Secretaría",
             Estudiante => "Estudiante",
             Tutor => "Tutor",
@@ -47,7 +45,6 @@ namespace SGE.Shared
             Ematp => TypePerson.EMATP,
             Profesor => TypePerson.Teacher,
             Preceptor => TypePerson.Preceptor,
-            Panol => TypePerson.Warehouse,
             Secretario => TypePerson.Secretary,
             Estudiante => TypePerson.Student,
             Tutor => TypePerson.Tutor,
@@ -59,5 +56,25 @@ namespace SGE.Shared
     {
         /// <summary>Presente cuando el usuario tiene que cambiar la contraseña antes de seguir.</summary>
         public const string MustChangePassword = "sge:must_change_password";
+
+        /// <summary>Presente cuando el usuario es un EMATP responsable de computadoras.</summary>
+        public const string ManagesComputers = "sge:manages_computers";
+
+        /// <summary>Orientación cuyo depósito maneja el EMATP. Si no está, maneja todos los depósitos.</summary>
+        public const string EmatpOrientation = "sge:ematp_orientation";
+
+        /// <summary>Orientación del depósito del EMATP, o null si maneja todos (o no es EMATP).</summary>
+        public static int? GetEmatpOrientationId(System.Security.Claims.ClaimsPrincipal user) =>
+            int.TryParse(user.FindFirst(EmatpOrientation)?.Value, out var id) ? id : null;
+    }
+
+    /// <summary>Políticas de autorización (se registran en Program.cs).</summary>
+    public static class AppPolicies
+    {
+        /// <summary>
+        /// EMATP con la opción «Responsable de computadoras»: gestiona ordenadores, peticiones,
+        /// cuentas escolares y préstamos de netbooks.
+        /// </summary>
+        public const string GestionComputadoras = "GestionComputadoras";
     }
 }

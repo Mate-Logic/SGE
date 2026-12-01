@@ -9,7 +9,7 @@
 @using SGE.Components.Layout
 @layout SGELayout
 
-@attribute [Authorize(Roles = AppRoles.Ematp)]
+@attribute [Authorize(Policy = AppPolicies.GestionComputadoras)]
 
 <Flex Class="flex-container" Justify="FlexJustify.Center" Align="FlexAlign.Center" Style="height: 100%; width:100%;">
     <div class="template">

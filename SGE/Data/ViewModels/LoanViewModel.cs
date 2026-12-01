@@ -15,5 +15,10 @@ namespace SGE.Data.ViewModels
         public string? SchoolGrade { get; set; }
         public string Professor { get; set; } = null!;
         public List<string?> Assets { get; set; } = new();
+        /// <summary>
+        /// Préstamo de objetos: orientaciones (depósitos) de los objetos; null = uso general.
+        /// Define qué EMATP lo gestiona.
+        /// </summary>
+        public List<int?> ItemOrientationIds { get; set; } = new();
     }
 }

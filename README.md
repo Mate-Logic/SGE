@@ -37,7 +37,9 @@ SGE no depende de servicios externos para iniciar sesión: los usuarios, las con
 2. El administrador crea el resto de las cuentas en **Administración → Usuarios**: **DNI** (solo números), nombre, apellido, correo opcional y rol.
 3. Cada persona inicia sesión con su **DNI como usuario y como contraseña**. La primera vez el sistema la obliga a elegir una contraseña nueva, que no puede ser ni contener el DNI. «Restablecer contraseña» la vuelve a dejar igual al DNI.
 
-Roles: **Administrador** (gestiona usuarios), **Equipo Directivo**, **EMATP**, **Profesor**, **Preceptor**, **Pañol**, **Secretaría**, **Estudiante** y **Tutor**. Un usuario puede tener un rol de la escuela y, además, ser administrador. Para los estudiantes se cargan además el **turno**, el **año** y, desde el año configurado, la **orientación**.
+Roles: **Administrador** (gestiona usuarios), **Equipo Directivo**, **EMATP**, **Profesor**, **Preceptor**, **Secretaría**, **Estudiante** y **Tutor**. Un usuario puede tener un rol de la escuela y, además, ser administrador. Para los estudiantes se cargan además el **turno**, el **año** y, desde el año configurado, la **orientación**.
+
+El **EMATP** también cumple la función de pañol. Cada orientación tiene su propio depósito: el EMATP con una orientación asignada (por ejemplo, Electromecánica) maneja el depósito de esa orientación y sus préstamos. Si no tiene orientación, maneja todos los depósitos. Los ítems sin orientación son de uso general y aparecen en todos los depósitos. Quien pide un préstamo puede elegir ítems de cualquier depósito. Si en la ficha del EMATP se marca **Responsable de computadoras**, además gestiona los ordenadores, las peticiones, las cuentas escolares y los préstamos de netbooks.
 
 Las contraseñas elegidas deben tener al menos 8 caracteres, con un número y una letra minúscula. Tras 5 intentos fallidos la cuenta se bloquea 10 minutos.
 

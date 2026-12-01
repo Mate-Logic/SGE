@@ -37,7 +37,9 @@ SGE does not rely on external services to sign in: users, passwords (stored hash
 2. The administrator creates the remaining accounts in **Administración → Usuarios**: **DNI** (national ID number, digits only), first name, last name, optional e-mail and role.
 3. Everyone signs in with their **DNI as both user name and password**. On first sign-in the system forces them to choose a new password, which cannot be or contain the DNI. "Restablecer contraseña" sets it back to the DNI.
 
-Roles: **Administrador** (manages users), **Equipo Directivo**, **EMATP**, **Profesor**, **Preceptor**, **Pañol**, **Secretaría**, **Estudiante** (student) and **Tutor** (parent or guardian). A user can have one school role and also be an administrator. Students also have a **shift**, a **school year** and, from the configured year on, an **orientation**.
+Roles: **Administrador** (manages users), **Equipo Directivo**, **EMATP**, **Profesor**, **Preceptor**, **Secretaría**, **Estudiante** (student) and **Tutor** (parent or guardian). A user can have one school role and also be an administrator. Students also have a **shift**, a **school year** and, from the configured year on, an **orientation**.
+
+The **EMATP** role also covers the storeroom (*pañol*). Each orientation has its own depot: an EMATP assigned to an orientation (for example, Electromecánica) manages that depot and its loans; without an orientation, they manage every depot. Items without an orientation are for general use and appear in every depot. Borrowers can pick items from any depot. If **Responsable de computadoras** (in charge of computers) is checked on their profile, they also manage computers, requests, school accounts and netbook loans.
 
 Chosen passwords must be at least 8 characters long and include a digit and a lowercase letter. After 5 failed attempts the account is locked for 10 minutes.
 

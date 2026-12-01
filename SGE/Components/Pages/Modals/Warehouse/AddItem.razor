@@ -7,6 +7,7 @@
 @inject IMessageService message
 @inject IItemService ItemService
 @inject ICategoryService CategoryService
+@inject IOrientationService OrientationService
 
 <div>
     <Form Model="@ItemVM" OnFinish="OnFinish">
@@ -22,6 +23,18 @@
 
             <FormItem Label="Subir Foto">
                 <ImageInput @ref="ImageUpload" ImageType="TypeImage.ItemImage" />
+            </FormItem>
+
+            <FormItem Label="Depósito (orientación)" Help="Los ítems de uso general aparecen en el depósito de todas las orientaciones.">
+                <Select TItem="string" TItemValue="string" @bind-Value="selectedOrientation" Style="width: 100%;">
+                    <SelectOptions>
+                        @foreach (var orientation in orientationOptions)
+                        {
+                            <SelectOption TItem="string" TItemValue="string" Value="@orientation.Id.ToString()" Label="@orientation.Name" />
+                        }
+                        <SelectOption TItem="string" TItemValue="string" Value="@GeneralUse" Label="Uso general (todas las orientaciones)" />
+                    </SelectOptions>
+                </Select>
             </FormItem>
 
             <FormItem Label="Categoria">
@@ -47,7 +60,13 @@
 @code {
     //Parametros
     [Parameter] public EventCallback<bool> OnClose { get; set; }
-    [Parameter] public ItemDepot OwnerItem { get; set; }
+    /// <summary>Orientación del EMATP: solo puede cargar ítems de su depósito o de uso general. Null: cualquiera.</summary>
+    [Parameter] public int? DepotOrientationId { get; set; }
+
+    private const string GeneralUse = "";
+    private string selectedOrientation = GeneralUse;
+    private List<SGE.Data.Models.Orientation> orientationOptions = new();
+    private int? SelectedOrientationId => int.TryParse(selectedOrientation, out var id) ? id : null;
 
     //Variables
     private ItemViewModel ItemVM = new();
@@ -62,6 +81,19 @@
     {
         ItemVM.Code = await ItemService.GenerateUniqueCodeAsync();
         CategoryOptions = await CategoryService.GetListCategories(TypeCategory.ItemCategory);
+
+        var active = await OrientationService.GetActiveAsync();
+        if (DepotOrientationId is { } own)
+        {
+            orientationOptions = active.Where(o => o.Id == own).ToList();
+            if (orientationOptions.Count == 0) // su orientación está desactivada: se ofrece igual
+                orientationOptions.Add(new SGE.Data.Models.Orientation { Id = own, Name = "Mi orientación" });
+            selectedOrientation = own.ToString();
+        }
+        else
+        {
+            orientationOptions = active;
+        }
     }
 
     private async Task HandleClose()
@@ -85,7 +117,7 @@
                     Name = ItemVM.Name,
                     Code = ItemVM.Code,
                     Description = ItemVM.Description,
-                    Owner = OwnerItem,
+                    OrientationId = SelectedOrientationId,
                     Category = ItemCategorySave
                 };
             ItemSave = await ItemService.SaveItem(item);
@@ -98,7 +130,7 @@
                     Name = ItemVM.Name,
                     Code = ItemVM.Code,
                     Description = ItemVM.Description,
-                    Owner = OwnerItem,
+                    OrientationId = SelectedOrientationId,
                     Category = ItemCategorySave
                 };
             ItemSave = await ItemService.SaveItem(item);
