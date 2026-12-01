@@ -1,0 +1,25 @@
+using SGE.Data.Enums;
+
+namespace SGE.Data.DTOs
+{
+    /// <summary>
+    /// Usuario con su rol y datos de estudiante o EMATP, para listarlo.
+    /// </summary>
+    public class UserDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Surname { get; set; } = string.Empty;
+        public string? Email { get; set; }
+        public string? FunctionalRole { get; set; }
+        public bool IsAdmin { get; set; }
+        public bool IsLocked { get; set; }
+        public bool MustChangePassword { get; set; }
+        public TypeShifts? Shift { get; set; }
+        public int? SchoolYear { get; set; }
+        public int? OrientationId { get; set; }
+        public string? OrientationName { get; set; }
+        public bool ManagesComputers { get; set; }
+    }
+}

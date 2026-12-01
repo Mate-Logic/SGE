@@ -1,29 +1,37 @@
-﻿using SGE.Data;
+﻿using Mapster;
+using MapsterMapper;
+using SGE.Data;
 using Microsoft.EntityFrameworkCore;
+using SGE.Data.DTOs;
 using SGE.Data.Models;
 
 namespace SGE.Services
 {
     public interface ISchoolEnrollmentService
     {
-        Task<SchoolEnrollment?> GetCurrentEnrollmentAsync();
+        Task<SchoolEnrollmentDto?> GetCurrentEnrollmentAsync();
         Task<bool> HasActiveEnrollmentAsync();
-        Task<SchoolEnrollment> CreateEnrollmentAsync(SchoolEnrollment enrollment);
-        Task<SchoolEnrollment> UpdateEnrollmentAsync(SchoolEnrollment enrollment);
+        Task CreateEnrollmentAsync(SchoolEnrollmentDto enrollment);
+        Task UpdateEnrollmentAsync(SchoolEnrollmentDto enrollment);
     }
 
     public class SchoolEnrollmentService : ISchoolEnrollmentService
     {
         private readonly SGEDbContext _context;
+        private readonly IMapper _mapper;
 
-        public SchoolEnrollmentService(SGEDbContext context)
+        public SchoolEnrollmentService(SGEDbContext context, IMapper mapper)
         {
             _context = context;
+            _mapper = mapper;
         }
 
-        public async Task<SchoolEnrollment?> GetCurrentEnrollmentAsync()
+        public async Task<SchoolEnrollmentDto?> GetCurrentEnrollmentAsync()
         {
-            return await _context.Set<SchoolEnrollment>().FirstOrDefaultAsync();
+            // Fechas y enlace coinciden por nombre con la entidad
+            return await _context.Set<SchoolEnrollment>().AsNoTracking()
+                .ProjectToType<SchoolEnrollmentDto>(_mapper.Config)
+                .FirstOrDefaultAsync();
         }
 
         public async Task<bool> HasActiveEnrollmentAsync()
@@ -31,32 +39,28 @@ namespace SGE.Services
             return await _context.Set<SchoolEnrollment>().AnyAsync();
         }
 
-        public async Task<SchoolEnrollment> CreateEnrollmentAsync(SchoolEnrollment enrollment)
+        public async Task CreateEnrollmentAsync(SchoolEnrollmentDto enrollment)
         {
             if (await HasActiveEnrollmentAsync())
             {
                 throw new InvalidOperationException("There is already an active enrollment.");
             }
 
-            _context.Set<SchoolEnrollment>().Add(enrollment);
+            _context.Set<SchoolEnrollment>().Add(_mapper.Map<SchoolEnrollment>(enrollment));
             await _context.SaveChangesAsync();
-            return enrollment;
         }
 
-        public async Task<SchoolEnrollment> UpdateEnrollmentAsync(SchoolEnrollment enrollment)
+        public async Task UpdateEnrollmentAsync(SchoolEnrollmentDto enrollment)
         {
-            var existingEnrollment = await GetCurrentEnrollmentAsync();
+            var existingEnrollment = await _context.Set<SchoolEnrollment>().FirstOrDefaultAsync();
             if (existingEnrollment == null)
             {
                 throw new KeyNotFoundException("No enrollment found to update.");
             }
 
-            existingEnrollment.StartDate = enrollment.StartDate;
-            existingEnrollment.EndDate = enrollment.EndDate;
-            existingEnrollment.GoogleFormLink = enrollment.GoogleFormLink;
-
+            // Copia fechas y enlace (el Id no está en el DTO)
+            _mapper.Map(enrollment, existingEnrollment);
             await _context.SaveChangesAsync();
-            return existingEnrollment;
         }
     }
 }

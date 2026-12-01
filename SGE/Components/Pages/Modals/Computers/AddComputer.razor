@@ -1,11 +1,10 @@
-﻿@using SGE.Data.Models.PhysicalObjects
-@using System.ComponentModel.DataAnnotations
-@using SGE.Data.ViewModels
+﻿@using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Services
 @inject IMessageService message
 @inject IAreaService AreaService
 @inject IComputerService ComputerService
+@inject IMapper Mapper
 
 <div>
     <Form Model="@computerVM" OnFinish="OnFinish">
@@ -37,7 +36,7 @@
                 </Input>
             </FormItem>
             <FormItem Label="Tipo de almacenamiento">
-                <EnumSelect TEnum="TypeStorage" @bind-Value="@computerVM.typeStorage" />
+                <EnumSelect TEnum="TypeStorage" @bind-Value="@computerVM.TypeStorage" />
             </FormItem>
             @* Selección del tipo del dispositivo: Computadora / Netbook *@
             <FormItem Label="Tipo de Dispositivo">
@@ -88,8 +87,10 @@
     [Parameter]
     public EventCallback<bool> OnClose { get; set; }
     //Variables
-    private ComputerViewModel computerVM = new() { Type = TypeComputer.Computer, IsAvailable = true };
+    private ComputerFormViewModel computerVM = NewForm();
     private List<AreaViewModel> areas = new();
+
+    private static ComputerFormViewModel NewForm() => new() { Type = TypeComputer.Computer, IsAvailable = true };
 
     // Funciones
     private async Task HandleClose()
@@ -103,40 +104,14 @@
     }
     private async Task OnFinish()
     {
-        if (computerVM.Type == TypeComputer.Computer)
+        // El servicio crea la computadora de escritorio o la netbook según el tipo
+        bool saved = await ComputerService.SaveComputer(Mapper.Map<ComputerFormDto>(computerVM));
+        if (!saved)
         {
-            Desktop desktop = new()
-                {
-                    DeviceName = computerVM.DeviceName,
-                    Type = computerVM.Type,
-                    Status = computerVM.Status,
-                    OperatingSystem = computerVM.OperatingSystem,
-                    Processor = computerVM.Processor,
-                    RAM = computerVM.RAM,
-                    Storage = computerVM.Storage,
-                    typeStorage = computerVM.typeStorage,
-                    LocationId = computerVM.LocationId
-                };
-            await ComputerService.SaveComputer(desktop);
+            await message.ErrorAsync("Error inesperado al guardar el Ordenador.");
+            return;
         }
-        else if (computerVM.Type == TypeComputer.Netbook)
-        {
-            Netbook netbook = new()
-                {
-                    DeviceName = computerVM.DeviceName,
-                    Type = computerVM.Type,
-                    Status = computerVM.Status,
-                    OperatingSystem = computerVM.OperatingSystem,
-                    Processor = computerVM.Processor,
-                    RAM = computerVM.RAM,
-                    Storage = computerVM.Storage,
-                    typeStorage = computerVM.typeStorage,
-                    Model = computerVM.Model,
-                    IsAvailable = computerVM.IsAvailable
-                };
-            await ComputerService.SaveComputer(netbook);
-        }
-        computerVM = new();
+        computerVM = NewForm();
         await OnClose.InvokeAsync(true);
         StateHasChanged();
     }
@@ -144,23 +119,6 @@
     // Init
     protected override async Task OnInitializedAsync()
     {
-        areas = await AreaService.GetListAreas();
-    }
-
-    // View Model
-    private class ComputerViewModel
-    {
-        [Required]
-        public string? DeviceName { get; set; }
-        public TypeComputer Type { get; set; }
-        public ComputerStatus Status { get; set; }
-        public string? OperatingSystem { get; set; }
-        public string? Processor { get; set; }
-        public int? RAM { get; set; }
-        public int? Storage { get; set; }
-        public TypeStorage typeStorage { get; set; }
-        public string? Model { get; set; }
-        public bool IsAvailable { get; set; }
-        public int? LocationId { get; set; }
+        areas = Mapper.Map<List<AreaViewModel>>(await AreaService.GetListAreas());
     }
 }

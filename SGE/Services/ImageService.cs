@@ -1,62 +1,69 @@
-﻿using SGE.Data.Models.PhysicalObjects;
+﻿using MapsterMapper;
 using SGE.Data;
-using Microsoft.EntityFrameworkCore;
-using SGE.Data.ViewModels;
+using SGE.Data.DTOs;
 using SGE.Data.Enums;
-using System.Reflection;
 using SGE.Data.Models.Images;
-using SGE.Data.Models.Categories;
-using SGE.Data.Models.SchoolArea;
-using Microsoft.AspNetCore.Components.Forms;
-using SGE.Data.Models.Personal;
 
 namespace SGE.Services
 {
     public interface IImageService
     {
-        Task<bool> SaveImage(AbstractImage image);
+        Task<bool> SaveImage(ImageUploadDto image);
     }
 
     public class ImageService : IImageService
     {
         private readonly SGEDbContext _context;
-        public ImageService(SGEDbContext context)
+        private readonly IMapper _mapper;
+        public ImageService(SGEDbContext context, IMapper mapper)
         {
             _context = context;
+            _mapper = mapper;
         }
-        public async Task<bool> SaveImage(AbstractImage image)
+        public async Task<bool> SaveImage(ImageUploadDto upload)
         {
             try
             {
-                // Manejar las relaciones según el tipo de imagen
-                switch (image)
+                // El mapeo (Data/Mapping/ImageMapping) crea la imagen según el tipo; acá se relaciona
+                // con su salón, objeto o persona
+                AbstractImage image;
+                switch (upload.ImageType)
                 {
-                    case AreaImage_Area areaImage:
+                    case TypeImage.AreaImage:
+                        var areaImage = _mapper.Map<AreaImage_Area>(upload);
                         var area = await _context.Areas.FindAsync(areaImage.AreaId);
                         if (area != null)
                         {
                             areaImage.Area = area;
                             area.ImageArea = areaImage;
                         }
+                        image = areaImage;
                         break;
 
-                    case ItemImage_Item itemImage:
+                    case TypeImage.ItemImage:
+                        var itemImage = _mapper.Map<ItemImage_Item>(upload);
                         var item = await _context.Items.FindAsync(itemImage.ItemId);
                         if (item != null)
                         {
                             itemImage.Item = item;
                             item.ItemImage = itemImage;
                         }
+                        image = itemImage;
                         break;
 
-                    case ProfileImage_Person profileImage:
+                    case TypeImage.ProfileImage:
+                        var profileImage = _mapper.Map<ProfileImage_Person>(upload);
                         var person = await _context.People.FindAsync(profileImage.PersonId);
                         if (person != null)
                         {
                             profileImage.Person = person;
                             person.ProfileImage = profileImage;
                         }
+                        image = profileImage;
                         break;
+
+                    default:
+                        return false;
                 }
 
                 // Agregar y guardar la imagen

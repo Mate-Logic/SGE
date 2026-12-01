@@ -1,6 +1,4 @@
-﻿@using System.ComponentModel.DataAnnotations
-@using SGE.Data.Models.Categories
-@using SGE.Data.Models.SchoolArea
+﻿@using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Services
 
@@ -9,6 +7,7 @@
 @inject IAreaService AreaService
 @inject ICategoryService CategoryService
 @inject IOrientationService OrientationService
+@inject IMapper Mapper
 
 <div>
     <Form Model="@areaVM" OnFinish="OnFinish">
@@ -30,7 +29,7 @@
                 <AutoComplete @bind-Value="@areaVM.Category" Options="@categories" Style="min-width:200px" />
             </FormItem>
             <FormItem Label="Orientación del Área">
-                <Select TItem="string" TItemValue="string" @bind-Value="@areaVM.OrientationId" Style="width: 100%;">
+                <Select TItem="string" TItemValue="string" @bind-Value="@selectedOrientation" Style="width: 100%;">
                     <SelectOptions>
                         <SelectOption TItem="string" TItemValue="string" Value="@NoOrientation" Label="Ninguna (uso general)" />
                         @foreach (var orientation in orientations)
@@ -54,9 +53,10 @@
 
     // Variables
     private const string NoOrientation = "";
+    private string selectedOrientation = NoOrientation;
     private List<string> categories = new();
-    private List<SGE.Data.Models.Orientation> orientations = new();
-    private AreaViewModel areaVM = new();
+    private List<OrientationOptionViewModel> orientations = new();
+    private AreaFormViewModel areaVM = new();
     private ImageInput? ImageUpload { get; set; }
 
     // Funciones
@@ -66,26 +66,16 @@
     }
     private async Task OnFinish()
     {
-        Area area = new()
-            {
-                Name = areaVM.Name ?? "Salón sin nombre",
-                Location = areaVM.Location ?? "Sin especificar",
-                AreaType = areaVM.AreaType,
-                OrientationId = int.TryParse(areaVM.OrientationId, out var orientationId) ? orientationId : null
-            };
-        if (!string.IsNullOrEmpty(areaVM.Category)){
-            Category? category = await CategoryService.SaveCategory(TypeCategory.AreaCategory, areaVM.Category);
-            if (category != null && category is AreaCategory areaCategory)
-                area.Category = areaCategory;
-        }
+        // La categoría se crea (si no existe) al guardar el salón
+        areaVM.OrientationId = int.TryParse(selectedOrientation, out var orientationId) ? orientationId : null;
+        int? savedId = await AreaService.SaveArea(Mapper.Map<AreaFormDto>(areaVM));
 
-        Area? save = await AreaService.SaveArea(area);
-
-        if (save != null)
+        if (savedId is { } areaId)
         {
             if (ImageUpload != null)
-                await ImageUpload.SaveImage(save.Id);
+                await ImageUpload.SaveImage(areaId);
             areaVM = new();
+            selectedOrientation = NoOrientation;
             await OnClose.InvokeAsync(true);
             StateHasChanged();
             await message.SuccessAsync("Se registro el salón");
@@ -99,19 +89,7 @@
     protected override async Task OnInitializedAsync()
     {
         categories = await CategoryService.GetListCategories(TypeCategory.AreaCategory);
-        orientations = await OrientationService.GetActiveAsync();
+        orientations = Mapper.Map<List<OrientationOptionViewModel>>(await OrientationService.GetActiveAsync());
         StateHasChanged();
-    }
-
-    // View Model
-    private class AreaViewModel()
-    {
-        [Required]
-        public string? Name { get; set; }
-        [Required]
-        public string? Location { get; set; }
-        public TypeArea AreaType { get; set; }
-        public string? Category { get; set; }
-        public string OrientationId { get; set; } = "";
     }
 }

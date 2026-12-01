@@ -1,5 +1,4 @@
 ﻿using SGE.Data.Enums;
-using SGE.Data.Models.Categories;
 
 namespace SGE.Data.ViewModels
 {

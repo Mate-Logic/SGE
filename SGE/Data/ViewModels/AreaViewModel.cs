@@ -1,6 +1,4 @@
-﻿using SGE.Data.Enums;
-
-namespace SGE.Data.ViewModels
+﻿namespace SGE.Data.ViewModels
 {
     public class AreaViewModel
     {
@@ -8,5 +6,9 @@ namespace SGE.Data.ViewModels
         public string? Name { get; set; }
         public string? CategoryName { get; set; }
         public int? ImageId { get; set; }
+        /// <summary>
+        /// URL de la foto del salón: el navegador la pide directo a /api/Images/{id}
+        /// </summary>
+        public string ImageUrl => ImageId.HasValue ? $"/api/Images/{ImageId}" : "/Images/ImageNotFound.png";
     }
 }

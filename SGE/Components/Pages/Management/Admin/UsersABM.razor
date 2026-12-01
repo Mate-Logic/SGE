@@ -2,6 +2,7 @@
 @using System.Security.Claims
 @using SGE.Services
 @using SGE.Data.Enums
+@using SGE.Data.ViewModels
 @using SGE.Components.Layout
 @layout SGELayout
 @attribute [Authorize(Roles = AppRoles.Administrador)]
@@ -9,6 +10,7 @@
 @inject IMessageService message
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IOrientationService OrientationService
+@inject IMapper Mapper
 @inject IOptions<SchoolOptions> School
 
 <PageTitle>Usuarios</PageTitle>
@@ -48,7 +50,7 @@
         </Flex>
     </div>
 
-    <Table TItem="UserListItem"
+    <Table TItem="UserViewModel"
            DataSource="@FilteredUsers"
            Loading="loading"
            PageSize="15"
@@ -244,7 +246,7 @@
     private const string NoRole = "";
     private const string NoOrientation = "";
 
-    private List<UserListItem> users = new();
+    private List<UserViewModel> users = new();
     private bool loading = true;
     private string? searchString;
     private string currentUserId = string.Empty;
@@ -252,18 +254,18 @@
     private bool formVisible;
     private bool isEdit;
     private bool saving;
-    private UserFormModel formModel = new();
+    private UserFormViewModel formModel = new();
     private string selectedRole = NoRole;
     private string? selectedShift;
     private string? selectedYear;
     private string? selectedOrientation;
-    private List<SGE.Data.Models.Orientation> orientations = new();
+    private List<OrientationOptionViewModel> orientations = new();
 
     // Desde el año configurado (por defecto 4.º) el estudiante elige orientación
     private bool NeedsOrientation =>
         int.TryParse(selectedYear, out var year) && year >= School.Value.OrientationStartYear;
 
-    private static string RoleLabel(UserListItem user)
+    private static string RoleLabel(UserViewModel user)
     {
         var parts = new List<string> { AppRoles.DisplayName(user.FunctionalRole) };
         if (user.Shift is { } shift) parts.Add(shift.GetDisplayName());
@@ -272,7 +274,7 @@
         return string.Join(" · ", parts);
     }
 
-    private IEnumerable<UserListItem> FilteredUsers =>
+    private IEnumerable<UserViewModel> FilteredUsers =>
         string.IsNullOrWhiteSpace(searchString)
             ? users
             : users.Where(u =>
@@ -284,20 +286,20 @@
     {
         var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         currentUserId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
-        orientations = await OrientationService.GetActiveAsync();
+        orientations = Mapper.Map<List<OrientationOptionViewModel>>(await OrientationService.GetActiveAsync());
         await LoadUsers();
     }
 
     private async Task LoadUsers()
     {
         loading = true;
-        users = await UserAccounts.GetUsersAsync();
+        users = Mapper.Map<List<UserViewModel>>(await UserAccounts.GetUsersAsync());
         loading = false;
     }
 
     private void OpenCreate()
     {
-        formModel = new UserFormModel();
+        formModel = new UserFormViewModel();
         selectedRole = NoRole;
         selectedShift = null;
         selectedYear = null;
@@ -306,9 +308,9 @@
         formVisible = true;
     }
 
-    private void OpenEdit(UserListItem user)
+    private void OpenEdit(UserViewModel user)
     {
-        formModel = new UserFormModel
+        formModel = new UserFormViewModel
         {
             Id = user.Id,
             UserName = user.UserName,
@@ -325,7 +327,7 @@
         selectedOrientation = user.OrientationId?.ToString();
         // Si la orientación actual está desactivada, se muestra igual para no perderla al editar
         if (user.OrientationId is { } currentId && orientations.All(o => o.Id != currentId))
-            orientations.Add(new SGE.Data.Models.Orientation { Id = currentId, Name = $"{user.OrientationName} (desactivada)", IsActive = false });
+            orientations.Add(new OrientationOptionViewModel { Id = currentId, Name = $"{user.OrientationName} (desactivada)" });
         isEdit = true;
         formVisible = true;
     }
@@ -343,9 +345,10 @@
         var isEmatp = formModel.FunctionalRole == AppRoles.Ematp;
         formModel.OrientationId = (isStudent && NeedsOrientation || isEmatp) && int.TryParse(selectedOrientation, out var orientationId) ? orientationId : null;
 
+        var userForm = Mapper.Map<UserFormDto>(formModel);
         var result = isEdit
-            ? await UserAccounts.UpdateUserAsync(formModel, currentUserId)
-            : await UserAccounts.CreateUserAsync(formModel);
+            ? await UserAccounts.UpdateUserAsync(userForm, currentUserId)
+            : await UserAccounts.CreateUserAsync(userForm);
         saving = false;
 
         if (!result.Succeeded)
@@ -361,7 +364,7 @@
         await LoadUsers();
     }
 
-    private async Task ResetPassword(UserListItem user)
+    private async Task ResetPassword(UserViewModel user)
     {
         var result = await UserAccounts.ResetPasswordAsync(user.Id);
         if (!result.Succeeded)
@@ -373,7 +376,7 @@
         await LoadUsers();
     }
 
-    private async Task ToggleLock(UserListItem user)
+    private async Task ToggleLock(UserViewModel user)
     {
         var result = await UserAccounts.SetLockedAsync(user.Id, !user.IsLocked, currentUserId);
         if (!result.Succeeded)
@@ -385,7 +388,7 @@
         await LoadUsers();
     }
 
-    private async Task DeleteUser(UserListItem user)
+    private async Task DeleteUser(UserViewModel user)
     {
         var result = await UserAccounts.DeleteUserAsync(user.Id, currentUserId);
         if (!result.Succeeded)

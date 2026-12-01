@@ -4,6 +4,7 @@
 @using SGE.Services
 @using SGE.Shared
 @inject IComputerService ComputerService
+@inject IMapper Mapper
 @page "/SGE/EMATP/GestionOrdenadores"
 
 @using SGE.Components.Layout
@@ -137,7 +138,7 @@
     // Init
     protected override async Task OnInitializedAsync()
     {
-        devices = await ComputerService.GetListComputerDevices();
+        devices = Mapper.Map<List<ComputerViewModel>>(await ComputerService.GetListComputerDevices());
         StateHasChanged();
     }
 }

@@ -1,6 +1,4 @@
 using SGE.Data.Enums;
-using SGE.Data.Models.Personal;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace SGE.Data.ViewModels
 {

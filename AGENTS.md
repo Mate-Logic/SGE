@@ -125,17 +125,43 @@ Igual que con Context7, antes de tocar el repositorio el agente comprueba que ti
 - Antes de usar o cambiar cualquier componente de Ant Design Blazor (`Table`, `Form`, `Modal`, `Layout`, `Sider`, `Flex`, etc.), consultar su API con `search_components` y los ejemplos con `search_component_demos` o `get_demo_source` (formato `Componente:Escenario`).
 - El MCP documenta la última versión de Ant Design Blazor. Comprobar la versión del paquete `AntDesign` en `SGE.csproj` y, si es distinta, tenerlo en cuenta (puede haber parámetros nuevos o marcados como obsoletos).
 
+## Capas de datos: entidades, DTOs y ViewModels
+
+Cada capa usa su propio tipo de clase y los datos se entregan **solo lo necesario**:
+
+| Capa | Usa | Carpeta |
+|---|---|---|
+| Base de datos (EF Core) | Entidades | `SGE/Data/Models` |
+| Servicios (`SGE/Services`) | DTOs: reciben y devuelven solo DTOs | `SGE/Data/DTOs` |
+| Pantallas (`SGE/Components`) | ViewModels: muestran y editan solo ViewModels | `SGE/Data/ViewModels` |
+
+- **Las entidades nunca salen de los servicios.** Ninguna pantalla ni componente usa `SGE.Data.Models` (la única excepción es `ApplicationUser` en las páginas de cuenta, porque lo piden `UserManager` y `SignInManager` de Identity).
+- **Un DTO por uso, con solo los campos que hacen falta**: listado (`ItemDto`), detalle (`LoanDetailsDto`), formulario (`AreaFormDto`). Nada de devolver la entidad «por si acaso»: por ejemplo, del profesor de un préstamo viaja el nombre, no la entidad con sus datos personales.
+- **Los ViewModels son de la pantalla**: llevan las validaciones de formulario (`[Required]`, etc.) y los datos calculados de presentación (`ImageUrl`, `DisplayName`, `Logo`). Los DTOs no llevan presentación. Excepción: `UserFormDto` conserva las validaciones porque `UserAccountService` las vuelve a comprobar en el servidor.
+- Los datos que no vienen del formulario los pone el servicio, no la pantalla: el usuario conectado (profesor de un préstamo o de una solicitud), la fecha, el estado inicial.
+- Los resultados de operaciones (`OperationResult`, `AccountResult`) no son DTOs de entidades y se quedan en los servicios.
+
 ## Mapeos: Mapster
 
-Para convertir entidades en view models (y viceversa) se usa [Mapster](https://github.com/MapsterMapper/Mapster) (paquetes `Mapster` y `Mapster.DependencyInjection`). No se escriben mapeos a mano con `new XViewModel { ... }` en los servicios.
+Las conversiones entre capas se hacen con [Mapster](https://github.com/MapsterMapper/Mapster) (paquetes `Mapster` y `Mapster.DependencyInjection`). No se escriben mapeos a mano con `new XDto { ... }` o `new XViewModel { ... }` (salvo DTOs que se arman a partir de varias consultas, como `UserDto`).
 
-- **Dónde van las reglas:** en `SGE/Data/Mapping`, una clase por entidad que implementa `IRegister` (por ejemplo, `ItemMapping`). `Program.cs` las carga solas con `TypeAdapterConfig.GlobalSettings.Scan(...)`; no hay que registrarlas a mano.
-- **Qué se configura:** solo lo que no coincide por nombre. Mapster compara los nombres de forma exacta (`ID` no es `Id`), así que esas propiedades se mapean con `.Map(dest => ..., src => ...)`. Las propiedades calculadas (solo `get`) del view model se ignoran solas.
-- **En los servicios:** se inyecta `IMapper` (`MapsterMapper`).
-  - Consultas a la base: `query.ProjectToType<XViewModel>(_mapper.Config)`. El mapeo se traduce a SQL, así que no hace falta `Include` y no hay consultas extra por fila. Las expresiones de `.Map(...)` tienen que poder traducirse a SQL: navegaciones con `!= null ? ... : ...` en lugar de `?.`, y nada de métodos propios.
-  - Objetos que ya están en memoria: `_mapper.Map<XViewModel>(objeto)`.
-- **Limitaciones de EF:** `Distinct` dentro de una colección proyectada no se traduce; se hace en memoria después de la consulta (ver `LoanService.GetLoanList`).
+- **Dónde van las reglas:** en `SGE/Data/Mapping`, una clase por entidad que implementa `IRegister` (por ejemplo, `ItemMapping`), con todas las reglas de esa entidad: entidad → DTO, DTO ↔ ViewModel y DTO → entidad. `Program.cs` las carga solas con `TypeAdapterConfig.GlobalSettings.Scan(...)`; no hay que registrarlas a mano.
+- **Qué se configura:** solo lo que no coincide por nombre. Mapster compara los nombres de forma exacta (`ID` no es `Id`), así que esas propiedades se mapean con `.Map(dest => ..., src => ...)`. Las propiedades calculadas (solo `get`) del ViewModel se ignoran solas. Al pasar de DTO a entidad, ignorar con `.Ignore(...)` el `Id` y las navegaciones que resuelve el servicio.
+- **En los servicios** se inyecta `IMapper` (`MapsterMapper`):
+  - Consultas a la base: `query.ProjectToType<XDto>(_mapper.Config)`. El mapeo se traduce a SQL y la consulta trae **solo las columnas del DTO**: no hace falta `Include` y no hay consultas extra por fila. Las expresiones de `.Map(...)` tienen que poder traducirse a SQL: navegaciones con `!= null ? ... : ...` en lugar de `?.`, y nada de métodos propios.
+  - Herencia (TPH): los datos de un tipo derivado se leen con `src is X ? ((X)src).Campo : null`. Solo funciona con tipos mapeados en EF: `RequestComputer` no lo está, así que se pregunta por `FailureRequest` e `InstallationRequest`.
+  - DTO → entidad: `_mapper.Map<Entidad>(dto)` para crear y `_mapper.Map(dto, entidad)` para actualizar una entidad ya cargada.
+- **En las pantallas** se inyecta `IMapper` (`@inject IMapper Mapper`; `MapsterMapper` y `SGE.Data.DTOs` ya están en `Components/_Imports.razor`): `Mapper.Map<List<XViewModel>>(await Servicio.GetX())` para mostrar y `Mapper.Map<XDto>(viewModel)` para guardar.
+- **Limitaciones de EF:** `Distinct` dentro de una colección proyectada no se traduce; se hace en memoria después de la consulta (ver `LoanService.GetLoanList`). Un `Where` sobre una propiedad calculada con `CASE` del DTO tampoco: filtrar sobre la entidad **antes** de `ProjectToType`.
 - **Documentación:** consultar la de Mapster con Context7 (`/mapstermapper/mapster`) indicando la versión de `SGE.csproj`.
+
+## Consultas: solo lo necesario
+
+- Filtrar, ordenar y contar en la base (en la consulta), no en memoria después de un `ToListAsync()`.
+- Lecturas con `AsNoTracking()` y proyección a DTO; no cargar entidades enteras para mostrarlas.
+- Nada de consultas dentro de un bucle (N+1): traer todo en una consulta o agrupar antes (`ToLookup`, `ToDictionary`).
+- Actualizaciones o borrados de muchas filas con `ExecuteUpdate` / `ExecuteDelete`, sin traerlas a memoria.
+- Siempre la versión asíncrona (`ToListAsync`, `SaveChangesAsync`, ...) salvo en código que no puede ser asíncrono.
 
 ## Dependencias: Dependabot
 

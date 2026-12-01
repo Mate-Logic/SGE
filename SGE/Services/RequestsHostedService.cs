@@ -35,16 +35,10 @@ namespace SGE.Services
                     var dbContext = scope.ServiceProvider.GetRequiredService<SGEDbContext>();
 
                     var archiveDate = DateTime.UtcNow.AddDays(-14);
-                    var toArchive = dbContext.ComputerRequests
+                    // Actualización masiva en la base, sin traer las solicitudes a memoria
+                    dbContext.ComputerRequests
                         .Where(e => e.EstimatedCompletionDate < archiveDate && e.Status == RequestStatus.Completada)
-                        .ToList();
-
-                    if (toArchive.Any())
-                    {
-                        foreach(RequestEMATP request in toArchive)
-                            request.Status = RequestStatus.Archivada;
-                        dbContext.SaveChanges();
-                    }
+                        .ExecuteUpdate(s => s.SetProperty(e => e.Status, RequestStatus.Archivada));
                 }
                 catch
                 {

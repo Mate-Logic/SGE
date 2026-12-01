@@ -1,38 +1,34 @@
-﻿@using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan
-@using SGE.Data.Models.PhysicalObjects
-@using System.ComponentModel.DataAnnotations
-@using SGE.Data.ViewModels
+﻿@using SGE.Data.ViewModels
 @using SGE.Data.Enums
-@using System.Security.Claims
 @using SGE.Services
 @using SGE.Shared
-@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IComputerService ComputerService
 @inject ILoanService LoanService
 @inject IMessageService message
+@inject IMapper Mapper
 
-<Form Model="@netbookLoanVM" OnFinish="OnFinish">
+<Form Model="@loanVM" OnFinish="OnFinish">
     <FormItem Label="Día de uso">
-        <DatePicker @bind-Value="netbookLoanVM.RequiredDate" Format="dd-MM-yyyy" AllowClear="false" @bind-Value:after="HandleDate" />
+        <DatePicker @bind-Value="loanVM.RequiredDate" Format="dd-MM-yyyy" AllowClear="false" @bind-Value:after="HandleDate" />
     </FormItem>
 
     <FormItem Label="Hora de inicio">
-        <TimePicker @bind-Value="netbookLoanVM.StartTime" Format="HH:mm" AllowClear="false" />
+        <TimePicker @bind-Value="loanVM.StartTime" Format="HH:mm" AllowClear="false" />
     </FormItem>
 
     <FormItem Label="Hora de entrega">
-        <TimePicker @bind-Value="netbookLoanVM.FinishTime" Format="HH:mm" AllowClear="false" />
+        <TimePicker @bind-Value="loanVM.FinishTime" Format="HH:mm" AllowClear="false" />
     </FormItem>
 
     <FormItem Label="Seleccione las netbooks solicitadas">
         <Select Mode="SelectMode.Multiple"
                 Placeholder="Selecciona las netbooks requeridas"
-                @bind-Values="@netbookLoanVM.NetbooksIds"
+                @bind-Values="@loanVM.AssetIds"
                 TItemValue="int"
                 TItem="ComputerViewModel"
                 DataSource="@netbooks"
-                LabelName="@nameof(Netbook.DeviceName)"
-                ValueName="@nameof(Netbook.Id)"
+                ItemLabel="@(netbook => netbook.DeviceName ?? string.Empty)"
+                ItemValue="@(netbook => netbook.ID)"
                 Disabled = "_disabledNetbooks"/>
     </FormItem>
     <FormItem Label="Ingrese la cantidad para seleccionar automaticamente" LabelStyle="color: grey; font-size: 13px;">
@@ -40,7 +36,7 @@
     </FormItem>
 
     <FormItem Label="Grado y División">
-        <Input @bind-Value="netbookLoanVM.SchoolGrade" Placeholder="Ej. 5to B" />
+        <Input @bind-Value="loanVM.SchoolGrade" Placeholder="Ej. 5to B" />
     </FormItem>
     
     <FormItem>
@@ -54,42 +50,26 @@
 
     // Variables
     private List<ComputerViewModel> netbooks = new();
-    private NetbookLoanVM netbookLoanVM { get; set; } = new();
     private bool _disabledNetbooks = true;
     private int selectedQuantity = 0;
-
-    // View Model
-    public class NetbookLoanVM
-    {
-        [Required]
-        public DateOnly RequiredDate { get; set; }
-        public TimeOnly StartTime { get; set; }
-        public TimeOnly FinishTime { get; set; }
-        public string? SchoolGrade { get; set; }
-        [Required]
-        public IEnumerable<int> NetbooksIds = new List<int>();
-    }
+    private LoanRequestViewModel loanVM { get; set; } = new();
 
     // Funciones
     private void OnQuantityChange(int quantity)
     {
         selectedQuantity = quantity;
 
-        netbookLoanVM.NetbooksIds = netbooks.Take(quantity).Select(n => n.ID).Cast<int>().ToList();
+        loanVM.AssetIds = netbooks.Take(quantity).Select(n => n.ID).ToList();
     }
     private async Task HandleDate()
     {
-        DateOnly date = netbookLoanVM.RequiredDate;
-        netbooks = await ComputerService.GetListComputerDevices(TypeComputer.Netbook);
+        DateOnly date = loanVM.RequiredDate;
+        var allNetbooks = Mapper.Map<List<ComputerViewModel>>(await ComputerService.GetListComputerDevices(TypeComputer.Netbook));
 
-        var borrowedDeviceNames = (await LoanService.GetLoanList(TypeLoan.NetbookLoan, true))
-            .Where(loan => loan.RequiredDate == date && loan.Status != LoanStatus.Returned)
-            .SelectMany(loan => loan.Assets)
-            .ToHashSet();
-
-        // Filtrar las netbooks que no están prestadas en la misma fecha
-        netbooks = netbooks
-            .Where(netbook => !borrowedDeviceNames.Contains(netbook.DeviceName))
+        // Filtrar las netbooks que ya están prestadas en la misma fecha
+        var borrowedIds = (await LoanService.GetBorrowedAssetIds(TypeLoan.NetbookLoan, date)).ToHashSet();
+        netbooks = allNetbooks
+            .Where(netbook => !borrowedIds.Contains(netbook.ID))
             .ToList();
 
         _disabledNetbooks = false;
@@ -97,27 +77,14 @@
 
     private async Task OnFinish()
     {
-        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
-        var user = authState.User;
-
-        if (!netbookLoanVM.NetbooksIds.Any())
+        if (!loanVM.AssetIds.Any())
         {
             await message.ErrorAsync("No se solicitaron netbooks");
             return;
         }
 
-        NetbookLoan newLoan = new()
-        {
-            Status = LoanStatus.Pending,
-            SubmitDate = DateTime.Now,
-            RequiredDate = netbookLoanVM.RequiredDate,
-            StartTime = netbookLoanVM.StartTime,
-            FinishTime = netbookLoanVM.FinishTime,
-            SchoolGrade = netbookLoanVM.SchoolGrade,
-            ProfessorId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "",
-            Netbooks = netbookLoanVM.NetbooksIds.Select(n => new Netbook { Id = n } ).ToList()
-        };
-        await LoanService.SaveLoan(newLoan);
+        // El préstamo queda a nombre del usuario conectado (lo pone el servicio)
+        await LoanService.RequestNetbookLoan(Mapper.Map<LoanRequestDto>(loanVM));
         await OnClose.InvokeAsync(true);
         await message.SuccessAsync("Solicitud registrada");
     }

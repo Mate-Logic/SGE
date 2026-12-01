@@ -2,7 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using SGE.Data;
 using SGE.Data.Enums;
-using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan;
+using SGE.Data.Models.PhysicalObjects;
 using System;
 using System.Linq;
 using System.Threading;
@@ -39,35 +39,26 @@ namespace SGE.Services
                     var currentDate = DateOnly.FromDateTime(DateTime.Now);
                     var twoWeeksAgo = currentDate.AddDays(-14);
 
-                    // Actualizar préstamos cuyo RequiredDate sea igual a la fecha actual
-                    var loansToUpdate = dbContext.Loans
+                    // Todo se hace con actualizaciones y borrados masivos en la base, sin traer los
+                    // préstamos a memoria (antes había una consulta extra por cada préstamo de netbooks)
+                    using var transaction = dbContext.Database.BeginTransaction();
+
+                    // Préstamos de hoy: en uso
+                    dbContext.Loans
                         .Where(l => l.RequiredDate == currentDate)
-                        .ToList();
+                        .ExecuteUpdate(s => s.SetProperty(l => l.Status, LoanStatus.Busy));
 
-                    foreach (var loan in loansToUpdate)
-                    {
-                        loan.Status = LoanStatus.Busy;
+                    // Netbooks prestadas hoy: no disponibles
+                    dbContext.Computers.OfType<Netbook>()
+                        .Where(n => n.Loans!.Any(l => l.RequiredDate == currentDate))
+                        .ExecuteUpdate(s => s.SetProperty(n => n.IsAvailable, false));
 
-                        // Actualizar disponibilidad de activos asociados (si aplica)
-                        if (loan is NetbookLoan netbookLoan)
-                        {
-                            NetbookLoan includeLoan = dbContext.Loans.OfType<NetbookLoan>()
-                                .Include(l => l.Netbooks)
-                                .Where(l => l == netbookLoan)
-                                .SingleOrDefault() ??
-                                throw new InvalidOperationException("Error inesperado al actualizar la disponibilidad.");
-                            includeLoan.Netbooks.ForEach(n => n.IsAvailable = false);
-                        }
-                    }
-
-                    // Eliminar préstamos con RequestDate hace más de 2 semanas
-                    var loansToDelete = dbContext.Loans
+                    // Eliminar préstamos con RequiredDate hace más de 2 semanas
+                    dbContext.Loans
                         .Where(l => l.RequiredDate < twoWeeksAgo)
-                        .ToList();
+                        .ExecuteDelete();
 
-                    dbContext.Loans.RemoveRange(loansToDelete);
-
-                    dbContext.SaveChanges();
+                    transaction.Commit();
                 }
                 catch (Exception ex)
                 {

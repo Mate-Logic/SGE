@@ -3,6 +3,7 @@
 @inject UserManager<ApplicationUser> UserManager
 @inject IUserAccountService UserAccounts
 @inject NavigationManager NavigationManager
+@inject IMapper Mapper
 
 <PageTitle>Configuración inicial</PageTitle>
 
@@ -60,7 +61,7 @@
 
 @code {
     [SupplyParameterFromForm]
-    private InitialAdminModel Input { get; set; } = default!;
+    private InitialAdminViewModel Input { get; set; } = default!;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -80,7 +81,7 @@
 
     private async Task CreateAdmin()
     {
-        var result = await UserAccounts.CreateInitialAdminAsync(Input);
+        var result = await UserAccounts.CreateInitialAdminAsync(Mapper.Map<InitialAdminDto>(Input));
         if (!result.Succeeded)
         {
             errorMessage = result.Error;

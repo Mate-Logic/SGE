@@ -1,12 +1,11 @@
-@using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan
 @using SGE.Components.Pages.Modals.Loans
-@using SGE.Data.Models.PhysicalObjects
 @using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Services
 @using SGE.Shared
 @using SGE.Components.Layout
 @inject ILoanService LoanService
+@inject IMapper Mapper
 @inject IMessageService message
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IAuthorizationService AuthorizationService
@@ -203,8 +202,8 @@
         var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
         managesComputers = (await AuthorizationService.AuthorizeAsync(user, AppPolicies.GestionComputadoras)).Succeeded;
         depotOrientationId = AppClaimTypes.GetEmatpOrientationId(user);
-        unfilterLoans = await LoanService.GetLoanList(TypeLoan.NetbookLoan);
-        unfilterLoans.AddRange(await LoanService.GetLoanList(TypeLoan.ItemLoan));
+        unfilterLoans = Mapper.Map<List<LoanViewModel>>(await LoanService.GetLoanList(TypeLoan.NetbookLoan));
+        unfilterLoans.AddRange(Mapper.Map<List<LoanViewModel>>(await LoanService.GetLoanList(TypeLoan.ItemLoan)));
         FilterLoans(selectedType);
         StateHasChanged();
     }

@@ -1,11 +1,10 @@
-﻿@using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request
-@using SGE.Data.ViewModels
-@using SGE.Data.Models.PhysicalObjects
+﻿@using SGE.Data.ViewModels
 @using SGE.Services
 @using SGE.Data.Enums
 @using SGE.Shared
 @inject IMessageService message
 @inject IRequestService RequestService
+@inject IMapper Mapper
 
 <p><b>Tipo:</b> @RequestSelect?.Type.GetDisplayName()</p>
 <p><b>Estado:</b> @RequestSelect?.Status.GetDisplayName()</p>
@@ -13,27 +12,26 @@
 <br />
 <hr>
 <br />
-@if (RequestSelect is FailureRequest failure)
+@if (RequestSelect is { Type: TypeRequest.FailureReport } failure)
 {
     <h3><u>Datos del dispositivo</u></h3>
-    <p><b>Nombre/Codigo del dispositivo:</b> @failure.Computer.DeviceName</p>
+    <p><b>Nombre/Codigo del dispositivo:</b> @failure.ComputerName</p>
     <p><b>Descripción del Fallo:</b> @failure.FailureDescription</p>
     <p><b>Nivel de Prioridad:</b> @failure.Preority</p>
 }
-else if (RequestSelect is InstallationRequest installation)
+else if (RequestSelect is { Type: TypeRequest.ProgramInstallation } installation)
 {
     <h3><u>Datos del dispositivo</u></h3>
-    <p><b>Nombre/Codigo del dispositivo:</b> @installation.Computer.DeviceName</p>
+    <p><b>Nombre/Codigo del dispositivo:</b> @installation.ComputerName</p>
     <p><b>Nombre del Programa:</b> @installation.NameProgram</p>
     <p><b>Versión del Programa:</b> @installation.VersionProgram</p>
 }
-else if (RequestSelect is StudentAccountRequest account)
+else if (RequestSelect is { Type: TypeRequest.StudentAccountRequest } account)
 {
     <h3><u>Datos del estudiante</u></h3>
     <p><b>Nombre del estudiante:</b> @account.StudentName</p>
     <p><b>Apellido del estudiante:</b> @account.StudentSurname</p>
     <p><b>Correo electronico:</b> @account.StudentEmail</p>
-    <p><b>Número de celular:</b> @account.StudentCellPhoneNumber</p>
     <p><b>Año de curso:</b> @account.SchoolYear</p>
     <p><b>División de curso:</b> @account.SchoolDivision</p>
 }
@@ -82,9 +80,8 @@ else if (RequestSelect is StudentAccountRequest account)
     // Variables
     private DateTime? _estimatedCompletionDate;
     private RequestStatus ManualStatus { get; set; }
-    private string? ComputerName { get; set; }
     // Null hasta que termina OnInitializedAsync (el primer renderizado ocurre antes)
-    private RequestEMATP? RequestSelect { get; set; }
+    private RequestDetailsViewModel? RequestSelect { get; set; }
 
     // Funciones
     private async Task UpdateRequestStatus(RequestStatus newStatus)
@@ -107,10 +104,7 @@ else if (RequestSelect is StudentAccountRequest account)
     }
     protected override async Task OnInitializedAsync()
     {
-        RequestSelect = await RequestService.GetRequest(ID);
-
-        if (RequestSelect is RequestComputer _request)
-            ComputerName = _request.Computer.DeviceName;
+        RequestSelect = Mapper.Map<RequestDetailsViewModel>(await RequestService.GetRequestDetails(ID));
 
         StateHasChanged();
     }

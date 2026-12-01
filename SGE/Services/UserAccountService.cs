@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SGE.Data;
+using SGE.Data.DTOs;
 using SGE.Data.Enums;
 using SGE.Data.Models.Identity;
 using SGE.Data.Models.People;
@@ -11,105 +12,22 @@ using SGE.Shared;
 
 namespace SGE.Services
 {
-    public record UserListItem(
-        string Id,
-        string UserName,
-        string Name,
-        string Surname,
-        string? Email,
-        string? FunctionalRole,
-        bool IsAdmin,
-        bool IsLocked,
-        bool MustChangePassword,
-        TypeShifts? Shift,
-        int? SchoolYear,
-        int? OrientationId,
-        string? OrientationName,
-        bool ManagesComputers);
-
     public record AccountResult(bool Succeeded, string? Error = null)
     {
         public static AccountResult Ok() => new(true);
         public static AccountResult Fail(string error) => new(false, error);
     }
 
-    public class UserFormModel
-    {
-        public string? Id { get; set; }
-
-        /// <summary>DNI: es el usuario para iniciar sesión y la contraseña inicial. Solo números.</summary>
-        [Required(ErrorMessage = "Ingresá el DNI.")]
-        [RegularExpression(@"^[0-9]{6,9}$", ErrorMessage = "El DNI tiene que tener solo números (entre 6 y 9).")]
-        public string UserName
-        {
-            get => userName;
-            set => userName = DocumentNumber.Normalize(value);
-        }
-
-        private string userName = string.Empty;
-
-        [Required(ErrorMessage = "Ingresá el nombre.")]
-        [StringLength(255)]
-        public string Name { get; set; } = string.Empty;
-
-        [Required(ErrorMessage = "Ingresá el apellido.")]
-        [StringLength(255)]
-        public string Surname { get; set; } = string.Empty;
-
-        /// <summary>Opcional. Un texto vacío se guarda como null para que no falle la validación.</summary>
-        [EmailAddress(ErrorMessage = "El correo no es válido.")]
-        [StringLength(255)]
-        public string? Email
-        {
-            get => email;
-            set => email = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        }
-
-        private string? email;
-
-        /// <summary>Rol funcional (Directivo, Ematp, Profesor, ...). Puede quedar vacío.</summary>
-        public string? FunctionalRole { get; set; }
-
-        /// <summary>Turno del estudiante. Obligatorio si el rol es Estudiante; no tiene valor por defecto.</summary>
-        public TypeShifts? Shift { get; set; }
-
-        /// <summary>Año que cursa el estudiante. Obligatorio si el rol es Estudiante.</summary>
-        public int? SchoolYear { get; set; }
-
-        /// <summary>
-        /// Estudiante: su orientación, obligatoria desde School:OrientationStartYear (antes, vacía).
-        /// EMATP: la orientación de su depósito; vacía si maneja todos los depósitos.
-        /// </summary>
-        public int? OrientationId { get; set; }
-
-        /// <summary>Solo para EMATP: responsable de computadoras (ordenadores, peticiones y préstamos de netbooks).</summary>
-        public bool ManagesComputers { get; set; }
-
-        public bool IsAdmin { get; set; }
-    }
-
-    public class InitialAdminModel : UserFormModel
-    {
-        [Required(ErrorMessage = "Ingresá una contraseña.")]
-        [DataType(DataType.Password)]
-        public string Password { get; set; } = string.Empty;
-
-        [Required(ErrorMessage = "Repetí la contraseña.")]
-        [DataType(DataType.Password)]
-        [Compare(nameof(Password), ErrorMessage = "Las contraseñas no coinciden.")]
-        public string ConfirmPassword { get; set; } = string.Empty;
-    }
-
     public interface IUserAccountService
     {
         Task<bool> AnyUserExistsAsync();
-        Task<List<UserListItem>> GetUsersAsync();
-        Task<AccountResult> CreateUserAsync(UserFormModel model);
-        Task<AccountResult> UpdateUserAsync(UserFormModel model, string currentUserId);
+        Task<List<UserDto>> GetUsersAsync();
+        Task<AccountResult> CreateUserAsync(UserFormDto model);
+        Task<AccountResult> UpdateUserAsync(UserFormDto model, string currentUserId);
         Task<AccountResult> ResetPasswordAsync(string userId);
         Task<AccountResult> SetLockedAsync(string userId, bool locked, string currentUserId);
         Task<AccountResult> DeleteUserAsync(string userId, string currentUserId);
-        Task<AccountResult> CreateInitialAdminAsync(InitialAdminModel model);
+        Task<AccountResult> CreateInitialAdminAsync(InitialAdminDto model);
     }
 
     /// <summary>
@@ -126,10 +44,12 @@ namespace SGE.Services
 
         public Task<bool> AnyUserExistsAsync() => userManager.Users.AnyAsync();
 
-        public async Task<List<UserListItem>> GetUsersAsync()
+        public async Task<List<UserDto>> GetUsersAsync()
         {
+            // Solo las columnas que se muestran (no el hash de la contraseña ni los sellos de seguridad)
             var users = await userManager.Users.AsNoTracking()
                 .OrderBy(u => u.Surname).ThenBy(u => u.Name)
+                .Select(u => new { u.Id, u.UserName, u.Name, u.Surname, u.Email, u.LockoutEnd, u.MustChangePassword })
                 .ToListAsync();
 
             var userRoles = await (from ur in context.UserRoles
@@ -137,6 +57,8 @@ namespace SGE.Services
                                    select new { ur.UserId, r.Name })
                                   .AsNoTracking()
                                   .ToListAsync();
+            // Agrupados por usuario: evita recorrer la lista entera de roles por cada usuario
+            var rolesByUser = userRoles.ToLookup(r => r.UserId, r => r.Name);
 
             var students = await context.People.OfType<Student>().AsNoTracking()
                 .Select(s => new { s.PersonId, s.Shift, s.SchoolYear, s.OrientationId, OrientationName = s.Orientation != null ? s.Orientation.Name : null })
@@ -149,27 +71,31 @@ namespace SGE.Services
             var now = DateTimeOffset.UtcNow;
             return users.Select(u =>
             {
-                var roles = userRoles.Where(r => r.UserId == u.Id).Select(r => r.Name).ToList();
+                var roles = rolesByUser[u.Id].ToList();
                 var ematp = roles.Contains(AppRoles.Ematp) && ematps.TryGetValue(u.Id, out var e) ? e : null;
-                return new UserListItem(
-                    u.Id,
-                    u.UserName ?? string.Empty,
-                    u.Name,
-                    u.Surname,
-                    u.Email,
-                    roles.FirstOrDefault(r => r is not null && AppRoles.Funcionales.Contains(r)),
-                    roles.Contains(AppRoles.Administrador),
-                    u.LockoutEnd.HasValue && u.LockoutEnd.Value > now,
-                    u.MustChangePassword,
-                    students.TryGetValue(u.Id, out var student) ? student.Shift : null,
-                    student?.SchoolYear,
-                    student?.OrientationId ?? ematp?.OrientationId,
-                    student?.OrientationName ?? ematp?.OrientationName,
-                    ematp?.ManagesComputers == true);
+                var student = students.TryGetValue(u.Id, out var s) ? s : null;
+                // Se arma a partir de varias consultas (usuario, roles, estudiante y EMATP)
+                return new UserDto
+                {
+                    Id = u.Id,
+                    UserName = u.UserName ?? string.Empty,
+                    Name = u.Name,
+                    Surname = u.Surname,
+                    Email = u.Email,
+                    FunctionalRole = roles.FirstOrDefault(r => r is not null && AppRoles.Funcionales.Contains(r)),
+                    IsAdmin = roles.Contains(AppRoles.Administrador),
+                    IsLocked = u.LockoutEnd.HasValue && u.LockoutEnd.Value > now,
+                    MustChangePassword = u.MustChangePassword,
+                    Shift = student?.Shift,
+                    SchoolYear = student?.SchoolYear,
+                    OrientationId = student?.OrientationId ?? ematp?.OrientationId,
+                    OrientationName = student?.OrientationName ?? ematp?.OrientationName,
+                    ManagesComputers = ematp?.ManagesComputers == true
+                };
             }).ToList();
         }
 
-        public async Task<AccountResult> CreateUserAsync(UserFormModel model)
+        public async Task<AccountResult> CreateUserAsync(UserFormDto model)
         {
             if (Validate(model) is { } invalid) return invalid;
             if (ValidateRole(model) is { } invalidRole) return invalidRole;
@@ -203,7 +129,7 @@ namespace SGE.Services
             });
         }
 
-        public async Task<AccountResult> UpdateUserAsync(UserFormModel model, string currentUserId)
+        public async Task<AccountResult> UpdateUserAsync(UserFormDto model, string currentUserId)
         {
             if (model.Id is null) return AccountResult.Fail("Falta el usuario a modificar.");
             if (Validate(model) is { } invalid) return invalid;
@@ -318,7 +244,7 @@ namespace SGE.Services
             return deleted.Succeeded ? AccountResult.Ok() : Fail(deleted);
         }
 
-        public async Task<AccountResult> CreateInitialAdminAsync(InitialAdminModel model)
+        public async Task<AccountResult> CreateInitialAdminAsync(InitialAdminDto model)
         {
             if (Validate(model) is { } invalid) return invalid;
             if (ValidateRole(model) is { } invalidRole) return invalidRole;
@@ -369,7 +295,7 @@ namespace SGE.Services
                 : AccountResult.Fail(string.Join(" ", results.Select(r => r.ErrorMessage)));
         }
 
-        private static AccountResult? ValidateRole(UserFormModel model)
+        private static AccountResult? ValidateRole(UserFormDto model)
         {
             if (!IsValidFunctionalRole(model.FunctionalRole))
                 return AccountResult.Fail("El rol elegido no existe.");
@@ -383,7 +309,7 @@ namespace SGE.Services
         /// Datos propios del estudiante: turno y año obligatorios; orientación obligatoria desde el año
         /// configurado y vacía antes (ciclo básico). Para otros roles se descartan.
         /// </summary>
-        private async Task<AccountResult?> ValidateStudentAsync(UserFormModel model)
+        private async Task<AccountResult?> ValidateStudentAsync(UserFormDto model)
         {
             if (model.FunctionalRole != AppRoles.Estudiante)
             {
@@ -478,7 +404,7 @@ namespace SGE.Services
         /// Crea o actualiza la Person del usuario según su rol funcional. Si el usuario deja de tener
         /// rol funcional, su Person se conserva tal cual para mantener el historial.
         /// </summary>
-        private async Task SyncPersonAsync(ApplicationUser user, UserFormModel model)
+        private async Task SyncPersonAsync(ApplicationUser user, UserFormDto model)
         {
             var type = AppRoles.ToTypePerson(model.FunctionalRole);
             if (type is null) return;
@@ -534,7 +460,7 @@ namespace SGE.Services
             }
         }
 
-        private static Person CreatePerson(TypePerson type, ApplicationUser user, UserFormModel model)
+        private static Person CreatePerson(TypePerson type, ApplicationUser user, UserFormDto model)
         {
             Person person = type switch
             {

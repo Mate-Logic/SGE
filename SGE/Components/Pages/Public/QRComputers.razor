@@ -1,13 +1,10 @@
-﻿@using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request
-@using SGE.Data.Models.PhysicalObjects
-@using SGE.Data.ViewModels
+﻿@using SGE.Data.ViewModels
 @using SGE.Data.Enums
-@using System.Security.Claims
 @using SGE.Services
-@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IComputerService ComputerService
 @inject IRequestService RequestService
 @inject IMessageService message
+@inject IMapper Mapper
 @page "/Computadora_VistaQR_{ID_Computadora:int}"
 
 <head>
@@ -26,18 +23,18 @@
                     <li><b>Procesador: </b> @QRComputer.Processor</li>
                     <li><b>Memoria RAM: </b> @QRComputer.RAM GB</li>
                     <li><b>Almacenamiento: </b> @QRComputer.Storage GB</li>
-                    <li><b>Tipo de almacenamiento: </b> @QRComputer.typeStorage</li>
-                    @if (QRComputer is Desktop desktop)
+                    <li><b>Tipo de almacenamiento: </b> @QRComputer.TypeStorage</li>
+                    @if (QRComputer.Type == TypeComputer.Computer)
                     {
-                        <li><b>Ubicación: </b> @(desktop.Location?.Name ?? "Sin especificar.")</li>
+                        <li><b>Ubicación: </b> @(QRComputer.LocationName ?? "Sin especificar.")</li>
                     }
-                    @if (QRComputer is Netbook netbook)
+                    @if (QRComputer.Type == TypeComputer.Netbook)
                     {
-                        <li><b>Modelo: </b> @netbook.Model</li>
+                        <li><b>Modelo: </b> @QRComputer.Model</li>
 
                         <li>
                             <b>Disponibilidad: </b>
-                            @if (netbook.IsAvailable == true)
+                            @if (QRComputer.IsAvailable)
                             {
                                 <text>Disponible</text>
                             }
@@ -121,55 +118,15 @@
 @code {
     [Parameter]
     public int ID_Computadora { get; set; }
-    private Computer? QRComputer { get; set; }
-    private QRViewModel RequestVM = new();
-
-    private class QRViewModel
-    {
-        public TypeRequest Type { get; set; }
-        public string? ShortDescription { get; set; }
-        public string? FailureDescription { get; set; }
-        public FailurePreority Preority { get; set; }
-        public string? NameProgram { get; set; }
-        public string? VersionProgram { get; set; }
-    }
+    private ComputerDetailsViewModel? QRComputer { get; set; }
+    private ComputerRequestFormViewModel RequestVM = new();
 
     private async Task OnFinish()
     {
-        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
-        var user = authState.User;
         try
         {
-            //Agregqar conversion
-            bool saved = false;
-            if (RequestVM.Type == TypeRequest.FailureReport)
-            {
-                FailureRequest save = new()
-                    {
-                        Type = RequestVM.Type,
-                        ShortDescription = RequestVM.ShortDescription,
-                        ComputerId = ID_Computadora,
-                        RequestDate = DateTime.Now,
-                        FailureDescription = RequestVM.FailureDescription ?? "No se específico la falla",
-                        Preority = RequestVM.Preority,
-                        ProfessorId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? ""
-                    };
-                saved = await RequestService.SaveRequest(save);
-            }
-            else if (RequestVM.Type == TypeRequest.ProgramInstallation)
-            {
-                InstallationRequest save = new()
-                    {
-                        Type = RequestVM.Type,
-                        ShortDescription = RequestVM.ShortDescription,
-                        ComputerId = ID_Computadora,
-                        RequestDate = DateTime.Now,
-                        NameProgram = RequestVM.NameProgram ?? "No se específico el nombre del programa.",
-                        VersionProgram = RequestVM.VersionProgram,
-                        ProfessorId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? ""
-                    };
-                saved = await RequestService.SaveRequest(save);
-            }
+            // El servicio crea la solicitud según el tipo, a nombre del usuario conectado
+            bool saved = await RequestService.SaveComputerRequest(ID_Computadora, Mapper.Map<ComputerRequestDto>(RequestVM));
             if (saved == true)
             {
                 RequestVM = new();
@@ -190,7 +147,8 @@
     // Init
     protected override async Task OnInitializedAsync()
     {
-        QRComputer = await ComputerService.GetComputer(ID_Computadora);
+        if (await ComputerService.GetComputerDetails(ID_Computadora) is { } details)
+            QRComputer = Mapper.Map<ComputerDetailsViewModel>(details);
         StateHasChanged();
     }
 }

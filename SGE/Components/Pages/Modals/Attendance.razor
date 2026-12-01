@@ -1,8 +1,7 @@
 ﻿@using AntDesign
 @inject IJSRuntime JS
 
-@using SGE.Data.Models.People.PeopleAssets
-@using SGE.Data.Enums
+@using SGE.Data.ViewModels
 
 <div>
     <div class="contribuciones">
@@ -23,8 +22,8 @@
                     if (asistencia != null)
                     {
                         // Calculamos la intensidad basándonos en el número de entradas y salidas
-                        var entradas = asistencia.Records.Count(r => r.Type == TypeAttendance.Entry);
-                        var salidas = asistencia.Records.Count(r => r.Type == TypeAttendance.Exit);
+                        var entradas = asistencia.Entries;
+                        var salidas = asistencia.Exits;
                         var intensidad = Math.Min(entradas + salidas, 4);
 
                         <div class="contribucion" style="background-color: @GetColor(intensidad)" @onclick="() => MostrarDetalles(asistencia)">
@@ -45,27 +44,11 @@
     private List<string> Meses = new List<string> { "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic" };
     private List<string> Semanas = new List<string> { "Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb" };
 
-    private List<Data.Models.People.PeopleAssets.Attendance> Asistencias = new List<Data.Models.People.PeopleAssets.Attendance>
+    // Datos de ejemplo hasta que la asistencia se lea de un servicio
+    private List<AttendanceDayViewModel> Asistencias = new List<AttendanceDayViewModel>
     {
-        new Data.Models.People.PeopleAssets.Attendance
-        {
-            Date = DateTime.Now.AddDays(-1),
-            Records = new List<AttendanceRecord>
-            {
-                new AttendanceRecord { Time = DateTime.Now.AddHours(-1), Type = TypeAttendance.Entry },
-                new AttendanceRecord { Time = DateTime.Now.AddHours(-2), Type = TypeAttendance.Entry },
-                new AttendanceRecord { Time = DateTime.Now.AddHours(-3), Type = TypeAttendance.Exit },
-            }
-        },
-        new Data.Models.People.PeopleAssets.Attendance
-        {
-            Date = DateTime.Now.AddDays(-2),
-            Records = new List<AttendanceRecord>
-            {
-                new AttendanceRecord { Time = DateTime.Now.AddHours(-4), Type = TypeAttendance.Entry },
-                new AttendanceRecord { Time = DateTime.Now.AddHours(-5), Type = TypeAttendance.Exit },
-            }
-        },
+        new AttendanceDayViewModel { Date = DateTime.Now.AddDays(-1), Entries = 2, Exits = 1 },
+        new AttendanceDayViewModel { Date = DateTime.Now.AddDays(-2), Entries = 1, Exits = 1 },
         // Agrega más datos aquí
     };
 
@@ -81,11 +64,9 @@
         };
     }
 
-    private async Task MostrarDetalles(Data.Models.People.PeopleAssets.Attendance asistencia)
+    private async Task MostrarDetalles(AttendanceDayViewModel asistencia)
     {
-        var entradas = asistencia.Records.Count(r => r.Type == TypeAttendance.Entry);
-        var salidas = asistencia.Records.Count(r => r.Type == TypeAttendance.Exit);
-        await JS.InvokeVoidAsync("alert", $"Fecha: {asistencia.Date}\nEntradas: {entradas}\nSalidas: {salidas}");
+        await JS.InvokeVoidAsync("alert", $"Fecha: {asistencia.Date}\nEntradas: {asistencia.Entries}\nSalidas: {asistencia.Exits}");
     }
 
     private int GetWeekOfYear(DateTime date)
