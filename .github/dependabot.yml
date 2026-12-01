@@ -1,0 +1,88 @@
+# Dependabot: actualizaciones de dependencias y de seguridad
+# Documentación: https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+#
+# Las PR de Dependabot siguen las mismas reglas que las demás: tienen que pasar el check «Compilar»
+# (0 errores y sin advertencias nuevas) antes de fusionarse.
+version: 2
+
+updates:
+  # Paquetes NuGet del proyecto (SGE/SGE.csproj)
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Argentina/Buenos_Aires"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencias"
+      - "nuget"
+    commit-message:
+      # Conventional Commits: «chore(deps): ...»
+      prefix: "chore"
+      include: "scope"
+    groups:
+      # EF Core, ASP.NET Core e Identity se publican juntos con cada versión de .NET;
+      # el proveedor de MySQL tiene que acompañar a EF Core
+      dotnet:
+        applies-to: version-updates
+        patterns:
+          - "Microsoft.*"
+          - "Microting.EntityFrameworkCore.*"
+        update-types:
+          - "minor"
+          - "patch"
+      mapster:
+        applies-to: version-updates
+        patterns:
+          - "Mapster*"
+        update-types:
+          - "minor"
+          - "patch"
+      antdesign:
+        applies-to: version-updates
+        patterns:
+          - "AntDesign*"
+        update-types:
+          - "minor"
+          - "patch"
+      # Las correcciones de seguridad llegan juntas en una sola PR
+      seguridad:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    ignore:
+      # Las versiones mayores de estos paquetes van atadas a una versión nueva de .NET
+      # (cambio de TargetFramework). Esa migración se hace a mano, en su propia PR.
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.VisualStudio.Web.CodeGeneration.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microting.EntityFrameworkCore.*"
+        update-types: ["version-update:semver-major"]
+      # Fijados solo por un aviso de seguridad (ver SGE.csproj); se quitan cuando CodeGeneration.Design los actualice
+      - dependency-name: "NuGet.*"
+        update-types: ["version-update:semver-major"]
+
+  # Acciones usadas en los workflows (.github/workflows)
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Argentina/Buenos_Aires"
+    labels:
+      - "dependencias"
+      - "github-actions"
+    commit-message:
+      # Conventional Commits: «ci(deps): ...»
+      prefix: "ci"
+      include: "scope"
+    groups:
+      acciones:
+        patterns:
+          - "*"

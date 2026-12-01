@@ -137,6 +137,14 @@ Para convertir entidades en view models (y viceversa) se usa [Mapster](https://g
 - **Limitaciones de EF:** `Distinct` dentro de una colección proyectada no se traduce; se hace en memoria después de la consulta (ver `LoanService.GetLoanList`).
 - **Documentación:** consultar la de Mapster con Context7 (`/mapstermapper/mapster`) indicando la versión de `SGE.csproj`.
 
+## Dependencias: Dependabot
+
+Dependabot (`.github/dependabot.yml`) revisa cada lunes los paquetes NuGet y las acciones de GitHub, y abre PR con las actualizaciones. Además, el repositorio tiene activadas las alertas de Dependabot, las actualizaciones de seguridad automáticas, el escaneo de secretos con protección de push y CodeQL.
+
+- Las PR de Dependabot se revisan como cualquier otra: tienen que pasar el check **`Compilar`**. Si una actualización trae advertencias nuevas (por ejemplo, APIs marcadas como obsoletas), se corrigen en la misma rama antes de fusionar.
+- Las versiones mayores de EF Core, ASP.NET Core, el proveedor de MySQL y la generación de código no se proponen solas: van atadas a una versión nueva de .NET y esa migración se hace a mano, en su propia PR.
+- Para cambiar qué se actualiza o cómo se agrupa, editar `.github/dependabot.yml` (consultar su documentación con Context7).
+
 ## Mensajes de commit: Conventional Commits en español
 
 Formato:
