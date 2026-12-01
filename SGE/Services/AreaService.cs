@@ -1,4 +1,6 @@
-﻿using SGE.Data.Models.SchoolArea;
+﻿using Mapster;
+using MapsterMapper;
+using SGE.Data.Models.SchoolArea;
 using SGE.Data.Models.Categories;
 using SGE.Data;
 using Microsoft.EntityFrameworkCore;
@@ -23,10 +25,12 @@ namespace SGE.Services
     public class AreaService : IAreaService
     {
         private readonly SGEDbContext _context;
+        private readonly IMapper _mapper;
 
-        public AreaService(SGEDbContext context)
+        public AreaService(SGEDbContext context, IMapper mapper)
         {
             _context = context;
+            _mapper = mapper;
         }
 
         public async Task<Area?> SaveArea(Area save)
@@ -109,18 +113,10 @@ namespace SGE.Services
         }
         public async Task<List<AreaViewModel>> GetListAreas()
         {
-            List<Area> areas = await _context.Areas.Where(a => a != null).ToListAsync();
-            return areas.Select(area => new AreaViewModel
-            {
-                Id = area.Id,
-                Name = area.Name,
-                CategoryName = _context.Categories.AsNoTracking()
-                .OfType<AreaCategory>()
-                .Where(c => c.Areas.Any(a => a.Id == area.Id)).SingleOrDefault()?.Name ?? "",
-                ImageId = _context.Images.OfType<AreaImage_Area>()
-                    .Where(i => i.AreaId == area.Id)
-                    .SingleOrDefault()?.Id
-            }).ToList();
+            // El mapeo (Data/Mapping/AreaMapping) se traduce a la consulta: trae categoría e imagen
+            return await _context.Areas.AsNoTracking()
+                .ProjectToType<AreaViewModel>(_mapper.Config)
+                .ToListAsync();
         }
     }
 }

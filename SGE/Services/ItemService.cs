@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Mapster;
+using MapsterMapper;
+using Microsoft.EntityFrameworkCore;
 using SGE.Data;
 using SGE.Data.Enums;
 using SGE.Data.Models.Categories;
@@ -24,10 +26,12 @@ namespace SGE.Services
     public class ItemService : IItemService
     {
         private readonly SGEDbContext _context;
+        private readonly IMapper _mapper;
 
-        public ItemService(SGEDbContext context)
+        public ItemService(SGEDbContext context, IMapper mapper)
         {
             _context = context;
+            _mapper = mapper;
         }
 
         public async Task DeleteItem(int ID)
@@ -42,54 +46,24 @@ namespace SGE.Services
 
         public async Task<ItemViewModel?> GetItemViewModel(int ID)
         {
-            // Obtener el item desde la base de datos con la categoría incluida.
-            Item? SelItem = await _context.Items
+            // El mapeo (Data/Mapping/ItemMapping) se traduce a la consulta: trae categoría, imagen y orientación
+            ItemViewModel? item = await _context.Items.AsNoTracking()
                 .Where(i => i.Id == ID)
-                .Include(i => i.Category)
-                .Include(i => i.ItemImage)
+                .ProjectToType<ItemViewModel>(_mapper.Config)
                 .SingleOrDefaultAsync();
 
-            // Verificar si el item existe
-            if (SelItem == null)
-                throw new InvalidOperationException("No se encontró el Objeto.");
-
-            // Mapear el objeto Item a ItemViewModel
-            return new ItemViewModel
-            {
-                ID = SelItem.Id,
-                Type = SelItem.Type,
-                Name = SelItem.Name,
-                Description = SelItem.Description,
-                Category = SelItem.Category?.Name ?? "Sin Categoría",  // Usar la propiedad Category cargada con Include
-                Code = SelItem.Code,
-                IdImageItem = SelItem.ItemImage?.Id
-            };
+            return item ?? throw new InvalidOperationException("No se encontró el Objeto.");
         }
 
         public async Task<List<ItemViewModel?>> GetListItems(int? depotOrientationId = null)
         {
             // Los ítems sin orientación son de uso general y aparecen en el depósito de todas las orientaciones
-            List<Item> filteredItems = await _context.Items
-                .Include(item => item.ItemImage)
-                .Include(item => item.Orientation)
+            List<ItemViewModel> items = await _context.Items.AsNoTracking()
                 .Where(item => depotOrientationId == null || item.OrientationId == null || item.OrientationId == depotOrientationId)
+                .ProjectToType<ItemViewModel>(_mapper.Config)
                 .ToListAsync();
 
-            // Mapear los elementos filtrados a ItemViewModel
-            return filteredItems.Select(item => new ItemViewModel
-            {
-                ID = item.Id,
-                Type = item.Type,
-                Name = item.Name,
-                Description = item.Description,
-                Category = _context.Categories.AsNoTracking()
-                .OfType<ItemCategory>()
-                .Where(c => c.Items.Any(a => a.Id == item.Id)).SingleOrDefault()?.Name ?? "Sin Categoría",
-                Code = item.Code,
-                IdImageItem = item.ItemImage?.Id,
-                OrientationId = item.OrientationId,
-                OrientationName = item.Orientation?.Name
-            }).ToList<ItemViewModel?>();
+            return items.ToList<ItemViewModel?>();
         }
 
         public async Task<Item?> SaveItem(Item save)

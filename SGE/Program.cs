@@ -13,6 +13,8 @@ using System.Globalization;
 using AntDesign;
 using ImageService = SGE.Services.ImageService;
 using Microsoft.Extensions.Options;
+using Mapster;
+using MapsterMapper;
 
 namespace SGE
 {
@@ -123,6 +125,13 @@ namespace SGE
             builder.Services.AddScoped<ISchoolEnrollmentService, SchoolEnrollmentService>();
             builder.Services.AddScoped<IReservationService, ReservationService>();
             builder.Services.AddScoped<IReservableAreaService, ReservableAreaService>();
+
+            // Mapster: mapeos entre entidades y view models. Las reglas propias van en clases que
+            // implementan IRegister (por convención, en Data/Mapping) y se cargan solas al arrancar.
+            var mapsterConfig = TypeAdapterConfig.GlobalSettings;
+            mapsterConfig.Scan(typeof(Program).Assembly);
+            builder.Services.AddSingleton(mapsterConfig);
+            builder.Services.AddScoped<IMapper, ServiceMapper>();
 
             // Registrar los servicios Singleton
 

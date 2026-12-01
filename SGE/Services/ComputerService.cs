@@ -1,4 +1,6 @@
-﻿using SGE.Data.Models.PhysicalObjects;
+﻿using Mapster;
+using MapsterMapper;
+using SGE.Data.Models.PhysicalObjects;
 using SGE.Data;
 using Microsoft.EntityFrameworkCore;
 using SGE.Data.ViewModels;
@@ -19,10 +21,12 @@ namespace SGE.Services
     public class ComputerService : IComputerService
     {
         private readonly SGEDbContext _context;
+        private readonly IMapper _mapper;
 
-        public ComputerService(SGEDbContext context)
+        public ComputerService(SGEDbContext context, IMapper mapper)
         {
             _context = context;
+            _mapper = mapper;
         }
 
         public async Task<bool> SaveComputer(Computer save)
@@ -106,30 +110,15 @@ namespace SGE.Services
 
         public async Task<List<ComputerViewModel>> GetListComputerDevices(TypeComputer? computerType = null)
         {
-            List<Computer> computers = await _context.Computers.Where(c => c != null).ToListAsync();
+            // Sin tipo: todas. Con tipo: solo las de escritorio (Computer) o solo las netbooks.
+            IQueryable<Computer> computers = _context.Computers.AsNoTracking();
+            if (computerType is { } type)
+                computers = computers.Where(c => c.Type == type);
 
-            switch(computerType)
-            {
-                case(TypeComputer.Netbook):
-                    return computers.Where(computer => computer is Netbook).Select(computer => GetComputerVM(computer)).ToList();
-                case(TypeComputer.Computer):
-                    return computers.Where(computer => computer is Computer).Select(computer => GetComputerVM(computer)).ToList();
-                default:
-                    return computers.Select(computer => GetComputerVM(computer)).ToList();    
-            }
-        }
-        private ComputerViewModel GetComputerVM(Computer computer){
-
-            ComputerViewModel computerVM = new ComputerViewModel
-            {
-                ID = computer.Id,
-                Type = computer.Type,
-                Status = computer.Status,
-                DeviceName = computer.DeviceName,
-                OperatingSystem = computer.OperatingSystem,
-                Logo = computer.Type == TypeComputer.Computer ? "Images/Logo_Desktop.png" : "Images/Logo_Netbook.png"
-            };
-            return computerVM;
+            // El mapeo está en Data/Mapping/ComputerMapping
+            return await computers
+                .ProjectToType<ComputerViewModel>(_mapper.Config)
+                .ToListAsync();
         }
     }
 }
