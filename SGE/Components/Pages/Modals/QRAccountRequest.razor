@@ -70,7 +70,7 @@
     {
         var baseUrl = NavigationManager.BaseUri.TrimEnd('/');
         QRLink = $"{baseUrl}/Solicitud/CuentaEscolar";
-        QRCode = QRService.GenerateQRWithExternalAPI(QRLink);
+        QRCode = QRService.GenerateQRCode(QRLink);
         StateHasChanged();
     }
 }
