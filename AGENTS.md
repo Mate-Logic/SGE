@@ -57,6 +57,13 @@ dotnet build PaginaEEST1.sln -c Release
 - No se permite «arreglar» la compilación saltándose las comprobaciones: nada de desactivar `Nullable`, añadir `#pragma warning disable` o `<NoWarn>` para ocultar problemas, comentar código que no compila, ni usar `git commit --no-verify`.
 - Si la compilación no se puede ejecutar (falta el SDK, no hay red para restaurar paquetes, etc.), no hacer el commit: avisar al usuario y explicar el motivo.
 
+## Documentación de librerías: Context7 obligatorio
+
+- Antes de escribir o cambiar código que use una librería, framework, SDK o herramienta (.NET, ASP.NET Core, Blazor, Entity Framework Core, el proveedor de MySQL, AntDesign Blazor, Microsoft.Identity.Web, GitHub Actions, etc.), consultar **siempre** su documentación actual con el MCP de **Context7** (https://context7.com/).
+- Esto incluye actualizar o migrar versiones de paquetes, configurar librerías, usar APIs y resolver errores propios de una librería. No fiarse solo de lo que el agente «recuerda»: puede estar desactualizado.
+- Flujo: primero `resolve-library-id` para obtener el ID de la librería y después `query-docs` con ese ID, indicando la versión que usa el proyecto (la de `PaginaEEST1.csproj`) y `C#` como lenguaje.
+- Si Context7 no tiene la librería o no responde, avisar al usuario e indicar qué otra fuente se usó (documentación oficial, repositorio, NuGet).
+
 ## Mensajes de commit: Conventional Commits en español
 
 Formato:
