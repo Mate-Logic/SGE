@@ -1,0 +1,100 @@
+# Valida que PaginaEEST1 compile en cada pull request hacia main.
+# No publica ni despliega nada. El check "Compilar" es obligatorio para fusionar en main
+# (lo exige el ruleset "Proteger main" del repositorio).
+name: Compilación
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Solo lectura: este workflow no necesita escribir en el repositorio.
+permissions:
+  contents: read
+
+# Si se suben commits nuevos al mismo PR, se cancela la ejecución anterior.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_VERSION: "10.0.x"
+  SOLUTION_PATH: "PaginaEEST1.sln"
+  # Advertencias que ya existen en el proyecto. La compilación falla si aparecen más.
+  # Si se corrigen advertencias, bajar este número para que no vuelvan a subir.
+  MAX_WARNINGS: 36
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  # Salida de la CLI en inglés, para poder leer el número de advertencias de forma fiable.
+  DOTNET_CLI_UI_LANGUAGE: en
+
+defaults:
+  run:
+    # Con "shell: bash" explícito, GitHub usa "set -eo pipefail".
+    shell: bash
+
+jobs:
+  build:
+    # Este nombre es el del check obligatorio del ruleset: si se cambia, hay que actualizar el ruleset.
+    name: Compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: 📥 Clonar repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 🔧 Configurar .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: 📦 Cache de paquetes NuGet
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: 📚 Restaurar dependencias
+        run: dotnet restore "$SOLUTION_PATH"
+
+      - name: 🏗️ Compilar la solución
+        run: |
+          dotnet build "$SOLUTION_PATH" \
+            --configuration Release \
+            --no-restore \
+            --no-incremental \
+            -tl:off \
+            | tee build.log
+
+      - name: ⚠️ Comprobar que no hay advertencias nuevas
+        run: |
+          warnings=$(grep -oP '^\s*\K\d+(?= Warning\(s\))' build.log | tail -n 1)
+          if [ -z "$warnings" ]; then
+            echo "::error title=Advertencias::No se pudo leer el número de advertencias de la compilación."
+            exit 1
+          fi
+
+          {
+            echo "### 🏗️ Resultado de la compilación"
+            echo ""
+            echo "| Advertencias | Máximo permitido |"
+            echo "|---|---|"
+            echo "| $warnings | $MAX_WARNINGS |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$warnings" -gt "$MAX_WARNINGS" ]; then
+            echo "::error title=Advertencias nuevas::La compilación tiene $warnings advertencias y el máximo es $MAX_WARNINGS. Corrige las advertencias nuevas."
+            exit 1
+          fi
+
+          if [ "$warnings" -lt "$MAX_WARNINGS" ]; then
+            echo "::notice title=Menos advertencias::Ahora hay $warnings advertencias. Baja MAX_WARNINGS a $warnings en el workflow."
+          fi
+
+          echo "✅ $warnings advertencias (máximo $MAX_WARNINGS)"
