@@ -7,6 +7,7 @@
 @inject IMessageService message
 @inject IAreaService AreaService
 @inject ICategoryService CategoryService
+@inject IOrientationService OrientationService
 
 <div clas="container">
     <Form Model="@areaVM" OnFinish="OnFinish">
@@ -25,7 +26,15 @@
                 <AutoComplete @bind-Value="@areaVM.Category" Options="@categories" Style="min-width:200px" />
             </FormItem>
             <FormItem Label="Orientación del Área">
-                <EnumSelect TEnum="EducationalGuidance" @bind-Value="@areaVM.AreaGuidance" />
+                <Select TItem="string" TItemValue="string" @bind-Value="@areaVM.OrientationId" Style="width: 100%;">
+                    <SelectOptions>
+                        <SelectOption TItem="string" TItemValue="string" Value="@NoOrientation" Label="Ninguna (uso general)" />
+                        @foreach (var orientation in orientations)
+                        {
+                            <SelectOption TItem="string" TItemValue="string" Value="@orientation.Id.ToString()" Label="@orientation.Name" />
+                        }
+                    </SelectOptions>
+                </Select>
             </FormItem>
             <FormItem>
                 <Button Type="ButtonType.Primary" HtmlType="submit">Editar</Button>
@@ -39,7 +48,9 @@
     [Parameter] public EventCallback<bool> OnClose { get; set; }
     [Parameter] public int ID { get; set; }
     private AreaViewModel areaVM { get; set; } = new();
+    private const string NoOrientation = "";
     private List<string> categories = new();
+    private List<SGE.Data.Models.Orientation> orientations = new();
 
     // Funciones
     private async Task HandleClose()
@@ -56,7 +67,7 @@
                     Name = areaVM.Name ?? "Salón sin nombre",
                     Location = areaVM.Location ?? "Sin especificar",
                     AreaType = areaVM.AreaType,
-                    AreaGuidance = areaVM.AreaGuidance
+                    OrientationId = int.TryParse(areaVM.OrientationId, out var orientationId) ? orientationId : null
                 };
             if (!string.IsNullOrEmpty(areaVM.Category)){
                 Category? category = await CategoryService.SaveCategory(TypeCategory.AreaCategory, areaVM.Category);
@@ -86,11 +97,16 @@
                     Name = area.Name,
                     Location = area.Location,
                     AreaType = area.AreaType,
-                    AreaGuidance = area.AreaGuidance,
+                    OrientationId = area.OrientationId?.ToString() ?? NoOrientation,
                     Category = area.Category?.Name ?? ""
                 };
             }
             categories = await CategoryService.GetListCategories(TypeCategory.AreaCategory);
+
+            // Activas, más la actual aunque esté desactivada, para no perderla al editar
+            orientations = await OrientationService.GetActiveAsync();
+            if (area?.Orientation is { } current && orientations.All(o => o.Id != current.Id))
+                orientations.Add(current);
         }
         catch(Exception ex)
         {
@@ -110,6 +126,6 @@
         public string? Location { get; set; }
         public TypeArea AreaType { get; set; }
         public string? Category { get; set; }
-        public EducationalGuidance AreaGuidance { get; set; }
+        public string OrientationId { get; set; } = "";
     }
 }

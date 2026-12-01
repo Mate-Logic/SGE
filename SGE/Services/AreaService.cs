@@ -75,7 +75,7 @@ namespace SGE.Services
                 area.Name = newArea.Name;
                 area.Location = newArea.Location;
                 area.AreaType = newArea.AreaType;
-                area.AreaGuidance = newArea.AreaGuidance;
+                area.OrientationId = newArea.OrientationId;
 
                 if (newArea.Category != null){
                     AreaCategory? category = await _context.Categories
@@ -100,7 +100,7 @@ namespace SGE.Services
         }
         public async Task<Area?> GetArea(int ID)
         {
-            Area? area = await _context.Areas.Include(a => a.Category).Where(a => a.Id == ID).SingleOrDefaultAsync();
+            Area? area = await _context.Areas.Include(a => a.Category).Include(a => a.Orientation).Where(a => a.Id == ID).SingleOrDefaultAsync();
 
             if (area == null)
                 throw new InvalidOperationException("No se encontró el salón.");

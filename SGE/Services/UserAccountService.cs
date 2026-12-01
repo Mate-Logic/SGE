@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SGE.Data;
 using SGE.Data.Enums;
 using SGE.Data.Models.Identity;
@@ -20,7 +21,10 @@ namespace SGE.Services
         bool IsAdmin,
         bool IsLocked,
         bool MustChangePassword,
-        TypeShifts? Shift);
+        TypeShifts? Shift,
+        int? SchoolYear,
+        int? OrientationId,
+        string? OrientationName);
 
     public record AccountResult(bool Succeeded, string? Error = null)
     {
@@ -68,6 +72,12 @@ namespace SGE.Services
         /// <summary>Turno del estudiante. Obligatorio si el rol es Estudiante; no tiene valor por defecto.</summary>
         public TypeShifts? Shift { get; set; }
 
+        /// <summary>Año que cursa el estudiante. Obligatorio si el rol es Estudiante.</summary>
+        public int? SchoolYear { get; set; }
+
+        /// <summary>Orientación del estudiante. Obligatoria desde School:OrientationStartYear; antes, vacía.</summary>
+        public int? OrientationId { get; set; }
+
         public bool IsAdmin { get; set; }
     }
 
@@ -102,6 +112,7 @@ namespace SGE.Services
     public class UserAccountService(
         SGEDbContext context,
         UserManager<ApplicationUser> userManager,
+        IOptions<SchoolOptions> school,
         ILogger<UserAccountService> logger) : IUserAccountService
     {
         private static readonly SemaphoreSlim SetupLock = new(1, 1);
@@ -120,9 +131,9 @@ namespace SGE.Services
                                   .AsNoTracking()
                                   .ToListAsync();
 
-            var shifts = await context.People.OfType<Student>().AsNoTracking()
-                .Select(s => new { s.PersonId, s.Shift })
-                .ToDictionaryAsync(s => s.PersonId, s => s.Shift);
+            var students = await context.People.OfType<Student>().AsNoTracking()
+                .Select(s => new { s.PersonId, s.Shift, s.SchoolYear, s.OrientationId, OrientationName = s.Orientation != null ? s.Orientation.Name : null })
+                .ToDictionaryAsync(s => s.PersonId);
 
             var now = DateTimeOffset.UtcNow;
             return users.Select(u =>
@@ -138,7 +149,10 @@ namespace SGE.Services
                     roles.Contains(AppRoles.Administrador),
                     u.LockoutEnd.HasValue && u.LockoutEnd.Value > now,
                     u.MustChangePassword,
-                    shifts.TryGetValue(u.Id, out var shift) ? shift : null);
+                    students.TryGetValue(u.Id, out var student) ? student.Shift : null,
+                    student?.SchoolYear,
+                    student?.OrientationId,
+                    student?.OrientationName);
             }).ToList();
         }
 
@@ -146,6 +160,7 @@ namespace SGE.Services
         {
             if (Validate(model) is { } invalid) return invalid;
             if (ValidateRole(model) is { } invalidRole) return invalidRole;
+            if (await ValidateStudentAsync(model) is { } invalidStudent) return invalidStudent;
             if (string.IsNullOrWhiteSpace(model.FunctionalRole) && !model.IsAdmin)
                 return AccountResult.Fail("Elegí un rol o marcá al usuario como administrador.");
 
@@ -169,7 +184,7 @@ namespace SGE.Services
                 var roles = await SetRolesAsync(user, model.FunctionalRole, model.IsAdmin);
                 if (!roles.Succeeded) return Fail(roles);
 
-                await SyncPersonAsync(user, model.FunctionalRole, model.Shift);
+                await SyncPersonAsync(user, model);
                 logger.LogInformation("Usuario {UserName} creado.", user.UserName);
                 return AccountResult.Ok();
             });
@@ -180,6 +195,7 @@ namespace SGE.Services
             if (model.Id is null) return AccountResult.Fail("Falta el usuario a modificar.");
             if (Validate(model) is { } invalid) return invalid;
             if (ValidateRole(model) is { } invalidRole) return invalidRole;
+            if (await ValidateStudentAsync(model) is { } invalidStudent) return invalidStudent;
             if (string.IsNullOrWhiteSpace(model.FunctionalRole) && !model.IsAdmin)
                 return AccountResult.Fail("Elegí un rol o marcá al usuario como administrador.");
 
@@ -219,7 +235,7 @@ namespace SGE.Services
                 var roles = await SetRolesAsync(user, model.FunctionalRole, model.IsAdmin);
                 if (!roles.Succeeded) return Fail(roles);
 
-                await SyncPersonAsync(user, model.FunctionalRole, model.Shift);
+                await SyncPersonAsync(user, model);
 
                 // Invalida las sesiones abiertas para que tomen los roles y datos nuevos.
                 await userManager.UpdateSecurityStampAsync(user);
@@ -293,6 +309,7 @@ namespace SGE.Services
         {
             if (Validate(model) is { } invalid) return invalid;
             if (ValidateRole(model) is { } invalidRole) return invalidRole;
+            if (await ValidateStudentAsync(model) is { } invalidStudent) return invalidStudent;
 
             await SetupLock.WaitAsync();
             try
@@ -317,7 +334,7 @@ namespace SGE.Services
                     var roles = await SetRolesAsync(user, model.FunctionalRole, isAdmin: true);
                     if (!roles.Succeeded) return Fail(roles);
 
-                    await SyncPersonAsync(user, model.FunctionalRole, model.Shift);
+                    await SyncPersonAsync(user, model);
                     logger.LogInformation("Administrador inicial {UserName} creado.", user.UserName);
                     return AccountResult.Ok();
                 });
@@ -343,8 +360,54 @@ namespace SGE.Services
         {
             if (!IsValidFunctionalRole(model.FunctionalRole))
                 return AccountResult.Fail("El rol elegido no existe.");
-            if (model.FunctionalRole == AppRoles.Estudiante && model.Shift is null)
+            return null;
+        }
+
+        /// <summary>
+        /// Datos propios del estudiante: turno y año obligatorios; orientación obligatoria desde el año
+        /// configurado y vacía antes (ciclo básico). Para otros roles se descartan.
+        /// </summary>
+        private async Task<AccountResult?> ValidateStudentAsync(UserFormModel model)
+        {
+            if (model.FunctionalRole != AppRoles.Estudiante)
+            {
+                model.Shift = null;
+                model.SchoolYear = null;
+                model.OrientationId = null;
+                return null;
+            }
+
+            var years = school.Value.SchoolYears;
+            var startYear = school.Value.OrientationStartYear;
+
+            if (model.Shift is null)
                 return AccountResult.Fail("Elegí el turno del estudiante.");
+            if (model.SchoolYear is null || model.SchoolYear < 1 || model.SchoolYear > years)
+                return AccountResult.Fail($"Elegí el año del estudiante (de 1.º a {years}.º).");
+
+            if (model.SchoolYear < startYear)
+            {
+                model.OrientationId = null;
+                return null;
+            }
+
+            if (model.OrientationId is null)
+                return AccountResult.Fail($"Desde {startYear}.º año hay que elegir la orientación.");
+
+            var orientation = await context.Orientations.AsNoTracking().SingleOrDefaultAsync(o => o.Id == model.OrientationId);
+            if (orientation is null)
+                return AccountResult.Fail("La orientación elegida no existe.");
+
+            if (!orientation.IsActive)
+            {
+                // Una orientación desactivada solo se acepta si el estudiante ya la tenía
+                var current = model.Id is null ? null : await context.People.OfType<Student>().AsNoTracking()
+                    .Where(s => s.PersonId == model.Id)
+                    .Select(s => s.OrientationId)
+                    .SingleOrDefaultAsync();
+                if (current != orientation.Id)
+                    return AccountResult.Fail("La orientación elegida está desactivada.");
+            }
             return null;
         }
 
@@ -387,9 +450,9 @@ namespace SGE.Services
         /// Crea o actualiza la Person del usuario según su rol funcional. Si el usuario deja de tener
         /// rol funcional, su Person se conserva tal cual para mantener el historial.
         /// </summary>
-        private async Task SyncPersonAsync(ApplicationUser user, string? functionalRole, TypeShifts? shift)
+        private async Task SyncPersonAsync(ApplicationUser user, UserFormModel model)
         {
-            var type = AppRoles.ToTypePerson(functionalRole);
+            var type = AppRoles.ToTypePerson(model.FunctionalRole);
             if (type is null) return;
 
             var current = await context.People.AsNoTracking()
@@ -399,7 +462,7 @@ namespace SGE.Services
 
             if (current is null)
             {
-                context.People.Add(CreatePerson(type.Value, user, shift));
+                context.People.Add(CreatePerson(type.Value, user, model));
                 await context.SaveChangesAsync();
                 return;
             }
@@ -423,15 +486,18 @@ namespace SGE.Services
                     .SetProperty(p => p.Surname, user.Surname)
                     .SetProperty(p => p.Email, user.Email));
 
-            if (type == TypePerson.Student && shift is not null)
+            if (type == TypePerson.Student && model.Shift is { } shift)
             {
                 await context.People.OfType<Student>()
                     .Where(s => s.PersonId == user.Id)
-                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.Shift, shift.Value));
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(p => p.Shift, shift)
+                        .SetProperty(p => p.SchoolYear, model.SchoolYear)
+                        .SetProperty(p => p.OrientationId, model.OrientationId));
             }
         }
 
-        private static Person CreatePerson(TypePerson type, ApplicationUser user, TypeShifts? shift)
+        private static Person CreatePerson(TypePerson type, ApplicationUser user, UserFormModel model)
         {
             Person person = type switch
             {
@@ -443,7 +509,9 @@ namespace SGE.Services
                 TypePerson.Secretary => new Secretary(),
                 TypePerson.Student => new Student
                 {
-                    Shift = shift ?? throw new ArgumentException("El estudiante necesita un turno.", nameof(shift))
+                    Shift = model.Shift ?? throw new ArgumentException("El estudiante necesita un turno.", nameof(model)),
+                    SchoolYear = model.SchoolYear,
+                    OrientationId = model.OrientationId
                 },
                 TypePerson.Tutor => new Tutor(),
                 _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Tipo de persona sin rol funcional.")
