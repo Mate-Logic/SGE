@@ -24,9 +24,9 @@ namespace SGE.Data.Models.PhysicalObjects
         /// </summary>
         public string? Description { get; set; }
         /// <summary>
-        /// Orientación de la Escuela dueña del Objeto
+        /// Sector dueño del objeto (depósito de EMATP o pañol)
         /// </summary>
-        public EducationalGuidance Owner { get; set; }
+        public ItemDepot Owner { get; set; }
         /// <summary>
         /// Categoria del Objeto
         /// </summary>

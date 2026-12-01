@@ -37,7 +37,7 @@ SGE no depende de servicios externos para iniciar sesión: los usuarios, las con
 2. El administrador crea el resto de las cuentas en **Administración → Usuarios**: **DNI** (solo números), nombre, apellido, correo opcional y rol.
 3. Cada persona inicia sesión con su **DNI como usuario y como contraseña**. La primera vez el sistema la obliga a elegir una contraseña nueva, que no puede ser ni contener el DNI. «Restablecer contraseña» la vuelve a dejar igual al DNI.
 
-Roles: **Administrador** (gestiona usuarios), **Equipo Directivo**, **EMATP**, **Profesor**, **Preceptor**, **Pañol**, **Secretaría**, **Estudiante** y **Tutor**. Un usuario puede tener un rol de la escuela y, además, ser administrador.
+Roles: **Administrador** (gestiona usuarios), **Equipo Directivo**, **EMATP**, **Profesor**, **Preceptor**, **Pañol**, **Secretaría**, **Estudiante** y **Tutor**. Un usuario puede tener un rol de la escuela y, además, ser administrador. Para los estudiantes se cargan además el **turno**, el **año** y, desde el año configurado, la **orientación**.
 
 Las contraseñas elegidas deben tener al menos 8 caracteres, con un número y una letra minúscula. Tras 5 intentos fallidos la cuenta se bloquea 10 minutos.
 
@@ -57,11 +57,17 @@ El sistema no está atado a ninguna escuela: el nombre, el logo y los datos de c
   "Email": "",
   "FacebookUrl": "",
   "InstagramUrl": "",
+  "SchoolYears": 7,
+  "OrientationStartYear": 4,
   "LogoUrl": "Images/System_Logo.webp"
 }
 ```
 
 Los campos vacíos no se muestran. Para usar el logo propio de la escuela, copiarlo a `SGE/wwwroot/Images/` y cambiar `LogoUrl`.
+
+`SchoolYears` es la cantidad de años de la secundaria técnica (por ejemplo 6 o 7) y `OrientationStartYear`, el año desde el que los estudiantes tienen orientación (antes es ciclo básico, sin orientación).
+
+**Orientaciones:** cada escuela carga las suyas (Informática, Electromecánica, Electrónica, Química, etc.) en **Administración → Orientaciones**. Se pueden renombrar y desactivar; solo se pueden eliminar si ningún salón ni estudiante las usa.
 
 ---
 

@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Security.AccessControl;
 using SGE.Data.Enums;
+using SGE.Data.Models;
 using SGE.Data.Models.Categories;
 using SGE.Data.Models.Images;
 using SGE.Data.Models.SchoolArea.Assets;
@@ -43,10 +44,11 @@ namespace SGE.Data.Models.SchoolArea
         public AreaImage_Area? ImageArea { get; set; }
 
         /// <summary>
-        /// Indica la orientación dedicada del área según: Ninguna, Informática, Electromecánica
+        /// Orientación a la que está dedicada el área (opcional; sin valor = de uso general)
         /// </summary>
-        [Required]
-        public EducationalGuidance AreaGuidance { get; set; }
+        public int? OrientationId { get; set; }
+
+        public Orientation? Orientation { get; set; }
 
         /// <summary>
         /// Información sobre la reservabilidad del área (si aplica).
