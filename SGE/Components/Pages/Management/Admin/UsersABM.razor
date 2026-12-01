@@ -8,6 +8,8 @@
 @inject IUserAccountService UserAccounts
 @inject IMessageService message
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IOrientationService OrientationService
+@inject IOptions<SchoolOptions> School
 
 <PageTitle>Usuarios</PageTitle>
 
@@ -58,7 +60,7 @@
             <Column Title="Rol" TData="string">
                 @if (context.FunctionalRole is not null)
                 {
-                    <Tag Color="TagColor.Blue">@AppRoles.DisplayName(context.FunctionalRole)@(context.Shift is { } shift ? $" · {shift.GetDisplayName()}" : "")</Tag>
+                    <Tag Color="TagColor.Blue">@RoleLabel(context)</Tag>
                 }
                 @if (context.IsAdmin)
                 {
@@ -171,6 +173,29 @@
                         </SelectOptions>
                     </Select>
                 </FormItem>
+                <FormItem Label="Año">
+                    <Select TItem="string" TItemValue="string" @bind-Value="selectedYear" Placeholder="Elegí el año" Style="width: 100%;">
+                        <SelectOptions>
+                            @for (var year = 1; year <= School.Value.SchoolYears; year++)
+                            {
+                                <SelectOption TItem="string" TItemValue="string" Value="@year.ToString()" Label="@($"{year}.º año")" />
+                            }
+                        </SelectOptions>
+                    </Select>
+                </FormItem>
+                @if (NeedsOrientation)
+                {
+                    <FormItem Label="Orientación">
+                        <Select TItem="string" TItemValue="string" @bind-Value="selectedOrientation" Placeholder="@(orientations.Count == 0 ? "No hay orientaciones cargadas" : "Elegí la orientación")" Style="width: 100%;">
+                            <SelectOptions>
+                                @foreach (var orientation in orientations)
+                                {
+                                    <SelectOption TItem="string" TItemValue="string" Value="@orientation.Id.ToString()" Label="@orientation.Name" />
+                                }
+                            </SelectOptions>
+                        </Select>
+                    </FormItem>
+                }
             }
             <FormItem>
                 <Checkbox @bind-Value="f.IsAdmin">Administrador (puede gestionar usuarios)</Checkbox>
@@ -208,6 +233,22 @@
     private UserFormModel formModel = new();
     private string selectedRole = NoRole;
     private string? selectedShift;
+    private string? selectedYear;
+    private string? selectedOrientation;
+    private List<SGE.Data.Models.Orientation> orientations = new();
+
+    // Desde el año configurado (por defecto 4.º) el estudiante elige orientación
+    private bool NeedsOrientation =>
+        int.TryParse(selectedYear, out var year) && year >= School.Value.OrientationStartYear;
+
+    private static string RoleLabel(UserListItem user)
+    {
+        var parts = new List<string> { AppRoles.DisplayName(user.FunctionalRole) };
+        if (user.Shift is { } shift) parts.Add(shift.GetDisplayName());
+        if (user.SchoolYear is { } year) parts.Add($"{year}.º");
+        if (user.OrientationName is { } orientation) parts.Add(orientation);
+        return string.Join(" · ", parts);
+    }
 
     private IEnumerable<UserListItem> FilteredUsers =>
         string.IsNullOrWhiteSpace(searchString)
@@ -221,6 +262,7 @@
     {
         var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         currentUserId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+        orientations = await OrientationService.GetActiveAsync();
         await LoadUsers();
     }
 
@@ -236,6 +278,8 @@
         formModel = new UserFormModel();
         selectedRole = NoRole;
         selectedShift = null;
+        selectedYear = null;
+        selectedOrientation = null;
         isEdit = false;
         formVisible = true;
     }
@@ -254,6 +298,11 @@
         };
         selectedRole = user.FunctionalRole ?? NoRole;
         selectedShift = user.Shift?.ToString();
+        selectedYear = user.SchoolYear?.ToString();
+        selectedOrientation = user.OrientationId?.ToString();
+        // Si la orientación actual está desactivada, se muestra igual para no perderla al editar
+        if (user.OrientationId is { } currentId && orientations.All(o => o.Id != currentId))
+            orientations.Add(new SGE.Data.Models.Orientation { Id = currentId, Name = $"{user.OrientationName} (desactivada)", IsActive = false });
         isEdit = true;
         formVisible = true;
     }
@@ -264,9 +313,10 @@
     {
         saving = true;
         formModel.FunctionalRole = string.IsNullOrEmpty(selectedRole) ? null : selectedRole;
-        formModel.Shift = formModel.FunctionalRole == AppRoles.Estudiante && Enum.TryParse<TypeShifts>(selectedShift, out var shift)
-            ? shift
-            : null;
+        var isStudent = formModel.FunctionalRole == AppRoles.Estudiante;
+        formModel.Shift = isStudent && Enum.TryParse<TypeShifts>(selectedShift, out var shift) ? shift : null;
+        formModel.SchoolYear = isStudent && int.TryParse(selectedYear, out var year) ? year : null;
+        formModel.OrientationId = isStudent && NeedsOrientation && int.TryParse(selectedOrientation, out var orientationId) ? orientationId : null;
 
         var result = isEdit
             ? await UserAccounts.UpdateUserAsync(formModel, currentUserId)

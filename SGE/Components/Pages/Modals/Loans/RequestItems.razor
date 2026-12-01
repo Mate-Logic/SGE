@@ -71,7 +71,7 @@
     private async Task HandleDate()
     {
         DateOnly date = itemLoanVM.RequiredDate;
-        items = await ItemService.GetListItems(EducationalGuidance.Computing) ?? new();
+        items = await ItemService.GetListItems(ItemDepot.Ematp) ?? new();
 
         var borrowedItemNames = (await LoanService.GetLoanList(TypeLoan.ItemLoan))
             .Where(loan => loan.RequiredDate == date && loan.Status != LoanStatus.Returned)

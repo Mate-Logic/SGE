@@ -10,7 +10,7 @@ namespace SGE.Services
 {
     public interface IItemService
     {
-        Task<List<ItemViewModel?>> GetListItems(EducationalGuidance Owner);
+        Task<List<ItemViewModel?>> GetListItems(ItemDepot Owner);
         Task<Item?> SaveItem(Item Item);
         Task<ItemViewModel?> GetItemViewModel(int Id);
         Task DeleteItem(int ID);
@@ -62,14 +62,14 @@ namespace SGE.Services
             };
         }
 
-        public async Task<List<ItemViewModel?>> GetListItems(EducationalGuidance Owner)
+        public async Task<List<ItemViewModel?>> GetListItems(ItemDepot Owner)
         {
             // Obtener todos los items de la base de datos
             List<Item> items = await _context.Items.Include(item => item.ItemImage).ToListAsync();
 
-            // Filtrar los elementos basándose en el valor del enum y el propietario
+            // Filtrar los elementos del sector pedido
             var filteredItems = items
-                .Where(item => item.Owner == Owner && Owner != EducationalGuidance.None);
+                .Where(item => item.Owner == Owner && Owner != ItemDepot.None);
 
             // Mapear los elementos filtrados a ItemViewModel
             return filteredItems.Select(item => new ItemViewModel

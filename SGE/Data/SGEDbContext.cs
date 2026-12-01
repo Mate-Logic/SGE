@@ -47,6 +47,9 @@ namespace SGE.Data
         public DbSet<AvailableSchedule> AvailableSchedules { get; set; }
         public DbSet<ReservableArea> ReservableAreas { get; set; }
 
+        // Orientaciones de la escuela (se cargan desde Administración)
+        public DbSet<Orientation> Orientations { get; set; }
+
         // Inscripciones
         public DbSet<SchoolEnrollment> Inscriptions { get; set; }
 
@@ -59,6 +62,23 @@ namespace SGE.Data
         {
             // Tablas de ASP.NET Core Identity (usuarios, roles, etc.)
             base.OnModelCreating(modelBuilder);
+
+            // Orientaciones: nombre único; no se pueden borrar mientras haya salones o estudiantes que las usen
+            modelBuilder.Entity<Orientation>()
+                .HasIndex(o => o.Name)
+                .IsUnique();
+
+            modelBuilder.Entity<Area>()
+                .HasOne(a => a.Orientation)
+                .WithMany()
+                .HasForeignKey(a => a.OrientationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Student>()
+                .HasOne(s => s.Orientation)
+                .WithMany()
+                .HasForeignKey(s => s.OrientationId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             // Relación uno a uno: Area -> ReservableArea (opcional)
             modelBuilder.Entity<Area>()
