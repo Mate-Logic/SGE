@@ -1,7 +1,7 @@
 <img align="right" width="100" height="100" src="https://i.imgur.com/3Rpkk1F.jpeg">
 
 ### School Management System (SGE) 🏫
-###### Institution: Technical Secondary School No. 1 "Mariano Moreno" of Chivilcoy
+###### Adaptable to technical secondary schools
 
 ---
 
@@ -10,19 +10,49 @@
 
 ---
 
-> ***This project aims to modernize and automate school management at the institution. It offers a comprehensive system for managing school information, including the management of tools, computers, and other resources. Additionally, it allows teachers to report issues with computers and request program installations. The solution facilitates better organization and efficiency in school management, thereby improving the educational environment.***
+> ***This project aims to modernize and automate school management in technical schools. It offers a comprehensive system for managing school information, including the management of tools, computers, and other resources. Additionally, it allows teachers to report issues with computers and request program installations. The solution facilitates better organization and efficiency in school management, thereby improving the educational environment.***
+
+---
+
+### Project origin
+
+SGE is the continuation of the project that [Bernardo Gonzalez Erramuspe](https://github.com/Bernard2806) and [Ignacio Gómez](https://github.com/IgnGom06) developed in secondary school. This version extends it so that any technical school can use it.
+
+It is distributed under the [MIT license](LICENSE).
+
+---
+
+### School configuration
+
+The system is not tied to any particular school: its name, logo and contact details are set in the `School` section of `SGE/appsettings.json` (or through user secrets / environment variables, e.g. `School__Name`).
+
+```json
+"School": {
+  "Name": "Technical Secondary School No. X",
+  "ShortName": "School No. X",
+  "Description": "Short text for the footer",
+  "Location": "City, Province",
+  "Phone": "",
+  "Email": "",
+  "FacebookUrl": "",
+  "InstagramUrl": "",
+  "LogoUrl": "Images/System_Logo.webp"
+}
+```
+
+Empty fields are hidden. To use the school's own logo, copy it to `SGE/wwwroot/Images/` and change `LogoUrl`.
 
 ---
 
 ### Project Status
-![Issue Open](https://img.shields.io/github/issues/EEST1Chivilcoy/7B-2024-PDISC-G2.svg)
+![Issue Open](https://img.shields.io/github/issues/Mate-Logic/SGE.svg)
 
 ---
 
 ### Project Team
 
-<a href="https://github.com/EEST1Chivilcoy/SGE/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=EEST1Chivilcoy/SGE" />
+<a href="https://github.com/Mate-Logic/SGE/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=Mate-Logic/SGE" />
 </a>
 
 ---

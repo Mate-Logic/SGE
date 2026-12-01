@@ -1,7 +1,7 @@
 <img align="right" width="100" height="100" src="https://i.imgur.com/3Rpkk1F.jpeg">
 
 ### Sistema de Gestión Escolar (SGE) 🏫
-###### Institución: Escuela de Educación Secundaria Técnica Nº1 "Mariano Moreno" de Chivilcoy
+###### Sistema adaptable a escuelas de educación secundaria técnica
 
 ---
 
@@ -10,20 +10,50 @@
 
 ---
 
-> ***Este proyecto está orientado a modernizar y automatizar la gestión escolar en la Escuela. Ofrece un sistema integral para la administración de la información de la escuela, incluyendo la gestión de herramientas, computadoras y otros recursos. Además, permite a los profesores informar sobre problemas con computadoras y solicitar la instalación de programas. La solución facilita una mejor organización y eficiencia en la gestión escolar, mejorando así el entorno educativo.***
+> ***Este proyecto está orientado a modernizar y automatizar la gestión escolar en escuelas técnicas. Ofrece un sistema integral para la administración de la información de la escuela, incluyendo la gestión de herramientas, computadoras y otros recursos. Además, permite a los profesores informar sobre problemas con computadoras y solicitar la instalación de programas. La solución facilita una mejor organización y eficiencia en la gestión escolar, mejorando así el entorno educativo.***
+
+---
+
+### Origen del proyecto
+
+SGE es la continuación del proyecto que [Bernardo Gonzalez Erramuspe](https://github.com/Bernard2806) e [Ignacio Gómez](https://github.com/IgnGom06) desarrollaron en la escuela secundaria. Esta versión lo amplía para que pueda usarlo cualquier escuela técnica.
+
+Se distribuye bajo la [licencia MIT](LICENSE).
+
+---
+
+### Configuración de la escuela
+
+El sistema no está atado a ninguna escuela: el nombre, el logo y los datos de contacto se configuran en la sección `School` de `SGE/appsettings.json` (o con *user secrets* / variables de entorno, por ejemplo `School__Name`).
+
+```json
+"School": {
+  "Name": "Escuela de Educación Secundaria Técnica Nº X",
+  "ShortName": "EEST Nº X",
+  "Description": "Texto breve para el pie de página",
+  "Location": "Ciudad, Provincia",
+  "Phone": "",
+  "Email": "",
+  "FacebookUrl": "",
+  "InstagramUrl": "",
+  "LogoUrl": "Images/System_Logo.webp"
+}
+```
+
+Los campos vacíos no se muestran. Para usar el logo propio de la escuela, copiarlo a `SGE/wwwroot/Images/` y cambiar `LogoUrl`.
 
 ---
 
 ### Estado del Proyecto
 
-![Issue Open](https://img.shields.io/github/issues/EEST1Chivilcoy/SGE.svg)
+![Issue Open](https://img.shields.io/github/issues/Mate-Logic/SGE.svg)
 
 ---
 
 ### Equipo del Proyecto
 
-<a href="https://github.com/EEST1Chivilcoy/SGE/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=EEST1Chivilcoy/SGE" />
+<a href="https://github.com/Mate-Logic/SGE/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=Mate-Logic/SGE" />
 </a>
 
 ---

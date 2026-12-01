@@ -1,0 +1,40 @@
+﻿@inject NavigationManager NavigationManager
+@inject IConfiguration Configuration
+@inject IOptions<SchoolOptions> School
+
+<header>
+	<nav class="navbar">
+		<div class="logo">
+			<a>
+				<img src="@School.Value.LogoUrl" alt="Logo de @School.Value.ShortName" />
+			</a>
+		</div>
+		<ul class="nav-links">
+			<AuthorizeView>
+				<Authorized>
+					<li><a href="/SGE/index">Gestión Escolar</a></li>
+				</Authorized>
+			</AuthorizeView>
+		</ul>
+		<AuthorizeView>
+			<NotAuthorized>
+				<Button Class="btn-login" OnClick="Login">Iniciar Sesión</Button>
+			</NotAuthorized>
+			<Authorized>
+				<Button Class="btn-login" OnClick="Logout">Cerrar Sesión</Button>
+			</Authorized>
+		</AuthorizeView>
+	</nav>
+</header>
+
+@code {
+	private void Login()
+	{
+		NavigationManager.NavigateTo("/Auth/Login", true);
+	}
+
+	private void Logout()
+	{
+		NavigationManager.NavigateTo("/Auth/Logout", true);
+	}
+}

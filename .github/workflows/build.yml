@@ -1,4 +1,4 @@
-# Valida que PaginaEEST1 compile en cada pull request hacia main.
+# Valida que SGE compile en cada pull request hacia main.
 # No publica ni despliega nada. El check "Compilar" es obligatorio para fusionar en main
 # (lo exige el ruleset "Proteger main" del repositorio).
 name: Compilación
@@ -20,7 +20,7 @@ concurrency:
 
 env:
   DOTNET_VERSION: "10.0.x"
-  SOLUTION_PATH: "PaginaEEST1.sln"
+  SOLUTION_PATH: "SGE.sln"
   # Advertencias que ya existen en el proyecto. La compilación falla si aparecen más.
   # Si se corrigen advertencias, bajar este número para que no vuelvan a subir.
   MAX_WARNINGS: 31

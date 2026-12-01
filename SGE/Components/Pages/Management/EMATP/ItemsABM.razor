@@ -1,0 +1,17 @@
+﻿@using SGE.Services
+@using SGE.Components.Pages.Modals
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Shared
+@using SGE.Components.Pages.Modals.Warehouse
+@page "/SGE/EMATP/DepositoInformatica"
+
+@using SGE.Components.Layout
+@layout SGELayout
+
+@attribute [Authorize(Roles = "Ematp")]
+@*Definimos que esta pagina solo puede ser vista por EMATP*@
+
+<Flex Class="flex-container" Justify="FlexJustify.Center" Align="FlexAlign.Center" Style="height: 100%; width:100%;">
+    <ItemTable Owner="EducationalGuidance.Computing"></ItemTable>
+</Flex>
