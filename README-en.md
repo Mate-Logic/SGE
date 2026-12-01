@@ -22,6 +22,13 @@ It is distributed under the [MIT license](LICENSE).
 
 ---
 
+### Acknowledgements
+
+- To professor [José Luis Orihuela Conde](https://github.com/OrihuelaConde), for supporting and guiding the development of the original project in secondary school.
+- To my classmate [Ignacio Gómez](https://github.com/IgnGom06), co-author of the original project.
+
+---
+
 ### School configuration
 
 The system is not tied to any particular school: its name, logo and contact details are set in the `School` section of `SGE/appsettings.json` (or through user secrets / environment variables, e.g. `School__Name`).
