@@ -36,7 +36,7 @@
 					Mis Peticiones
 				</Button>
 				@*EMATP*@
-				<AuthorizeView Roles="@AppRoles.Ematp">
+				<AuthorizeView Policy="@AppPolicies.GestionComputadoras">
 					<Authorized>
 						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/EMATP/GestionOrdenadores"))">
 							<Icon Type="desktop" Theme="IconThemeType.Outline" />
@@ -46,11 +46,15 @@
 							<Icon Type="schedule" Theme="IconThemeType.Fill" />
 							Gestión de Peticiones
 						</Button>
-						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/EMATP/DepositoInformatica"))">
-							<Icon Type="dropbox-square" Theme="IconThemeType.Fill" />
-							Deposito
-						</Button>
 						<QRAccountRequest />
+					</Authorized>
+				</AuthorizeView>
+				<AuthorizeView Roles="@AppRoles.Ematp">
+					<Authorized>
+						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/EMATP/Deposito"))">
+							<Icon Type="dropbox-square" Theme="IconThemeType.Fill" />
+							Depósito
+						</Button>
 					</Authorized>
 				</AuthorizeView>
 				@*Directivo*@

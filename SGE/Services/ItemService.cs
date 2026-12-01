@@ -10,7 +10,11 @@ namespace SGE.Services
 {
     public interface IItemService
     {
-        Task<List<ItemViewModel?>> GetListItems(ItemDepot Owner);
+        /// <summary>
+        /// Ítems del depósito de una orientación (los suyos y los de uso general, sin orientación).
+        /// Con null devuelve los de todos los depósitos.
+        /// </summary>
+        Task<List<ItemViewModel?>> GetListItems(int? depotOrientationId = null);
         Task<Item?> SaveItem(Item Item);
         Task<ItemViewModel?> GetItemViewModel(int Id);
         Task DeleteItem(int ID);
@@ -62,14 +66,14 @@ namespace SGE.Services
             };
         }
 
-        public async Task<List<ItemViewModel?>> GetListItems(ItemDepot Owner)
+        public async Task<List<ItemViewModel?>> GetListItems(int? depotOrientationId = null)
         {
-            // Obtener todos los items de la base de datos
-            List<Item> items = await _context.Items.Include(item => item.ItemImage).ToListAsync();
-
-            // Filtrar los elementos del sector pedido
-            var filteredItems = items
-                .Where(item => item.Owner == Owner && Owner != ItemDepot.None);
+            // Los ítems sin orientación son de uso general y aparecen en el depósito de todas las orientaciones
+            List<Item> filteredItems = await _context.Items
+                .Include(item => item.ItemImage)
+                .Include(item => item.Orientation)
+                .Where(item => depotOrientationId == null || item.OrientationId == null || item.OrientationId == depotOrientationId)
+                .ToListAsync();
 
             // Mapear los elementos filtrados a ItemViewModel
             return filteredItems.Select(item => new ItemViewModel
@@ -82,8 +86,10 @@ namespace SGE.Services
                 .OfType<ItemCategory>()
                 .Where(c => c.Items.Any(a => a.Id == item.Id)).SingleOrDefault()?.Name ?? "Sin Categoría",
                 Code = item.Code,
-                IdImageItem = item.ItemImage?.Id
-            }).ToList();
+                IdImageItem = item.ItemImage?.Id,
+                OrientationId = item.OrientationId,
+                OrientationName = item.Orientation?.Name
+            }).ToList<ItemViewModel?>();
         }
 
         public async Task<Item?> SaveItem(Item save)

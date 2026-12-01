@@ -24,9 +24,11 @@ namespace SGE.Data.Models.PhysicalObjects
         /// </summary>
         public string? Description { get; set; }
         /// <summary>
-        /// Sector dueño del objeto (depósito de EMATP o pañol)
+        /// Orientación dueña del objeto: es el depósito (del EMATP de esa orientación) donde se guarda.
+        /// Si queda vacía, el objeto es de uso general y aparece en el depósito de todas las orientaciones.
         /// </summary>
-        public ItemDepot Owner { get; set; }
+        public int? OrientationId { get; set; }
+        public Orientation? Orientation { get; set; }
         /// <summary>
         /// Categoria del Objeto
         /// </summary>

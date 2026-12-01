@@ -63,7 +63,7 @@ namespace SGE.Data
             // Tablas de ASP.NET Core Identity (usuarios, roles, etc.)
             base.OnModelCreating(modelBuilder);
 
-            // Orientaciones: nombre único; no se pueden borrar mientras haya salones o estudiantes que las usen
+            // Orientaciones: nombre único; no se pueden borrar mientras haya salones, estudiantes, EMATP o ítems que las usen
             modelBuilder.Entity<Orientation>()
                 .HasIndex(o => o.Name)
                 .IsUnique();
@@ -74,10 +74,31 @@ namespace SGE.Data
                 .HasForeignKey(a => a.OrientationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // Student y EMATP tienen OrientationId en la misma tabla (People): cada uno con su columna
+            modelBuilder.Entity<Student>()
+                .Property(s => s.OrientationId)
+                .HasColumnName("OrientationId");
+
+            modelBuilder.Entity<EMATP>()
+                .Property(e => e.OrientationId)
+                .HasColumnName("EmatpOrientationId");
+
             modelBuilder.Entity<Student>()
                 .HasOne(s => s.Orientation)
                 .WithMany()
                 .HasForeignKey(s => s.OrientationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<EMATP>()
+                .HasOne(e => e.Orientation)
+                .WithMany()
+                .HasForeignKey(e => e.OrientationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Item>()
+                .HasOne(i => i.Orientation)
+                .WithMany()
+                .HasForeignKey(i => i.OrientationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // Relación uno a uno: Area -> ReservableArea (opcional)
@@ -202,11 +223,6 @@ namespace SGE.Data
                 .HasConversion<int>()
                 .HasMaxLength(255);
 
-            modelBuilder
-            .Entity<Item>()
-                .Property(i => i.Owner)
-                .HasConversion<int>();
-
             //Enums Discriminadores
 
             modelBuilder.Entity<Person>()
@@ -253,7 +269,6 @@ namespace SGE.Data
                 .HasDiscriminator(p => p.TypePerson)
                 .HasValue<SchoolPrincipal>(TypePerson.SchoolDirector)
                 .HasValue<EMATP>(TypePerson.EMATP)
-                .HasValue<Storeroom>(TypePerson.Warehouse)
                 .HasValue<Professor>(TypePerson.Teacher)
                 .HasValue<Student>(TypePerson.Student)
                 .HasValue<SchoolEmployee>(TypePerson.SchoolEmployee)

@@ -133,10 +133,21 @@ namespace SGE.Services
                 loans = loans.Where(l => l.ProfessorId == personIdClaim).ToList();
             }
 
+            // Orientación (depósito) de los objetos de cada préstamo, para saber qué EMATP lo gestiona
+            var itemOrientations = new Dictionary<int, List<int?>>();
+            if (typeLoan == TypeLoan.ItemLoan)
+            {
+                var loanIds = loans.Select(l => l.Id).ToList();
+                itemOrientations = (await _context.Loans.AsNoTracking()
+                    .OfType<ItemLoan>()
+                    .Where(l => loanIds.Contains(l.Id))
+                    .SelectMany(l => l.Items.Select(i => new { LoanId = l.Id, i.OrientationId }))
+                    .ToListAsync())
+                    .GroupBy(x => x.LoanId)
+                    .ToDictionary(g => g.Key, g => g.Select(x => x.OrientationId).Distinct().ToList());
+            }
+
             // Transformar a ViewModel
-            List<string?> LoanAssets = new();
-
-
             return loans.Select(loan => new LoanViewModel
             {
                 Id = loan.Id,
@@ -147,7 +158,8 @@ namespace SGE.Services
                 FinishTime = loan.FinishTime,
                 SchoolGrade = loan.SchoolGrade,
                 Professor = loan.ProfessorId,
-                Assets = loan.Assets.Distinct().ToList()
+                Assets = loan.Assets.Distinct().ToList(),
+                ItemOrientationIds = itemOrientations.GetValueOrDefault(loan.Id) ?? new()
             }).ToList();
         }
         public async Task<LoanStatus?> UpdateStatus(int Id, LoanStatus status )

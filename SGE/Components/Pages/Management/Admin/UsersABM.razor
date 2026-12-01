@@ -62,6 +62,10 @@
                 {
                     <Tag Color="TagColor.Blue">@RoleLabel(context)</Tag>
                 }
+                @if (context.ManagesComputers)
+                {
+                    <Tag Color="TagColor.Cyan">Responsable de computadoras</Tag>
+                }
                 @if (context.IsAdmin)
                 {
                     <Tag Color="TagColor.Purple">Administrador</Tag>
@@ -197,6 +201,23 @@
                     </FormItem>
                 }
             }
+            @if (selectedRole == AppRoles.Ematp)
+            {
+                <FormItem Label="Orientación (depósito)" Help="Maneja el depósito de esa orientación y los ítems de uso general. Sin orientación, maneja todos los depósitos.">
+                    <Select TItem="string" TItemValue="string" @bind-Value="selectedOrientation" Style="width: 100%;">
+                        <SelectOptions>
+                            <SelectOption TItem="string" TItemValue="string" Value="@NoOrientation" Label="Todas las orientaciones" />
+                            @foreach (var orientation in orientations)
+                            {
+                                <SelectOption TItem="string" TItemValue="string" Value="@orientation.Id.ToString()" Label="@orientation.Name" />
+                            }
+                        </SelectOptions>
+                    </Select>
+                </FormItem>
+                <FormItem Help="Gestiona los ordenadores, las peticiones, las cuentas escolares y los préstamos de netbooks.">
+                    <Checkbox @bind-Value="f.ManagesComputers">Responsable de computadoras</Checkbox>
+                </FormItem>
+            }
             <FormItem>
                 <Checkbox @bind-Value="f.IsAdmin">Administrador (puede gestionar usuarios)</Checkbox>
             </FormItem>
@@ -221,6 +242,7 @@
 
 @code {
     private const string NoRole = "";
+    private const string NoOrientation = "";
 
     private List<UserListItem> users = new();
     private bool loading = true;
@@ -294,6 +316,7 @@
             Surname = user.Surname,
             Email = user.Email,
             FunctionalRole = user.FunctionalRole,
+            ManagesComputers = user.ManagesComputers,
             IsAdmin = user.IsAdmin
         };
         selectedRole = user.FunctionalRole ?? NoRole;
@@ -314,9 +337,11 @@
         saving = true;
         formModel.FunctionalRole = string.IsNullOrEmpty(selectedRole) ? null : selectedRole;
         var isStudent = formModel.FunctionalRole == AppRoles.Estudiante;
+        formModel.ManagesComputers = formModel.FunctionalRole == AppRoles.Ematp && formModel.ManagesComputers;
         formModel.Shift = isStudent && Enum.TryParse<TypeShifts>(selectedShift, out var shift) ? shift : null;
         formModel.SchoolYear = isStudent && int.TryParse(selectedYear, out var year) ? year : null;
-        formModel.OrientationId = isStudent && NeedsOrientation && int.TryParse(selectedOrientation, out var orientationId) ? orientationId : null;
+        var isEmatp = formModel.FunctionalRole == AppRoles.Ematp;
+        formModel.OrientationId = (isStudent && NeedsOrientation || isEmatp) && int.TryParse(selectedOrientation, out var orientationId) ? orientationId : null;
 
         var result = isEdit
             ? await UserAccounts.UpdateUserAsync(formModel, currentUserId)

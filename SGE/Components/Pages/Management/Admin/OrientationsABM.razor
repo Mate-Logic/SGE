@@ -42,7 +42,7 @@
             </Space>
         </Flex>
         <p style="margin: 10px 0 0; color: #555;">
-            Los estudiantes eligen orientación desde @(School.Value.OrientationStartYear).º año. Una orientación desactivada no se ofrece para estudiantes ni salones nuevos, pero se conserva en los que ya la tienen.
+            Los estudiantes eligen orientación desde @(School.Value.OrientationStartYear).º año. Cada orientación tiene su propio depósito, que maneja el EMATP de esa orientación. Una orientación desactivada no se ofrece para estudiantes, salones, EMATP ni ítems nuevos, pero se conserva en los que ya la tienen.
         </p>
     </div>
 
@@ -61,6 +61,8 @@
             </Column>
             <PropertyColumn Title="Estudiantes" Property="@(o => o.StudentCount)" />
             <PropertyColumn Title="Salones" Property="@(o => o.AreaCount)" />
+            <PropertyColumn Title="EMATP" Property="@(o => o.EmatpCount)" />
+            <PropertyColumn Title="Ítems" Property="@(o => o.ItemCount)" />
             <ActionColumn Title="Acciones" Align="ColumnAlign.Center">
                 <Space Wrap>
                     <SpaceItem>
@@ -78,7 +80,7 @@
                                     OnConfirm="() => Delete(context)"
                                     OkText="Sí"
                                     CancelText="No">
-                            <Button Size="ButtonSize.Small" Danger Disabled="@(context.AreaCount + context.StudentCount > 0)">
+                            <Button Size="ButtonSize.Small" Danger Disabled="@context.InUse">
                                 <Icon Type="delete" /> Eliminar
                             </Button>
                         </Popconfirm>

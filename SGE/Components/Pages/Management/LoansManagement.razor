@@ -8,6 +8,8 @@
 @using SGE.Components.Layout
 @inject ILoanService LoanService
 @inject IMessageService message
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IAuthorizationService AuthorizationService
 @layout SGELayout
 @page "/SGE/Prestamos"
 
@@ -93,10 +95,12 @@
                             @ItemsDropdown(context)
                         }
                     </ActionColumn>
-                    <!-- Acciones de EMATP -->
+                    <!-- Acciones de EMATP: netbooks, el responsable de computadoras; objetos, el EMATP de su depósito -->
                     <AuthorizeView Roles="@AppRoles.Ematp">
                         <Authorized Context="auth_context">
                             <ActionColumn>
+                                @if (CanManage(context))
+                                {
                                 <Popover Title="Marcar como entregado" Trigger="new Trigger[] { Trigger.Hover }">
                                     <Icon Type="check-circle" Theme="IconThemeType.Outline" Class="card-button return-button"
                                         OnClick="() => updateStatus(context.Id)" />
@@ -114,6 +118,7 @@
                                         <Icon Type="close-circle" Theme="IconThemeType.Outline" Class="card-button cancel-button" />
                                     </Popover>
                                 </Popconfirm>
+                                }
                             </ActionColumn>
                         </Authorized>
                     </AuthorizeView>
@@ -178,9 +183,26 @@
         StateHasChanged();
     }
 
+    // Los préstamos de netbooks los gestiona el EMATP responsable de computadoras; los de objetos,
+    // el EMATP del depósito (orientación) de alguno de los objetos. Los objetos de uso general
+    // y el EMATP sin orientación no tienen restricción.
+    private bool managesComputers;
+    private int? depotOrientationId;
+    private bool CanManage(LoanViewModel loan) => loan.Type switch
+    {
+        TypeLoan.NetbookLoan => managesComputers,
+        TypeLoan.ItemLoan => depotOrientationId is null
+            || loan.ItemOrientationIds.Count == 0
+            || loan.ItemOrientationIds.Any(o => o is null || o == depotOrientationId),
+        _ => true
+    };
+
     // Init
     protected override async Task OnInitializedAsync()
     {
+        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+        managesComputers = (await AuthorizationService.AuthorizeAsync(user, AppPolicies.GestionComputadoras)).Succeeded;
+        depotOrientationId = AppClaimTypes.GetEmatpOrientationId(user);
         unfilterLoans = await LoanService.GetLoanList(TypeLoan.NetbookLoan);
         unfilterLoans.AddRange(await LoanService.GetLoanList(TypeLoan.ItemLoan));
         FilterLoans(selectedType);

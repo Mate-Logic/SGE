@@ -536,7 +536,7 @@ namespace SGE.Data.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
-                    b.Property<int>("Owner")
+                    b.Property<int?>("OrientationId")
                         .HasColumnType("int");
 
                     b.Property<int>("Type")
@@ -548,6 +548,8 @@ namespace SGE.Data.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("OrientationId");
 
                     b.ToTable("Items");
 
@@ -833,7 +835,8 @@ namespace SGE.Data.Migrations
                     b.HasBaseType("SGE.Data.Models.Personal.Person");
 
                     b.Property<int?>("OrientationId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("OrientationId");
 
                     b.Property<int?>("SchoolYear")
                         .HasColumnType("int");
@@ -1001,6 +1004,15 @@ namespace SGE.Data.Migrations
                 {
                     b.HasBaseType("SGE.Data.Models.People.SchoolEmployee");
 
+                    b.Property<bool>("ManagesComputers")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int?>("OrientationId")
+                        .HasColumnType("int")
+                        .HasColumnName("EmatpOrientationId");
+
+                    b.HasIndex("OrientationId");
+
                     b.HasDiscriminator().HasValue(2);
                 });
 
@@ -1020,13 +1032,6 @@ namespace SGE.Data.Migrations
                     b.HasBaseType("SGE.Data.Models.People.SchoolEmployee");
 
                     b.HasDiscriminator().HasValue(1);
-                });
-
-            modelBuilder.Entity("SGE.Data.Models.Personal.Storeroom", b =>
-                {
-                    b.HasBaseType("SGE.Data.Models.People.SchoolEmployee");
-
-                    b.HasDiscriminator().HasValue(3);
                 });
 
             modelBuilder.Entity("Item_ItemLoan", b =>
@@ -1130,7 +1135,14 @@ namespace SGE.Data.Migrations
                         .WithMany("Items")
                         .HasForeignKey("CategoryId");
 
+                    b.HasOne("SGE.Data.Models.Orientation", "Orientation")
+                        .WithMany()
+                        .HasForeignKey("OrientationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Category");
+
+                    b.Navigation("Orientation");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan.Loan", b =>
@@ -1276,6 +1288,16 @@ namespace SGE.Data.Migrations
                     b.Navigation("Computer");
 
                     b.Navigation("Professor");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.Personal.EMATP", b =>
+                {
+                    b.HasOne("SGE.Data.Models.Orientation", "Orientation")
+                        .WithMany()
+                        .HasForeignKey("OrientationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Orientation");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.People.PeopleAssets.Attendance", b =>

@@ -61,7 +61,7 @@ dotnet build SGE.sln -c Release
 ```
 
 - Solo se puede hacer el commit si la compilación termina con **0 errores** (código de salida 0). Si falla, no se hace el commit: primero se corrigen los errores y se vuelve a compilar.
-- **No añadir advertencias nuevas.** El proyecto ya tiene advertencias, sobre todo de nulabilidad (`CS86xx`) y de APIs obsoletas de AntDesign (`CS0618`). El máximo permitido es `MAX_WARNINGS` en `.github/workflows/build.yml` (31 en una compilación limpia); el workflow falla si se supera. Si se corrigen advertencias, bajar ese número en la misma PR.
+- **No añadir advertencias nuevas.** El proyecto ya tiene advertencias, sobre todo de nulabilidad (`CS86xx`) y de APIs obsoletas de AntDesign (`CS0618`). El máximo permitido es `MAX_WARNINGS` en `.github/workflows/build.yml` (30 en una compilación limpia); el workflow falla si se supera. Si se corrigen advertencias, bajar ese número en la misma PR.
 - No se permite «arreglar» la compilación saltándose las comprobaciones: nada de desactivar `Nullable`, añadir `#pragma warning disable` o `<NoWarn>` para ocultar problemas, comentar código que no compila, ni usar `git commit --no-verify`.
 - Si la compilación no se puede ejecutar (falta el SDK, no hay red para restaurar paquetes, etc.), no hacer el commit: avisar al usuario y explicar el motivo.
 

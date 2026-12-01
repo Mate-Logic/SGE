@@ -91,8 +91,11 @@ namespace SGE
             // Antes lo registraba Microsoft.Identity.Web de forma implícita.
             builder.Services.AddHttpClient();
 
-            // Agregar autorización
-            builder.Services.AddAuthorization();
+            // Autorización: roles y, para los EMATP responsables de computadoras, una política propia
+            builder.Services.AddAuthorization(options =>
+                options.AddPolicy(AppPolicies.GestionComputadoras, policy => policy
+                    .RequireRole(AppRoles.Ematp)
+                    .RequireClaim(AppClaimTypes.ManagesComputers, "true")));
 
             // Servicios
             builder.Services.AddRazorComponents()

@@ -5,6 +5,7 @@
 @using SGE.Shared
 @using SGE.Data.Models.PhysicalObjects
 @inject IItemService ItemService
+@inject IOrientationService OrientationService
 @inject NavigationManager NavigationManager
 @inject HttpClient Http
 
@@ -37,6 +38,21 @@
 
                     <Search Placeholder="Buscar objeto" WrapperStyle="width: 200px;" @bind-Value="searchString" OnSearch="()=>_table?.ReloadData()" />
 
+                    @if (DepotOrientationId is null)
+                    {
+                        @* Sin orientación propia se ven todos los depósitos: se puede filtrar por uno *@
+                        <Select TItem="string" TItemValue="string" @bind-Value="depotFilter" Style="width: 220px;">
+                            <SelectOptions>
+                                <SelectOption TItem="string" TItemValue="string" Value="@AllDepots" Label="Todos los depósitos" />
+                                <SelectOption TItem="string" TItemValue="string" Value="@GeneralUse" Label="Solo uso general" />
+                                @foreach (var orientation in orientations)
+                                {
+                                    <SelectOption TItem="string" TItemValue="string" Value="@orientation.Id.ToString()" Label="@orientation.Name" />
+                                }
+                            </SelectOptions>
+                        </Select>
+                    }
+
                 </SpaceItem>
             </Space>
         </TitleTemplate>
@@ -49,6 +65,17 @@
 
             <Column Title="Foto" Width="100" TData="ItemViewModel">
                 <Image Src="@context.ImageUrl" />
+            </Column>
+
+            <Column Title="Orientación" TData="string">
+                @if (context.OrientationName is null)
+                {
+                    <Tag>Uso general</Tag>
+                }
+                else
+                {
+                    <Tag Color="TagColor.Orange">@context.OrientationName</Tag>
+                }
             </Column>
 
             <Column Title="Categoria" TData="string">
@@ -83,7 +110,7 @@
 @if (VisAdd == true)
 {
     <Modal Visible="VisAdd" Footer="null" OnCancel="() => closeModals(false)">
-        <AddItem OnClose="closeModals" OwnerItem="Owner" />
+        <AddItem OnClose="closeModals" DepotOrientationId="DepotOrientationId" />
     </Modal>
 }
 
@@ -101,7 +128,13 @@
 }
 
 @code {
-    [Parameter] public ItemDepot Owner { get; set; }
+    /// <summary>Orientación del depósito que se muestra (más los ítems de uso general). Null: todos.</summary>
+    [Parameter] public int? DepotOrientationId { get; set; }
+
+    private const string AllDepots = "";
+    private const string GeneralUse = "general";
+    private string depotFilter = AllDepots;
+    private List<SGE.Data.Models.Orientation> orientations = new();
 
     // Referencias
     private Table<ItemViewModel> _table;
@@ -159,7 +192,9 @@
     // Init
     protected override async Task OnInitializedAsync()
     {
-        Items = await ItemService.GetListItems(Owner);
+        Items = await ItemService.GetListItems(DepotOrientationId);
+        if (DepotOrientationId is null)
+            orientations = await OrientationService.GetActiveAsync();
         StateHasChanged();
     }
 
@@ -172,10 +207,17 @@
     // Método de filtrado
     private List<ItemViewModel?> FilterItems()
     {
-        if (string.IsNullOrWhiteSpace(searchString))
-            return Items;
+        var items = depotFilter switch
+        {
+            AllDepots => Items,
+            GeneralUse => Items.Where(item => item?.OrientationId is null).ToList(),
+            _ => Items.Where(item => item?.OrientationId?.ToString() == depotFilter).ToList()
+        };
 
-        return Items.Where(item =>
+        if (string.IsNullOrWhiteSpace(searchString))
+            return items;
+
+        return items.Where(item =>
             item.Name.Contains(searchString, StringComparison.OrdinalIgnoreCase) ||
             item.Category.Contains(searchString, StringComparison.OrdinalIgnoreCase) ||
             item.Code.Contains(searchString, StringComparison.OrdinalIgnoreCase)
