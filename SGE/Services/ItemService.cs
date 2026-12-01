@@ -58,6 +58,8 @@ namespace SGE.Services
         public async Task<List<ItemViewModel?>> GetListItems(int? depotOrientationId = null)
         {
             // Los ítems sin orientación son de uso general y aparecen en el depósito de todas las orientaciones
+            // El mapeo (Data/Mapping/ItemMapping) se traduce a la consulta: categoría, imagen y orientación
+            // vienen en la misma consulta (antes se hacía una consulta extra por cada ítem para la categoría)
             List<ItemViewModel> items = await _context.Items.AsNoTracking()
                 .Where(item => depotOrientationId == null || item.OrientationId == null || item.OrientationId == depotOrientationId)
                 .ProjectToType<ItemViewModel>(_mapper.Config)

@@ -94,6 +94,7 @@ Empty fields are hidden. To use the school's own logo, copy it to `SGE/wwwroot/I
 - ![Blazor](https://img.shields.io/badge/blazor-%235C2D91.svg?style=for-the-badge&logo=blazor&logoColor=white) (Web Server)
 - ![Entity Framework](https://img.shields.io/badge/Entity%20Framework-%23076D57.svg?style=for-the-badge&logo=entity-framework&logoColor=white)
 - ![Ant-Design](https://img.shields.io/badge/-AntDesign-%230170FE?style=for-the-badge&logo=ant-design&logoColor=white)
+- ![Mapster](https://img.shields.io/badge/Mapster-%23512BD4.svg?style=for-the-badge&logo=dotnet&logoColor=white) (entity to view model mapping)
 
 ***Code Editors and Database Visualization Tools***
 - ![Visual Studio](https://img.shields.io/badge/Visual_Studio-5C2D91?style=for-the-badge&logo=visual%20studio&logoColor=white)

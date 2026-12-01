@@ -125,6 +125,18 @@ Igual que con Context7, antes de tocar el repositorio el agente comprueba que ti
 - Antes de usar o cambiar cualquier componente de Ant Design Blazor (`Table`, `Form`, `Modal`, `Layout`, `Sider`, `Flex`, etc.), consultar su API con `search_components` y los ejemplos con `search_component_demos` o `get_demo_source` (formato `Componente:Escenario`).
 - El MCP documenta la última versión de Ant Design Blazor. Comprobar la versión del paquete `AntDesign` en `SGE.csproj` y, si es distinta, tenerlo en cuenta (puede haber parámetros nuevos o marcados como obsoletos).
 
+## Mapeos: Mapster
+
+Para convertir entidades en view models (y viceversa) se usa [Mapster](https://github.com/MapsterMapper/Mapster) (paquetes `Mapster` y `Mapster.DependencyInjection`). No se escriben mapeos a mano con `new XViewModel { ... }` en los servicios.
+
+- **Dónde van las reglas:** en `SGE/Data/Mapping`, una clase por entidad que implementa `IRegister` (por ejemplo, `ItemMapping`). `Program.cs` las carga solas con `TypeAdapterConfig.GlobalSettings.Scan(...)`; no hay que registrarlas a mano.
+- **Qué se configura:** solo lo que no coincide por nombre. Mapster compara los nombres de forma exacta (`ID` no es `Id`), así que esas propiedades se mapean con `.Map(dest => ..., src => ...)`. Las propiedades calculadas (solo `get`) del view model se ignoran solas.
+- **En los servicios:** se inyecta `IMapper` (`MapsterMapper`).
+  - Consultas a la base: `query.ProjectToType<XViewModel>(_mapper.Config)`. El mapeo se traduce a SQL, así que no hace falta `Include` y no hay consultas extra por fila. Las expresiones de `.Map(...)` tienen que poder traducirse a SQL: navegaciones con `!= null ? ... : ...` en lugar de `?.`, y nada de métodos propios.
+  - Objetos que ya están en memoria: `_mapper.Map<XViewModel>(objeto)`.
+- **Limitaciones de EF:** `Distinct` dentro de una colección proyectada no se traduce; se hace en memoria después de la consulta (ver `LoanService.GetLoanList`).
+- **Documentación:** consultar la de Mapster con Context7 (`/mapstermapper/mapster`) indicando la versión de `SGE.csproj`.
+
 ## Mensajes de commit: Conventional Commits en español
 
 Formato:
