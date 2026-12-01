@@ -48,7 +48,7 @@
                         </li>
                     }
                 </ul>
-                <AuthorizeView Roles="EMATP,Profesores">
+                <AuthorizeView Roles="@($"{AppRoles.Ematp},{AppRoles.Profesor}")">
                     <Authorized>
                         <div class="request-container">
                             <Form Model="@RequestVM" OnFinish="OnFinish" Context="_reqcontext">

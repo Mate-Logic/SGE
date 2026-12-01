@@ -11,7 +11,7 @@
 @using SGE.Components.Layout
 @layout SGELayout
 
-@attribute [Authorize(Roles = "Directivo")]
+@attribute [Authorize(Roles = AppRoles.Directivo)]
 
 @using SGE.Services
 @inject ISchoolEnrollmentService SchoolEnrollmentService

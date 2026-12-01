@@ -1,0 +1,109 @@
+@page "/Account/Login"
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject IUserAccountService UserAccounts
+@inject NavigationManager NavigationManager
+@inject ILogger<Login> Logger
+
+<PageTitle>Iniciar sesión</PageTitle>
+
+<h1 class="account-title">Iniciar sesión</h1>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="account-alert" role="alert">@errorMessage</div>
+}
+
+<EditForm Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login" class="account-form">
+    <DataAnnotationsValidator />
+
+    <label for="username">Usuario</label>
+    <InputText id="username" @bind-Value="Input.UserName" autocomplete="username" autofocus />
+    <ValidationMessage For="() => Input.UserName" />
+
+    <label for="password">Contraseña</label>
+    <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
+    <ValidationMessage For="() => Input.Password" />
+
+    <label class="account-check">
+        <InputCheckbox @bind-Value="Input.RememberMe" />
+        Mantener la sesión iniciada
+    </label>
+
+    <button type="submit" class="account-button">Ingresar</button>
+</EditForm>
+
+<p class="account-hint">¿Olvidaste tu contraseña? Pedile a un administrador del sistema que la restablezca.</p>
+
+@code {
+    [SupplyParameterFromForm]
+    private LoginInput Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    private string? errorMessage;
+
+    // Solo se permiten direcciones locales para evitar redirecciones a otros sitios
+    private string SafeReturnUrl =>
+        !string.IsNullOrEmpty(ReturnUrl) && ReturnUrl.StartsWith('/') && !ReturnUrl.StartsWith("//") && !ReturnUrl.StartsWith("/\\")
+            ? ReturnUrl
+            : "/";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+
+        if (!HttpMethods.IsGet(HttpContext.Request.Method))
+            return;
+
+        if (!await UserAccounts.AnyUserExistsAsync())
+        {
+            NavigationManager.NavigateTo("/setup");
+            return;
+        }
+
+        if (HttpContext.User.Identity?.IsAuthenticated == true)
+        {
+            NavigationManager.NavigateTo(SafeReturnUrl);
+        }
+    }
+
+    private async Task LoginUser()
+    {
+        var userName = Input.UserName.Trim();
+        var result = await SignInManager.PasswordSignInAsync(userName, Input.Password, Input.RememberMe, lockoutOnFailure: true);
+
+        if (result.Succeeded)
+        {
+            Logger.LogInformation("El usuario {UserName} inició sesión.", userName);
+            var user = await UserManager.FindByNameAsync(userName);
+            NavigationManager.NavigateTo(user?.MustChangePassword == true ? "/Account/ChangePassword" : SafeReturnUrl);
+            return;
+        }
+
+        if (result.IsLockedOut)
+        {
+            Logger.LogWarning("Intento de inicio de sesión de la cuenta bloqueada {UserName}.", userName);
+            errorMessage = "La cuenta está bloqueada. Esperá unos minutos o pedile ayuda a un administrador.";
+            return;
+        }
+
+        errorMessage = "Usuario o contraseña incorrectos.";
+    }
+
+    private sealed class LoginInput
+    {
+        [Required(ErrorMessage = "Ingresá tu usuario.")]
+        public string UserName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Ingresá tu contraseña.")]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = string.Empty;
+
+        public bool RememberMe { get; set; }
+    }
+}

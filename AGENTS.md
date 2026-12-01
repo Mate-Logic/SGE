@@ -84,7 +84,7 @@ Antes de hacer **ningún** cambio en el repositorio (editar archivos, commits, r
 
 ### Uso durante el trabajo
 
-- Antes de escribir o cambiar código que use una librería, framework, SDK o herramienta (.NET, ASP.NET Core, Blazor, Entity Framework Core, el proveedor de MySQL, Microsoft.Identity.Web, GitHub Actions, etc.), consultar **siempre** su documentación actual con el MCP de **Context7** (https://context7.com/).
+- Antes de escribir o cambiar código que use una librería, framework, SDK o herramienta (.NET, ASP.NET Core, Blazor, Entity Framework Core, el proveedor de MySQL, ASP.NET Core Identity, GitHub Actions, etc.), consultar **siempre** su documentación actual con el MCP de **Context7** (https://context7.com/).
 - Excepción: para **Ant Design Blazor** se usa primero su MCP oficial (ver la sección siguiente); Context7 solo como respaldo.
 - Esto incluye actualizar o migrar versiones de paquetes, configurar librerías, usar APIs y resolver errores propios de una librería. No fiarse solo de lo que el agente «recuerda»: puede estar desactualizado.
 - Flujo: primero `resolve-library-id` para obtener el ID de la librería y después `query-docs` con ese ID, indicando la versión que usa el proyecto (la de `SGE.csproj`) y `C#` como lenguaje.

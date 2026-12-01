@@ -1,0 +1,147 @@
+@inherits LayoutComponentBase
+@inject IOptions<SchoolOptions> School
+
+<style>
+    .account-page {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: linear-gradient(135deg, #A2C1DD 0%, #096dd9 100%);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    .account-card {
+        width: 100%;
+        max-width: 420px;
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+        padding: 32px;
+    }
+
+    .account-brand {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 24px;
+        text-align: center;
+    }
+
+    .account-brand img {
+        width: 72px;
+        height: 72px;
+        object-fit: contain;
+    }
+
+    .account-brand span {
+        color: #0c2c45;
+        font-weight: 600;
+    }
+
+    .account-title {
+        font-size: 1.4rem;
+        color: #0c2c45;
+        margin: 0 0 16px;
+        text-align: center;
+    }
+
+    .account-form {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .account-form label {
+        font-weight: 500;
+        color: #333;
+        margin-top: 8px;
+    }
+
+    .account-form input[type=text],
+    .account-form input[type=password],
+    .account-form input[type=email],
+    .account-form select {
+        padding: 8px 12px;
+        border: 1px solid #d9d9d9;
+        border-radius: 6px;
+        font-size: 1rem;
+    }
+
+    .account-form input:focus,
+    .account-form select:focus {
+        outline: none;
+        border-color: #1890ff;
+        box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+    }
+
+    .account-check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 400 !important;
+    }
+
+    .account-button {
+        margin-top: 16px;
+        padding: 10px;
+        border: none;
+        border-radius: 6px;
+        background: #1890ff;
+        color: #fff;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .account-button:hover {
+        background: #096dd9;
+    }
+
+    .account-alert {
+        padding: 10px 12px;
+        border-radius: 6px;
+        margin-bottom: 12px;
+        background: #fff2f0;
+        border: 1px solid #ffccc7;
+        color: #a8071a;
+    }
+
+    .account-info {
+        padding: 10px 12px;
+        border-radius: 6px;
+        margin-bottom: 12px;
+        background: #e6f4ff;
+        border: 1px solid #91caff;
+        color: #0c2c45;
+    }
+
+    .account-form .validation-message {
+        color: #cf1322;
+        font-size: 0.875rem;
+    }
+
+    .account-hint {
+        margin-top: 16px;
+        font-size: 0.875rem;
+        color: #666;
+        text-align: center;
+    }
+
+    .account-optional {
+        font-weight: 400;
+        color: #888;
+    }
+</style>
+
+<div class="account-page">
+    <main class="account-card">
+        <div class="account-brand">
+            <img src="@School.Value.LogoUrl" alt="Logo de @School.Value.ShortName" />
+            <span>@School.Value.ShortName</span>
+        </div>
+        @Body
+    </main>
+</div>

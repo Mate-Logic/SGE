@@ -8,7 +8,7 @@
 @using SGE.Components.Layout
 @layout SGELayout
 
-@attribute [Authorize(Roles = "Ematp,Profesor,Directivo,Preceptor,Panol,Secretario")]
+@attribute [Authorize(Roles = AppRoles.Todos)]
 
 <div class="sge-layout">
 	<div class="sge-layout__profile">
@@ -36,7 +36,7 @@
 					Mis Peticiones
 				</Button>
 				@*EMATP*@
-				<AuthorizeView Roles="Ematp">
+				<AuthorizeView Roles="@AppRoles.Ematp">
 					<Authorized>
 						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/EMATP/GestionOrdenadores"))">
 							<Icon Type="desktop" Theme="IconThemeType.Outline" />
@@ -53,8 +53,8 @@
 						<QRAccountRequest />
 					</Authorized>
 				</AuthorizeView>
-				@*Directivo*@ 
-				<AuthorizeView Roles="Directivo">
+				@*Directivo*@
+				<AuthorizeView Roles="@AppRoles.Directivo">
 					<Authorized>
 						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Directivo/GestionSalones"))">
 							<Icon Type="home" Theme="IconThemeType.Fill" />
@@ -63,6 +63,15 @@
 						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Directivo/GestionInscripciones"))">
 							<Icon Type="form" Theme="IconThemeType.Outline" />
 							Administrar Inscripción
+						</Button>
+					</Authorized>
+				</AuthorizeView>
+				@*Administrador*@
+				<AuthorizeView Roles="@AppRoles.Administrador">
+					<Authorized>
+						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Administrador/Usuarios"))">
+							<Icon Type="team" Theme="IconThemeType.Outline" />
+							Gestión de Usuarios
 						</Button>
 					</Authorized>
 				</AuthorizeView>
@@ -188,20 +197,10 @@
 			userName = user.FindFirst(ClaimTypes.GivenName)?.Value;
 			userSurname = user.FindFirst(ClaimTypes.Surname)?.Value;
 			userEmail = user.FindFirst(ClaimTypes.Email)?.Value;
-			userRole = user.FindFirst(ClaimTypes.Role)?.Value;
-
-			Console.WriteLine($"ClaimTypes Role: {userRole}");
-			// Asignamos el nombre para mostrar según el valor del rol
-		    userRoleName = userRole switch
-			{
-				"Directivo" => "Equipo Directivo",
-				"Profesor" => "Profesor",
-				"Ematp" => "EMATP",
-				"Preceptor" => "Preceptor",
-				"Panol" => "Pañol",
-				"Secretario" => "Secretari@",
-				_ => "Desconocido"
-			};
+			// Rol funcional (Directivo, Ematp, ...) o, si no tiene, Administrador
+			var roles = user.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
+			userRole = roles.FirstOrDefault(r => AppRoles.Funcionales.Contains(r)) ?? roles.FirstOrDefault();
+			userRoleName = AppRoles.DisplayName(userRole);
 		}
 	}
 

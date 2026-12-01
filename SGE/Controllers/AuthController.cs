@@ -1,26 +1,24 @@
-﻿using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
-
-//Servicios Utilizados
-using SGE.Services;
+using SGE.Data.Models.Identity;
 
 namespace SGE.Controllers
 {
     [Route("[controller]/[action]")]
-    public class AuthController : Controller
+    public class AuthController(SignInManager<ApplicationUser> signInManager) : Controller
     {
         [HttpGet]
-        public IActionResult Login(string returnUrl = "/")
+        public IActionResult Login(string? returnUrl = null)
         {
-            return Challenge(new AuthenticationProperties { RedirectUri = returnUrl }, OpenIdConnectDefaults.AuthenticationScheme);
+            var target = Url.IsLocalUrl(returnUrl) ? returnUrl : "/";
+            return LocalRedirect($"/Account/Login?ReturnUrl={Uri.EscapeDataString(target!)}");
         }
 
         [HttpGet]
-        public IActionResult Logout(string returnUrl = "/")
+        public async Task<IActionResult> Logout()
         {
-            return SignOut(new AuthenticationProperties { RedirectUri = returnUrl }, "Cookies");
+            await signInManager.SignOutAsync();
+            return LocalRedirect("/Account/Login");
         }
     }
 }

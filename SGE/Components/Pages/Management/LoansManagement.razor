@@ -11,7 +11,7 @@
 @layout SGELayout
 @page "/SGE/Prestamos"
 
-@attribute [Authorize (Roles = "Profesores,EMATP,Directivo")]
+@attribute [Authorize(Roles = $"{AppRoles.Profesor},{AppRoles.Ematp},{AppRoles.Directivo}")]
 
 <style>
 .card-button {
@@ -94,7 +94,7 @@
                         }
                     </ActionColumn>
                     <!-- Acciones de EMATP -->
-                    <AuthorizeView Roles="Ematp">
+                    <AuthorizeView Roles="@AppRoles.Ematp">
                         <Authorized Context="auth_context">
                             <ActionColumn>
                                 <Popover Title="Marcar como entregado" Trigger="new Trigger[] { Trigger.Hover }">

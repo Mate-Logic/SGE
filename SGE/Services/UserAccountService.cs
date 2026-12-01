@@ -1,0 +1,457 @@
+using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using SGE.Data;
+using SGE.Data.Enums;
+using SGE.Data.Models.Identity;
+using SGE.Data.Models.People;
+using SGE.Data.Models.Personal;
+using SGE.Shared;
+
+namespace SGE.Services
+{
+    public record UserListItem(
+        string Id,
+        string UserName,
+        string Name,
+        string Surname,
+        string? Email,
+        string? FunctionalRole,
+        bool IsAdmin,
+        bool IsLocked,
+        bool MustChangePassword);
+
+    /// <summary>Resultado de una operación sobre cuentas. TemporaryPassword se devuelve al crear o restablecer.</summary>
+    public record AccountResult(bool Succeeded, string? Error = null, string? TemporaryPassword = null)
+    {
+        public static AccountResult Ok(string? temporaryPassword = null) => new(true, null, temporaryPassword);
+        public static AccountResult Fail(string error) => new(false, error);
+    }
+
+    public class UserFormModel
+    {
+        public string? Id { get; set; }
+
+        [Required(ErrorMessage = "Ingresá el nombre de usuario.")]
+        [StringLength(64, MinimumLength = 3, ErrorMessage = "El nombre de usuario debe tener entre 3 y 64 caracteres.")]
+        [RegularExpression(@"^[a-zA-Z0-9._@+-]+$", ErrorMessage = "Usá solo letras sin tildes, números y los caracteres . _ @ + -")]
+        public string UserName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Ingresá el nombre.")]
+        [StringLength(255)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Ingresá el apellido.")]
+        [StringLength(255)]
+        public string Surname { get; set; } = string.Empty;
+
+        /// <summary>Opcional. Un texto vacío se guarda como null para que no falle la validación.</summary>
+        [EmailAddress(ErrorMessage = "El correo no es válido.")]
+        [StringLength(255)]
+        public string? Email
+        {
+            get => email;
+            set => email = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private string? email;
+
+        /// <summary>Rol funcional (Directivo, Ematp, Profesor, ...). Puede quedar vacío.</summary>
+        public string? FunctionalRole { get; set; }
+
+        public bool IsAdmin { get; set; }
+    }
+
+    public class InitialAdminModel : UserFormModel
+    {
+        [Required(ErrorMessage = "Ingresá una contraseña.")]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Repetí la contraseña.")]
+        [DataType(DataType.Password)]
+        [Compare(nameof(Password), ErrorMessage = "Las contraseñas no coinciden.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+
+    public interface IUserAccountService
+    {
+        Task<bool> AnyUserExistsAsync();
+        Task<List<UserListItem>> GetUsersAsync();
+        Task<AccountResult> CreateUserAsync(UserFormModel model);
+        Task<AccountResult> UpdateUserAsync(UserFormModel model, string currentUserId);
+        Task<AccountResult> ResetPasswordAsync(string userId);
+        Task<AccountResult> SetLockedAsync(string userId, bool locked, string currentUserId);
+        Task<AccountResult> DeleteUserAsync(string userId, string currentUserId);
+        Task<AccountResult> CreateInitialAdminAsync(InitialAdminModel model);
+    }
+
+    /// <summary>
+    /// Gestión de cuentas locales (sin servicios externos). Cada usuario con rol funcional tiene una
+    /// Person con el mismo Id, que es la que usan préstamos, solicitudes, asistencias, etc.
+    /// </summary>
+    public class UserAccountService(
+        SGEDbContext context,
+        UserManager<ApplicationUser> userManager,
+        ILogger<UserAccountService> logger) : IUserAccountService
+    {
+        private static readonly SemaphoreSlim SetupLock = new(1, 1);
+
+        public Task<bool> AnyUserExistsAsync() => userManager.Users.AnyAsync();
+
+        public async Task<List<UserListItem>> GetUsersAsync()
+        {
+            var users = await userManager.Users.AsNoTracking()
+                .OrderBy(u => u.Surname).ThenBy(u => u.Name)
+                .ToListAsync();
+
+            var userRoles = await (from ur in context.UserRoles
+                                   join r in context.Roles on ur.RoleId equals r.Id
+                                   select new { ur.UserId, r.Name })
+                                  .AsNoTracking()
+                                  .ToListAsync();
+
+            var now = DateTimeOffset.UtcNow;
+            return users.Select(u =>
+            {
+                var roles = userRoles.Where(r => r.UserId == u.Id).Select(r => r.Name).ToList();
+                return new UserListItem(
+                    u.Id,
+                    u.UserName ?? string.Empty,
+                    u.Name,
+                    u.Surname,
+                    u.Email,
+                    roles.FirstOrDefault(r => r is not null && AppRoles.Funcionales.Contains(r)),
+                    roles.Contains(AppRoles.Administrador),
+                    u.LockoutEnd.HasValue && u.LockoutEnd.Value > now,
+                    u.MustChangePassword);
+            }).ToList();
+        }
+
+        public async Task<AccountResult> CreateUserAsync(UserFormModel model)
+        {
+            if (!IsValidFunctionalRole(model.FunctionalRole))
+                return AccountResult.Fail("El rol elegido no existe.");
+            if (string.IsNullOrWhiteSpace(model.FunctionalRole) && !model.IsAdmin)
+                return AccountResult.Fail("Elegí un rol o marcá al usuario como administrador.");
+
+            var temporaryPassword = GenerateTemporaryPassword();
+            var user = new ApplicationUser
+            {
+                UserName = model.UserName.Trim(),
+                Name = model.Name.Trim(),
+                Surname = model.Surname.Trim(),
+                Email = NullIfEmpty(model.Email),
+                MustChangePassword = true
+            };
+
+            return await InTransactionAsync(async () =>
+            {
+                var created = await userManager.CreateAsync(user, temporaryPassword);
+                if (!created.Succeeded) return Fail(created);
+
+                var roles = await SetRolesAsync(user, model.FunctionalRole, model.IsAdmin);
+                if (!roles.Succeeded) return Fail(roles);
+
+                await SyncPersonAsync(user, model.FunctionalRole);
+                logger.LogInformation("Usuario {UserName} creado.", user.UserName);
+                return AccountResult.Ok(temporaryPassword);
+            });
+        }
+
+        public async Task<AccountResult> UpdateUserAsync(UserFormModel model, string currentUserId)
+        {
+            if (model.Id is null) return AccountResult.Fail("Falta el usuario a modificar.");
+            if (!IsValidFunctionalRole(model.FunctionalRole))
+                return AccountResult.Fail("El rol elegido no existe.");
+            if (string.IsNullOrWhiteSpace(model.FunctionalRole) && !model.IsAdmin)
+                return AccountResult.Fail("Elegí un rol o marcá al usuario como administrador.");
+
+            var user = await userManager.FindByIdAsync(model.Id);
+            if (user is null) return AccountResult.Fail("El usuario ya no existe.");
+
+            var wasAdmin = await userManager.IsInRoleAsync(user, AppRoles.Administrador);
+            if (wasAdmin && !model.IsAdmin)
+            {
+                if (user.Id == currentUserId)
+                    return AccountResult.Fail("No podés quitarte el rol de administrador a vos mismo.");
+                if (await CountAdminsAsync() <= 1)
+                    return AccountResult.Fail("Tiene que quedar al menos un administrador.");
+            }
+
+            return await InTransactionAsync(async () =>
+            {
+                var newUserName = model.UserName.Trim();
+                if (!string.Equals(user.UserName, newUserName, StringComparison.Ordinal))
+                {
+                    var renamed = await userManager.SetUserNameAsync(user, newUserName);
+                    if (!renamed.Succeeded) return Fail(renamed);
+                }
+
+                var newEmail = NullIfEmpty(model.Email);
+                if (!string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))
+                {
+                    var email = await userManager.SetEmailAsync(user, newEmail);
+                    if (!email.Succeeded) return Fail(email);
+                }
+
+                user.Name = model.Name.Trim();
+                user.Surname = model.Surname.Trim();
+                var updated = await userManager.UpdateAsync(user);
+                if (!updated.Succeeded) return Fail(updated);
+
+                var roles = await SetRolesAsync(user, model.FunctionalRole, model.IsAdmin);
+                if (!roles.Succeeded) return Fail(roles);
+
+                await SyncPersonAsync(user, model.FunctionalRole);
+
+                // Invalida las sesiones abiertas para que tomen los roles y datos nuevos.
+                await userManager.UpdateSecurityStampAsync(user);
+                return AccountResult.Ok();
+            });
+        }
+
+        public async Task<AccountResult> ResetPasswordAsync(string userId)
+        {
+            var user = await userManager.FindByIdAsync(userId);
+            if (user is null) return AccountResult.Fail("El usuario ya no existe.");
+
+            var temporaryPassword = GenerateTemporaryPassword();
+            var token = await userManager.GeneratePasswordResetTokenAsync(user);
+            var reset = await userManager.ResetPasswordAsync(user, token, temporaryPassword);
+            if (!reset.Succeeded) return Fail(reset);
+
+            user.MustChangePassword = true;
+            var updated = await userManager.UpdateAsync(user);
+            if (!updated.Succeeded) return Fail(updated);
+
+            // Quita el bloqueo temporal por intentos fallidos, pero no el que puso un administrador
+            await userManager.ResetAccessFailedCountAsync(user);
+            if (user.LockoutEnd is { } end && end.Year < 9999)
+            {
+                await userManager.SetLockoutEndDateAsync(user, null);
+            }
+            logger.LogInformation("Contraseña del usuario {UserName} restablecida.", user.UserName);
+            return AccountResult.Ok(temporaryPassword);
+        }
+
+        public async Task<AccountResult> SetLockedAsync(string userId, bool locked, string currentUserId)
+        {
+            if (locked && userId == currentUserId)
+                return AccountResult.Fail("No podés bloquear tu propia cuenta.");
+
+            var user = await userManager.FindByIdAsync(userId);
+            if (user is null) return AccountResult.Fail("El usuario ya no existe.");
+
+            if (locked && await userManager.IsInRoleAsync(user, AppRoles.Administrador) && await CountAdminsAsync() <= 1)
+                return AccountResult.Fail("No se puede bloquear al único administrador.");
+
+            var enabled = await userManager.SetLockoutEnabledAsync(user, true);
+            if (!enabled.Succeeded) return Fail(enabled);
+
+            var lockout = await userManager.SetLockoutEndDateAsync(user, locked ? DateTimeOffset.MaxValue : null);
+            if (!lockout.Succeeded) return Fail(lockout);
+
+            if (!locked) await userManager.ResetAccessFailedCountAsync(user);
+            await userManager.UpdateSecurityStampAsync(user);
+            return AccountResult.Ok();
+        }
+
+        public async Task<AccountResult> DeleteUserAsync(string userId, string currentUserId)
+        {
+            if (userId == currentUserId)
+                return AccountResult.Fail("No podés eliminar tu propia cuenta.");
+
+            var user = await userManager.FindByIdAsync(userId);
+            if (user is null) return AccountResult.Fail("El usuario ya no existe.");
+
+            if (await userManager.IsInRoleAsync(user, AppRoles.Administrador) && await CountAdminsAsync() <= 1)
+                return AccountResult.Fail("No se puede eliminar al único administrador.");
+
+            // La Person asociada se conserva para no perder el historial (préstamos, solicitudes, etc.).
+            var deleted = await userManager.DeleteAsync(user);
+            return deleted.Succeeded ? AccountResult.Ok() : Fail(deleted);
+        }
+
+        public async Task<AccountResult> CreateInitialAdminAsync(InitialAdminModel model)
+        {
+            if (!IsValidFunctionalRole(model.FunctionalRole))
+                return AccountResult.Fail("El rol elegido no existe.");
+
+            await SetupLock.WaitAsync();
+            try
+            {
+                if (await AnyUserExistsAsync())
+                    return AccountResult.Fail("El sistema ya tiene usuarios. Iniciá sesión.");
+
+                var user = new ApplicationUser
+                {
+                    UserName = model.UserName.Trim(),
+                    Name = model.Name.Trim(),
+                    Surname = model.Surname.Trim(),
+                    Email = NullIfEmpty(model.Email),
+                    MustChangePassword = false
+                };
+
+                return await InTransactionAsync(async () =>
+                {
+                    var created = await userManager.CreateAsync(user, model.Password);
+                    if (!created.Succeeded) return Fail(created);
+
+                    var roles = await SetRolesAsync(user, model.FunctionalRole, isAdmin: true);
+                    if (!roles.Succeeded) return Fail(roles);
+
+                    await SyncPersonAsync(user, model.FunctionalRole);
+                    logger.LogInformation("Administrador inicial {UserName} creado.", user.UserName);
+                    return AccountResult.Ok();
+                });
+            }
+            finally
+            {
+                SetupLock.Release();
+            }
+        }
+
+        // ---------- Auxiliares ----------
+
+        private static bool IsValidFunctionalRole(string? role) =>
+            string.IsNullOrWhiteSpace(role) || AppRoles.Funcionales.Contains(role);
+
+        private static string? NullIfEmpty(string? value) =>
+            string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+        private static AccountResult Fail(IdentityResult result) =>
+            AccountResult.Fail(string.Join(" ", result.Errors.Select(e => e.Description)));
+
+        private async Task<int> CountAdminsAsync() =>
+            (await userManager.GetUsersInRoleAsync(AppRoles.Administrador)).Count;
+
+        private async Task<IdentityResult> SetRolesAsync(ApplicationUser user, string? functionalRole, bool isAdmin)
+        {
+            var desired = new HashSet<string>();
+            if (isAdmin) desired.Add(AppRoles.Administrador);
+            if (!string.IsNullOrWhiteSpace(functionalRole)) desired.Add(functionalRole);
+
+            var current = await userManager.GetRolesAsync(user);
+            var toRemove = current.Where(r => !desired.Contains(r)).ToList();
+            var toAdd = desired.Where(r => !current.Contains(r)).ToList();
+
+            if (toRemove.Count > 0)
+            {
+                var removed = await userManager.RemoveFromRolesAsync(user, toRemove);
+                if (!removed.Succeeded) return removed;
+            }
+            if (toAdd.Count > 0)
+            {
+                var added = await userManager.AddToRolesAsync(user, toAdd);
+                if (!added.Succeeded) return added;
+            }
+            return IdentityResult.Success;
+        }
+
+        /// <summary>
+        /// Crea o actualiza la Person del usuario según su rol funcional. Si el usuario deja de tener
+        /// rol funcional, su Person se conserva tal cual para mantener el historial.
+        /// </summary>
+        private async Task SyncPersonAsync(ApplicationUser user, string? functionalRole)
+        {
+            var type = AppRoles.ToTypePerson(functionalRole);
+            if (type is null) return;
+
+            var current = await context.People.AsNoTracking()
+                .Where(p => p.PersonId == user.Id)
+                .Select(p => (TypePerson?)p.TypePerson)
+                .SingleOrDefaultAsync();
+
+            if (current is null)
+            {
+                context.People.Add(CreatePerson(type.Value, user));
+                await context.SaveChangesAsync();
+                return;
+            }
+
+            if (current != type)
+            {
+                // El tipo de persona es el discriminador de la jerarquía Person: EF no permite
+                // cambiarlo con el modelo, así que se actualiza la columna directamente.
+                var entity = context.Model.FindEntityType(typeof(Person))!;
+                var table = entity.GetTableName();
+                var discriminator = entity.FindProperty(nameof(Person.TypePerson))!.GetColumnName();
+                var key = entity.FindProperty(nameof(Person.PersonId))!.GetColumnName();
+                var sql = "UPDATE `" + table + "` SET `" + discriminator + "` = {0} WHERE `" + key + "` = {1}";
+                await context.Database.ExecuteSqlRawAsync(sql, (int)type.Value, user.Id);
+            }
+
+            await context.People
+                .Where(p => p.PersonId == user.Id)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(p => p.Name, user.Name)
+                    .SetProperty(p => p.Surname, user.Surname)
+                    .SetProperty(p => p.Email, user.Email));
+        }
+
+        private static Person CreatePerson(TypePerson type, ApplicationUser user)
+        {
+            Person person = type switch
+            {
+                TypePerson.SchoolDirector => new SchoolPrincipal(),
+                TypePerson.EMATP => new EMATP(),
+                TypePerson.Teacher => new Professor(),
+                TypePerson.Preceptor => new Preceptor(),
+                TypePerson.Warehouse => new Storeroom(),
+                TypePerson.Secretary => new Secretary(),
+                _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Tipo de persona sin rol funcional.")
+            };
+            person.PersonId = user.Id;
+            person.Name = user.Name;
+            person.Surname = user.Surname;
+            person.Email = user.Email;
+            person.Gender = TypeGender.Other;
+            return person;
+        }
+
+        private async Task<AccountResult> InTransactionAsync(Func<Task<AccountResult>> action)
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync();
+            try
+            {
+                var result = await action();
+                if (result.Succeeded)
+                {
+                    await transaction.CommitAsync();
+                }
+                else
+                {
+                    await transaction.RollbackAsync();
+                    context.ChangeTracker.Clear();
+                }
+                return result;
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                context.ChangeTracker.Clear();
+                logger.LogError(ex, "Error al guardar los cambios de una cuenta.");
+                return AccountResult.Fail("No se pudieron guardar los cambios. Revisá los datos e intentá de nuevo.");
+            }
+        }
+
+        /// <summary>Contraseña temporal de 10 caracteres sin caracteres confusos (0/O, 1/l/I).</summary>
+        private static string GenerateTemporaryPassword()
+        {
+            const string lower = "abcdefghjkmnpqrstuvwxyz";
+            const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+            const string digits = "23456789";
+            const string all = lower + upper + digits;
+
+            var chars = new char[10];
+            chars[0] = lower[RandomNumberGenerator.GetInt32(lower.Length)];
+            chars[1] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
+            for (var i = 2; i < chars.Length; i++)
+                chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
+            RandomNumberGenerator.Shuffle(chars.AsSpan());
+            return new string(chars);
+        }
+    }
+}

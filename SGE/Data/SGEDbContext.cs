@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using SGE.Data.Models.Identity;
 using SGE.Data.Enums;
 using SGE.Data.Models.PhysicalObjects;
 using SGE.Data.Models.People.PeopleAssets;
@@ -19,7 +21,7 @@ using SGE.Data.Models.SchoolArea.Assets;
 
 namespace SGE.Data
 {
-    public class SGEDbContext : DbContext
+    public class SGEDbContext : IdentityDbContext<ApplicationUser>
     {
         // Tablas (Entidades)
         public DbSet<Computer> Computers { get; set; }
@@ -55,6 +57,9 @@ namespace SGE.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            // Tablas de ASP.NET Core Identity (usuarios, roles, etc.)
+            base.OnModelCreating(modelBuilder);
+
             // Relación uno a uno: Area -> ReservableArea (opcional)
             modelBuilder.Entity<Area>()
                 .HasOne(a => a.ReservableInfo)

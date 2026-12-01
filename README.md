@@ -29,6 +29,20 @@ Se distribuye bajo la [licencia MIT](LICENSE).
 
 ---
 
+### Usuarios y primer inicio
+
+SGE no depende de servicios externos para iniciar sesión: los usuarios, las contraseñas (guardadas cifradas) y los roles están en la propia base de datos, con [ASP.NET Core Identity](https://learn.microsoft.com/aspnet/core/security/authentication/identity). No hace falta que la escuela tenga correo institucional.
+
+1. La primera vez que se abre el sistema, si no hay ningún usuario, aparece la pantalla **`/setup`** para crear el primer administrador. Después esa pantalla deja de estar disponible.
+2. El administrador crea el resto de las cuentas en **Administración → Usuarios**: nombre de usuario (por ejemplo el DNI), nombre, apellido, correo opcional y rol.
+3. Al crear una cuenta o restablecer una contraseña, el sistema genera una **contraseña temporal**; el usuario tiene que cambiarla la primera vez que inicia sesión.
+
+Roles: **Administrador** (gestiona usuarios), **Equipo Directivo**, **EMATP**, **Profesor**, **Preceptor**, **Pañol** y **Secretaría**. Un usuario puede tener un rol de la escuela y, además, ser administrador.
+
+Las contraseñas deben tener al menos 8 caracteres, con un número y una letra minúscula. Tras 5 intentos fallidos la cuenta se bloquea 10 minutos.
+
+---
+
 ### Configuración de la escuela
 
 El sistema no está atado a ninguna escuela: el nombre, el logo y los datos de contacto se configuran en la sección `School` de `SGE/appsettings.json` (o con *user secrets* / variables de entorno, por ejemplo `School__Name`).
