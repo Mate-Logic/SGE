@@ -12,7 +12,7 @@ using SGE.Data;
 namespace SGE.Data.Migrations
 {
     [DbContext(typeof(SGEDbContext))]
-    [Migration("20261201143543_ReplaceEntraIdWithLocalIdentity")]
+    [Migration("20261201154821_ReplaceEntraIdWithLocalIdentity")]
     partial class ReplaceEntraIdWithLocalIdentity
     {
         /// <inheritdoc />
@@ -796,6 +796,13 @@ namespace SGE.Data.Migrations
                     b.HasBaseType("SGE.Data.Models.Personal.Person");
 
                     b.HasDiscriminator().HasValue(6);
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.People.Tutor", b =>
+                {
+                    b.HasBaseType("SGE.Data.Models.Personal.Person");
+
+                    b.HasDiscriminator().HasValue(9);
                 });
 
             modelBuilder.Entity("SGE.Data.Models.Personal.Student", b =>

@@ -37,7 +37,7 @@ SGE no depende de servicios externos para iniciar sesión: los usuarios, las con
 2. El administrador crea el resto de las cuentas en **Administración → Usuarios**: **DNI** (solo números), nombre, apellido, correo opcional y rol.
 3. Cada persona inicia sesión con su **DNI como usuario y como contraseña**. La primera vez el sistema la obliga a elegir una contraseña nueva, que no puede ser ni contener el DNI. «Restablecer contraseña» la vuelve a dejar igual al DNI.
 
-Roles: **Administrador** (gestiona usuarios), **Equipo Directivo**, **EMATP**, **Profesor**, **Preceptor**, **Pañol** y **Secretaría**. Un usuario puede tener un rol de la escuela y, además, ser administrador.
+Roles: **Administrador** (gestiona usuarios), **Equipo Directivo**, **EMATP**, **Profesor**, **Preceptor**, **Pañol**, **Secretaría**, **Estudiante** y **Tutor**. Un usuario puede tener un rol de la escuela y, además, ser administrador.
 
 Las contraseñas elegidas deben tener al menos 8 caracteres, con un número y una letra minúscula. Tras 5 intentos fallidos la cuenta se bloquea 10 minutos.
 

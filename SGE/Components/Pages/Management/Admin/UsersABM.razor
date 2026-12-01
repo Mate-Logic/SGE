@@ -1,6 +1,7 @@
 @page "/SGE/Administrador/Usuarios"
 @using System.Security.Claims
 @using SGE.Services
+@using SGE.Data.Enums
 @using SGE.Components.Layout
 @layout SGELayout
 @attribute [Authorize(Roles = AppRoles.Administrador)]
@@ -57,7 +58,7 @@
             <Column Title="Rol" TData="string">
                 @if (context.FunctionalRole is not null)
                 {
-                    <Tag Color="TagColor.Blue">@AppRoles.DisplayName(context.FunctionalRole)</Tag>
+                    <Tag Color="TagColor.Blue">@AppRoles.DisplayName(context.FunctionalRole)@(context.Shift is { } shift ? $" · {shift.GetDisplayName()}" : "")</Tag>
                 }
                 @if (context.IsAdmin)
                 {
@@ -158,6 +159,19 @@
                     </SelectOptions>
                 </Select>
             </FormItem>
+            @if (selectedRole == AppRoles.Estudiante)
+            {
+                <FormItem Label="Turno">
+                    <Select TItem="string" TItemValue="string" @bind-Value="selectedShift" Placeholder="Elegí el turno" Style="width: 100%;">
+                        <SelectOptions>
+                            @foreach (var shift in Enum.GetValues<TypeShifts>())
+                            {
+                                <SelectOption TItem="string" TItemValue="string" Value="@shift.ToString()" Label="@shift.GetDisplayName()" />
+                            }
+                        </SelectOptions>
+                    </Select>
+                </FormItem>
+            }
             <FormItem>
                 <Checkbox @bind-Value="f.IsAdmin">Administrador (puede gestionar usuarios)</Checkbox>
             </FormItem>
@@ -193,6 +207,7 @@
     private bool saving;
     private UserFormModel formModel = new();
     private string selectedRole = NoRole;
+    private string? selectedShift;
 
     private IEnumerable<UserListItem> FilteredUsers =>
         string.IsNullOrWhiteSpace(searchString)
@@ -220,6 +235,7 @@
     {
         formModel = new UserFormModel();
         selectedRole = NoRole;
+        selectedShift = null;
         isEdit = false;
         formVisible = true;
     }
@@ -237,6 +253,7 @@
             IsAdmin = user.IsAdmin
         };
         selectedRole = user.FunctionalRole ?? NoRole;
+        selectedShift = user.Shift?.ToString();
         isEdit = true;
         formVisible = true;
     }
@@ -247,6 +264,9 @@
     {
         saving = true;
         formModel.FunctionalRole = string.IsNullOrEmpty(selectedRole) ? null : selectedRole;
+        formModel.Shift = formModel.FunctionalRole == AppRoles.Estudiante && Enum.TryParse<TypeShifts>(selectedShift, out var shift)
+            ? shift
+            : null;
 
         var result = isEdit
             ? await UserAccounts.UpdateUserAsync(formModel, currentUserId)

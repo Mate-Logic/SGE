@@ -19,7 +19,8 @@ namespace SGE.Services
         string? FunctionalRole,
         bool IsAdmin,
         bool IsLocked,
-        bool MustChangePassword);
+        bool MustChangePassword,
+        TypeShifts? Shift);
 
     public record AccountResult(bool Succeeded, string? Error = null)
     {
@@ -63,6 +64,9 @@ namespace SGE.Services
 
         /// <summary>Rol funcional (Directivo, Ematp, Profesor, ...). Puede quedar vacío.</summary>
         public string? FunctionalRole { get; set; }
+
+        /// <summary>Turno del estudiante. Obligatorio si el rol es Estudiante; no tiene valor por defecto.</summary>
+        public TypeShifts? Shift { get; set; }
 
         public bool IsAdmin { get; set; }
     }
@@ -116,6 +120,10 @@ namespace SGE.Services
                                   .AsNoTracking()
                                   .ToListAsync();
 
+            var shifts = await context.People.OfType<Student>().AsNoTracking()
+                .Select(s => new { s.PersonId, s.Shift })
+                .ToDictionaryAsync(s => s.PersonId, s => s.Shift);
+
             var now = DateTimeOffset.UtcNow;
             return users.Select(u =>
             {
@@ -129,15 +137,15 @@ namespace SGE.Services
                     roles.FirstOrDefault(r => r is not null && AppRoles.Funcionales.Contains(r)),
                     roles.Contains(AppRoles.Administrador),
                     u.LockoutEnd.HasValue && u.LockoutEnd.Value > now,
-                    u.MustChangePassword);
+                    u.MustChangePassword,
+                    shifts.TryGetValue(u.Id, out var shift) ? shift : null);
             }).ToList();
         }
 
         public async Task<AccountResult> CreateUserAsync(UserFormModel model)
         {
             if (Validate(model) is { } invalid) return invalid;
-            if (!IsValidFunctionalRole(model.FunctionalRole))
-                return AccountResult.Fail("El rol elegido no existe.");
+            if (ValidateRole(model) is { } invalidRole) return invalidRole;
             if (string.IsNullOrWhiteSpace(model.FunctionalRole) && !model.IsAdmin)
                 return AccountResult.Fail("Elegí un rol o marcá al usuario como administrador.");
 
@@ -161,7 +169,7 @@ namespace SGE.Services
                 var roles = await SetRolesAsync(user, model.FunctionalRole, model.IsAdmin);
                 if (!roles.Succeeded) return Fail(roles);
 
-                await SyncPersonAsync(user, model.FunctionalRole);
+                await SyncPersonAsync(user, model.FunctionalRole, model.Shift);
                 logger.LogInformation("Usuario {UserName} creado.", user.UserName);
                 return AccountResult.Ok();
             });
@@ -171,8 +179,7 @@ namespace SGE.Services
         {
             if (model.Id is null) return AccountResult.Fail("Falta el usuario a modificar.");
             if (Validate(model) is { } invalid) return invalid;
-            if (!IsValidFunctionalRole(model.FunctionalRole))
-                return AccountResult.Fail("El rol elegido no existe.");
+            if (ValidateRole(model) is { } invalidRole) return invalidRole;
             if (string.IsNullOrWhiteSpace(model.FunctionalRole) && !model.IsAdmin)
                 return AccountResult.Fail("Elegí un rol o marcá al usuario como administrador.");
 
@@ -212,7 +219,7 @@ namespace SGE.Services
                 var roles = await SetRolesAsync(user, model.FunctionalRole, model.IsAdmin);
                 if (!roles.Succeeded) return Fail(roles);
 
-                await SyncPersonAsync(user, model.FunctionalRole);
+                await SyncPersonAsync(user, model.FunctionalRole, model.Shift);
 
                 // Invalida las sesiones abiertas para que tomen los roles y datos nuevos.
                 await userManager.UpdateSecurityStampAsync(user);
@@ -285,8 +292,7 @@ namespace SGE.Services
         public async Task<AccountResult> CreateInitialAdminAsync(InitialAdminModel model)
         {
             if (Validate(model) is { } invalid) return invalid;
-            if (!IsValidFunctionalRole(model.FunctionalRole))
-                return AccountResult.Fail("El rol elegido no existe.");
+            if (ValidateRole(model) is { } invalidRole) return invalidRole;
 
             await SetupLock.WaitAsync();
             try
@@ -311,7 +317,7 @@ namespace SGE.Services
                     var roles = await SetRolesAsync(user, model.FunctionalRole, isAdmin: true);
                     if (!roles.Succeeded) return Fail(roles);
 
-                    await SyncPersonAsync(user, model.FunctionalRole);
+                    await SyncPersonAsync(user, model.FunctionalRole, model.Shift);
                     logger.LogInformation("Administrador inicial {UserName} creado.", user.UserName);
                     return AccountResult.Ok();
                 });
@@ -331,6 +337,15 @@ namespace SGE.Services
             return Validator.TryValidateObject(model, new ValidationContext(model), results, validateAllProperties: true)
                 ? null
                 : AccountResult.Fail(string.Join(" ", results.Select(r => r.ErrorMessage)));
+        }
+
+        private static AccountResult? ValidateRole(UserFormModel model)
+        {
+            if (!IsValidFunctionalRole(model.FunctionalRole))
+                return AccountResult.Fail("El rol elegido no existe.");
+            if (model.FunctionalRole == AppRoles.Estudiante && model.Shift is null)
+                return AccountResult.Fail("Elegí el turno del estudiante.");
+            return null;
         }
 
         private static bool IsValidFunctionalRole(string? role) =>
@@ -372,7 +387,7 @@ namespace SGE.Services
         /// Crea o actualiza la Person del usuario según su rol funcional. Si el usuario deja de tener
         /// rol funcional, su Person se conserva tal cual para mantener el historial.
         /// </summary>
-        private async Task SyncPersonAsync(ApplicationUser user, string? functionalRole)
+        private async Task SyncPersonAsync(ApplicationUser user, string? functionalRole, TypeShifts? shift)
         {
             var type = AppRoles.ToTypePerson(functionalRole);
             if (type is null) return;
@@ -384,7 +399,7 @@ namespace SGE.Services
 
             if (current is null)
             {
-                context.People.Add(CreatePerson(type.Value, user));
+                context.People.Add(CreatePerson(type.Value, user, shift));
                 await context.SaveChangesAsync();
                 return;
             }
@@ -407,9 +422,16 @@ namespace SGE.Services
                     .SetProperty(p => p.Name, user.Name)
                     .SetProperty(p => p.Surname, user.Surname)
                     .SetProperty(p => p.Email, user.Email));
+
+            if (type == TypePerson.Student && shift is not null)
+            {
+                await context.People.OfType<Student>()
+                    .Where(s => s.PersonId == user.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.Shift, shift.Value));
+            }
         }
 
-        private static Person CreatePerson(TypePerson type, ApplicationUser user)
+        private static Person CreatePerson(TypePerson type, ApplicationUser user, TypeShifts? shift)
         {
             Person person = type switch
             {
@@ -419,6 +441,11 @@ namespace SGE.Services
                 TypePerson.Preceptor => new Preceptor(),
                 TypePerson.Warehouse => new Storeroom(),
                 TypePerson.Secretary => new Secretary(),
+                TypePerson.Student => new Student
+                {
+                    Shift = shift ?? throw new ArgumentException("El estudiante necesita un turno.", nameof(shift))
+                },
+                TypePerson.Tutor => new Tutor(),
                 _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Tipo de persona sin rol funcional.")
             };
             person.PersonId = user.Id;

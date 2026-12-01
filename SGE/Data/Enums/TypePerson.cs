@@ -28,6 +28,9 @@ namespace SGE.Data.Enums
         Preceptor = 7,
 
         [Display(Name = "Secretario")]
-        Secretary = 8
+        Secretary = 8,
+
+        [Display(Name = "Tutor")]
+        Tutor = 9
     }
 }

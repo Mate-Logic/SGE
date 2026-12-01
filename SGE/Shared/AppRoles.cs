@@ -15,12 +15,14 @@ namespace SGE.Shared
         public const string Preceptor = "Preceptor";
         public const string Panol = "Panol";
         public const string Secretario = "Secretario";
+        public const string Estudiante = "Estudiante";
+        public const string Tutor = "Tutor";
 
         /// <summary>Todos los roles, separados por comas, para [Authorize(Roles = ...)].</summary>
-        public const string Todos = Administrador + "," + Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Panol + "," + Secretario;
+        public const string Todos = Administrador + "," + Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Panol + "," + Secretario + "," + Estudiante + "," + Tutor;
 
         /// <summary>Roles funcionales de la escuela (cada usuario tiene como máximo uno).</summary>
-        public static readonly IReadOnlyList<string> Funcionales = [Directivo, Ematp, Profesor, Preceptor, Panol, Secretario];
+        public static readonly IReadOnlyList<string> Funcionales = [Directivo, Ematp, Profesor, Preceptor, Panol, Secretario, Estudiante, Tutor];
 
         public static readonly IReadOnlyList<string> All = [Administrador, .. Funcionales];
 
@@ -33,6 +35,8 @@ namespace SGE.Shared
             Preceptor => "Preceptor",
             Panol => "Pañol",
             Secretario => "Secretaría",
+            Estudiante => "Estudiante",
+            Tutor => "Tutor",
             _ => "Sin rol"
         };
 
@@ -45,6 +49,8 @@ namespace SGE.Shared
             Preceptor => TypePerson.Preceptor,
             Panol => TypePerson.Warehouse,
             Secretario => TypePerson.Secretary,
+            Estudiante => TypePerson.Student,
+            Tutor => TypePerson.Tutor,
             _ => null
         };
     }

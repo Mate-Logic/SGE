@@ -238,7 +238,8 @@ namespace SGE.Data
                 .HasValue<Student>(TypePerson.Student)
                 .HasValue<SchoolEmployee>(TypePerson.SchoolEmployee)
                 .HasValue<Preceptor>(TypePerson.Preceptor)
-                .HasValue<Secretary>(TypePerson.Secretary);
+                .HasValue<Secretary>(TypePerson.Secretary)
+                .HasValue<Tutor>(TypePerson.Tutor);
 
             modelBuilder
                 .Entity<Computer>()

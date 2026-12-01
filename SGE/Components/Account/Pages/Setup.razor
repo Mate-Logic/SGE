@@ -39,7 +39,7 @@
     <label for="role">Rol en la escuela <span class="account-optional">(opcional)</span></label>
     <InputSelect id="role" @bind-Value="Input.FunctionalRole">
         <option value="">Solo administrador</option>
-        @foreach (var role in AppRoles.Funcionales)
+        @foreach (var role in AppRoles.Funcionales.Where(r => r != AppRoles.Estudiante && r != AppRoles.Tutor))
         {
             <option value="@role">@AppRoles.DisplayName(role)</option>
         }

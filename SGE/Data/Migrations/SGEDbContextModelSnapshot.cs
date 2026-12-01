@@ -795,6 +795,13 @@ namespace SGE.Data.Migrations
                     b.HasDiscriminator().HasValue(6);
                 });
 
+            modelBuilder.Entity("SGE.Data.Models.People.Tutor", b =>
+                {
+                    b.HasBaseType("SGE.Data.Models.Personal.Person");
+
+                    b.HasDiscriminator().HasValue(9);
+                });
+
             modelBuilder.Entity("SGE.Data.Models.Personal.Student", b =>
                 {
                     b.HasBaseType("SGE.Data.Models.Personal.Person");
