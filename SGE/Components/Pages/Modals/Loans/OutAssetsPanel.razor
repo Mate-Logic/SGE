@@ -1,0 +1,104 @@
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Services
+@inject ILoanDeskService LoanDesk
+@inject IMapper Mapper
+
+<Table TItem="OutAssetViewModel" DataSource="@assets" Loading="loading" PageSize="15"
+       @bind-SelectedRows="selectedRows" RowKey="a => a.AssetId" Responsive>
+    <TitleTemplate>
+        <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
+            <Search Placeholder="@(Type == TypeLoan.NetbookLoan ? "Buscar netbook, profesor o curso" : "Buscar objeto, código, profesor o curso")"
+                    WrapperStyle="width: 320px;" @bind-Value="search" OnSearch="Load" AllowClear />
+            <Button Type="ButtonType.Primary" Disabled="@(!(selectedRows?.Any() ?? false))" OnClick="() => returnAssets = selectedRows!.ToList()">
+                <Icon Type="import" /> Devolver seleccionadas (@(selectedRows?.Count() ?? 0))
+            </Button>
+        </Flex>
+    </TitleTemplate>
+    <ColumnDefinitions>
+        <Selection />
+        <PropertyColumn Title="@(Type == TypeLoan.NetbookLoan ? "Netbook" : "Objeto")" Property="@(a => a.Name)" Sortable />
+        <PropertyColumn Title="Profesor" Property="@(a => a.ProfessorName)" Sortable />
+        <PropertyColumn Title="Curso" Property="@(a => a.SchoolGrade)" Sortable />
+        <Column Title="Se devuelve" TData="string">
+            @context.RequiredDate.ToString("dd/MM") a las @LoanUi.Time(context.FinishTime)
+            @if (context.IsOverdue)
+            {
+                <Tag Color="TagColor.Red" Style="margin-left: 6px;">Atrasada</Tag>
+            }
+        </Column>
+        <ActionColumn Title="Acciones">
+            <Space Wrap>
+                <SpaceItem>
+                    <Button Size="ButtonSize.Small" Type="ButtonType.Primary" OnClick="() => returnAssets = new() { context }">Devolver</Button>
+                </SpaceItem>
+                <SpaceItem>
+                    <Button Size="ButtonSize.Small" OnClick="() => swapAsset = context"><Icon Type="swap" /> Cambiar</Button>
+                </SpaceItem>
+                <SpaceItem>
+                    <Button Size="ButtonSize.Small" OnClick="() => detailsId = context.LoanId"><Icon Type="history" /> Préstamo</Button>
+                </SpaceItem>
+            </Space>
+        </ActionColumn>
+    </ColumnDefinitions>
+</Table>
+
+@if (returnAssets is not null)
+{
+    <Modal Visible="true" Title="Registrar devolución" Footer="null" Width="640" OnCancel="() => returnAssets = null">
+        <ReturnAssets SelectedAssets="returnAssets" IsNetbook="@(Type == TypeLoan.NetbookLoan)" OnClose="CloseModal" />
+    </Modal>
+}
+@if (swapAsset is not null)
+{
+    <Modal Visible="true" Title="@($"Cambiar {swapAsset.Name}")" Footer="null" OnCancel="() => swapAsset = null">
+        <SwapAsset Asset="swapAsset" Type="Type" OnClose="CloseModal" />
+    </Modal>
+}
+@if (detailsId is { } id)
+{
+    <Modal Visible="true" Title="Detalle del préstamo" Footer="null" Width="720" OnCancel="() => detailsId = null">
+        <LoanDetails LoanId="id" />
+    </Modal>
+}
+
+@code {
+    [Parameter] public TypeLoan Type { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public int Version { get; set; }
+
+    private List<OutAssetViewModel> assets = new();
+    private IEnumerable<OutAssetViewModel>? selectedRows;
+    private string? search;
+    private bool loading = true;
+    private List<OutAssetViewModel>? returnAssets;
+    private OutAssetViewModel? swapAsset;
+    private int? detailsId;
+    private int loadedVersion = -1;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedVersion == Version) return;
+        loadedVersion = Version;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        loading = true;
+        assets = Mapper.Map<List<OutAssetViewModel>>(await LoanDesk.GetOutAssetsAsync(Type, search));
+        selectedRows = new List<OutAssetViewModel>();
+        loading = false;
+    }
+
+    private async Task CloseModal(bool changed)
+    {
+        returnAssets = null;
+        swapAsset = null;
+        if (changed)
+        {
+            await Load();
+            await OnChanged.InvokeAsync();
+        }
+    }
+}

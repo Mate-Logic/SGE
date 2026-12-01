@@ -1,0 +1,72 @@
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Services
+@inject ILoanDeskService LoanDesk
+@inject ILoanService LoanService
+@inject IMessageService message
+@inject IMapper Mapper
+
+<p>
+    @LoanUi.Summary(Loan) · @Loan.RequiredDate.ToString("dd/MM") de @LoanUi.Time(Loan.StartTime) a @LoanUi.Time(Loan.FinishTime)
+</p>
+<p style="color: #666;">
+    @if (Loan.Type == TypeLoan.NetbookLoan)
+    {
+        <text>Se sugieren las primeras disponibles: cambialas si alguna no tiene batería o le falta algo.</text>
+    }
+    else
+    {
+        <text>Se entregan los objetos reservados: podés quitar o agregar otros disponibles.</text>
+    }
+</p>
+<Select Mode="SelectMode.Multiple"
+        Placeholder="Elegí qué entregás"
+        @bind-Values="@selected"
+        TItemValue="int"
+        TItem="AvailableAssetViewModel"
+        DataSource="@available"
+        ItemLabel="@(a => a.Name)"
+        ItemValue="@(a => a.Id)"
+        EnableSearch
+        Style="width: 100%;" />
+<p style="margin-top: 8px;">Seleccionadas: <b>@selected.Count()</b>@(Loan.Quantity is { } q ? $" de {q} reservadas" : "")</p>
+<Button Type="ButtonType.Primary" Loading="saving" OnClick="Deliver" Disabled="@(!selected.Any())">Entregar</Button>
+
+@code {
+    [Parameter] public LoanViewModel Loan { get; set; } = null!;
+    [Parameter] public EventCallback<bool> OnClose { get; set; }
+
+    private List<AvailableAssetViewModel> available = new();
+    private IEnumerable<int> selected = new List<int>();
+    private bool saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        available = Mapper.Map<List<AvailableAssetViewModel>>(await LoanDesk.GetAvailableNowAsync(Loan.Type));
+        if (Loan.Type == TypeLoan.NetbookLoan)
+        {
+            selected = available.Take(Loan.Quantity ?? 0).Select(a => a.Id).ToList();
+        }
+        else
+        {
+            // Los objetos reservados (si siguen disponibles)
+            var details = await LoanService.GetLoanDetailsAsync(Loan.Id);
+            var reserved = details.Assets.Where(a => a.DeliveredAt == null && a.ItemId != null).Select(a => a.ItemId!.Value);
+            selected = reserved.Where(id => available.Any(a => a.Id == id)).ToList();
+        }
+    }
+
+    private async Task Deliver()
+    {
+        saving = true;
+        var result = await LoanDesk.DeliverAsync(Loan.Id, selected.ToList());
+        saving = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo entregar.");
+            return;
+        }
+        await message.SuccessAsync("Préstamo entregado.");
+        await OnClose.InvokeAsync(true);
+    }
+}

@@ -1,285 +1,139 @@
+@page "/SGE/Prestamos"
 @using SGE.Components.Pages.Modals.Loans
 @using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Services
-@using SGE.Shared
 @using SGE.Components.Layout
-@inject ILoanService LoanService
-@inject IMapper Mapper
-@inject IMessageService message
-@inject AuthenticationStateProvider AuthenticationStateProvider
-@inject IAuthorizationService AuthorizationService
 @layout SGELayout
-@page "/SGE/Prestamos"
-
 @attribute [Authorize(Roles = $"{AppRoles.Profesor},{AppRoles.Ematp},{AppRoles.Directivo}")]
+@inject ILoanService LoanService
+@inject IMessageService message
+@inject IMapper Mapper
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
-<style>
-.card-button {
-    color: #595959;
-    font-size: 22px;
-    cursor: pointer;
-    transition: color 0.2s, transform 0.2s;
-}
+<PageTitle>Préstamos</PageTitle>
 
-.return-button:hover {
-    color: #18ff3e;
-    transform: scale(1.1);
-}
+<div style="width: 96%; margin: 16px auto;">
+    <h2>Préstamos</h2>
+    <Table TItem="LoanViewModel" DataSource="@Filtered" Loading="loading" PageSize="10" Responsive>
+        <TitleTemplate>
+            <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
+                <RadioGroup @bind-Value="typeFilter" ButtonStyle="RadioButtonStyle.Solid">
+                    <Radio RadioButton Value="@((TypeLoan?)null)">Todos</Radio>
+                    <Radio RadioButton Value="@((TypeLoan?)TypeLoan.NetbookLoan)">Netbooks</Radio>
+                    <Radio RadioButton Value="@((TypeLoan?)TypeLoan.ItemLoan)">Objetos del depósito</Radio>
+                </RadioGroup>
+                @if (isProfessor)
+                {
+                    <Space>
+                        <SpaceItem>
+                            <Button Type="ButtonType.Primary" OnClick="() => reserve = TypeLoan.NetbookLoan"><Icon Type="laptop" /> Reservar netbooks</Button>
+                        </SpaceItem>
+                        <SpaceItem>
+                            <Button Type="ButtonType.Primary" OnClick="() => reserve = TypeLoan.ItemLoan"><Icon Type="tool" /> Reservar objetos</Button>
+                        </SpaceItem>
+                    </Space>
+                }
+            </Flex>
+        </TitleTemplate>
+        <ColumnDefinitions>
+            <PropertyColumn Title="Día" Property="@(l => l.RequiredDate)" Format="dd/MM/yyyy" Sortable />
+            <PropertyColumn Title="Horario" Property="@(l => l.Schedule)" />
+            @if (canSeeAll)
+            {
+                <PropertyColumn Title="Profesor" Property="@(l => l.ProfessorName)" Sortable />
+            }
+            <PropertyColumn Title="Curso" Property="@(l => l.SchoolGrade)" />
+            <Column Title="Pedido" TData="string">
+                @LoanUi.Summary(context)
+                @if (LoanUi.ReturnProgress(context) is { } progress)
+                {
+                    <div style="color: #888;">@progress</div>
+                }
+            </Column>
+            <Column Title="Estado" TData="string">
+                <Tag Color="@LoanUi.StatusColor(context)">@context.StatusLabel</Tag>
+            </Column>
+            <ActionColumn Title="Acciones">
+                <Space>
+                    <SpaceItem>
+                        <Button Size="ButtonSize.Small" OnClick="() => detailsId = context.Id"><Icon Type="history" /> Detalle</Button>
+                    </SpaceItem>
+                    @if (isProfessor && context.Status == LoanStatus.Pending && !context.IsExpired)
+                    {
+                        <SpaceItem>
+                            <Popconfirm Title="¿Cancelar esta reserva?" OnConfirm="() => Cancel(context.Id)" OkText="Sí" CancelText="No">
+                                <Button Size="ButtonSize.Small" Danger>Cancelar</Button>
+                            </Popconfirm>
+                        </SpaceItem>
+                    }
+                </Space>
+            </ActionColumn>
+        </ColumnDefinitions>
+    </Table>
+</div>
 
-.details-button:hover {
-    color: #1890ff;
-    transform: scale(1.1);
-}
-
-.cancel-button:hover {
-    color: #ff1818;
-    transform: scale(1.1);
-}
-</style>
-
-<Flex Justify="FlexJustify.Center" Align="FlexAlign.Center" Style="height: 100%; width:100%;">
-    <div class="template">
-        <div class="header-content">
-            <div class="square">
-                <p>Prestamos pendientes:</p>
-                <p><b>@loans.Where(l => l.Status == LoanStatus.Pending).ToList().Count()</b></p>
-            </div>
-            <div class="square">
-                <p>Prestamos en uso:</p>
-                <p><b>@loans.Where(l => l.Status == LoanStatus.Busy).ToList().Count()</b></p>
-            </div>
-            <div class="square">
-                <p>Prestamos entregados:</p>
-                <p><b>@loans.Where(l => l.Status == LoanStatus.Returned).ToList().Count()</b></p>
-            </div>
-        </div>
-        <div class="loans-display">
-            <Table TItem="LoanViewModel"
-                   DataSource="@loans.Where(l => l.Status != LoanStatus.Returned)"
-                   PageIndex="1"
-                   PageSize="6"
-                   Responsive>
-                <TitleTemplate>
-                    <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Style="width:100%;">
-                        <h3 style="font-family: Arial;">Lista de prestamos</h3>
-                        <div class="type-square @(selectedType == TypeLoan.ItemLoan ? "selected" : "")" @onclick="() => FilterLoans(TypeLoan.ItemLoan)">
-                            <h4>Netbooks</h4>
-                            <img src="/Images/Logo_Netbook.png" alt="Netbook" />
-                        </div>
-                        <div class="type-square @(selectedType == TypeLoan.NetbookLoan ? "selected" : "")" @onclick="() => FilterLoans(TypeLoan.NetbookLoan)">
-                            <h4>Deposito</h4>
-                            <img src="/Images/Logo_Items.png" alt="Netbook" />
-                        </div>
-                        <Button Type="ButtonType.Primary"
-                                OnClick="() => {visAdd = true;}"
-                                Disabled="@(selectedType == null)">
-                            <Icon Type="plus" /> Solicitar un Prestamo
-                        </Button>
-                    </Flex>
-                </TitleTemplate>
-                <ColumnDefinitions>
-                    @* Datos *@
-                    <PropertyColumn Title="Estado" Property="@(v => v.Status.GetDisplayName())" Sortable />
-                    <PropertyColumn Title="Fecha requerido" Property="@(v => v.RequiredDate)" Sortable/>
-                    <PropertyColumn Title="Hora de inicio y entrega" Property="@(v => v.StartTime + " a " + v.FinishTime)" Sortable />
-                    <PropertyColumn Title="Curso" Property="@(v => v.SchoolGrade)" Sortable />
-                    <ActionColumn Title="Solicitudes" Align="ColumnAlign.Center">
-                        @if (context.Type == TypeLoan.NetbookLoan)
-                        {
-                            @NetbooksDropdown(context)
-                        }
-                        else if (context.Type == TypeLoan.ItemLoan)
-                        {
-                            @ItemsDropdown(context)
-                        }
-                    </ActionColumn>
-                    <!-- Acciones de EMATP: netbooks, el responsable de computadoras; objetos, el EMATP de su depósito -->
-                    <AuthorizeView Roles="@AppRoles.Ematp">
-                        <Authorized Context="auth_context">
-                            <ActionColumn>
-                                @if (CanManage(context))
-                                {
-                                <Popover Title="Marcar como entregado" Trigger="new Trigger[] { Trigger.Hover }">
-                                    <Icon Type="check-circle" Theme="IconThemeType.Outline" Class="card-button return-button"
-                                        OnClick="() => updateStatus(context.Id)" />
-                                </Popover>
-                                <Popover Title="Ver detalles" Trigger="new Trigger[] { Trigger.Hover }">
-                                    <Icon Type="question-circle" Theme="IconThemeType.Outline" Class="card-button details-button"
-                                        OnClick="() => {idDetails = context.Id; visDetails = true;}" />
-                                </Popover>
-                                <Popconfirm Title="¿Caneclar esta Solicitud?"
-                                        OnConfirm="() => cancelLoan(context.Id)"
-                                        OkText="Si"
-                                        CancelText="No"
-                                    >
-                                    <Popover Title="Cancelar" Trigger="new Trigger[] { Trigger.Hover }">
-                                        <Icon Type="close-circle" Theme="IconThemeType.Outline" Class="card-button cancel-button" />
-                                    </Popover>
-                                </Popconfirm>
-                                }
-                            </ActionColumn>
-                        </Authorized>
-                    </AuthorizeView>
-                </ColumnDefinitions>
-            </Table>
-        </div>
-    </div>
-</Flex>
-
-@if (visAdd == true)
+@if (reserve is { } type)
 {
-    <Modal Title="Solicitar un prestamo" Visible="visAdd" Footer="null" OnCancel="() => closeModals(false)">
-        @if (selectedType != TypeLoan.NetbookLoan)
+    <Modal Visible="true" Title="@(type == TypeLoan.NetbookLoan ? "Reservar netbooks" : "Reservar objetos del depósito")" Footer="null" OnCancel="() => reserve = null">
+        @if (type == TypeLoan.NetbookLoan)
         {
-            <RequestNetbooks OnClose="closeModals" />
+            <ReserveNetbooks OnClose="CloseReserve" />
         }
         else
         {
-            <RequestItems OnClose="closeModals" />
+            <ReserveItems OnClose="CloseReserve" />
         }
     </Modal>
 }
+@if (detailsId is { } id)
+{
+    <Modal Visible="true" Title="Detalle del préstamo" Footer="null" Width="720" OnCancel="() => detailsId = null">
+        <LoanDetails LoanId="id" />
+    </Modal>
+}
 
-<Modal Title="Detalles del Prestamo" Visible="visDetails" Footer="null" OnCancel="() => { visDetails = false; }" >
-    <DetailsLoan Id="idDetails" />
-</Modal>
+@code {
+    private List<LoanViewModel> loans = new();
+    private TypeLoan? typeFilter;
+    private TypeLoan? reserve;
+    private int? detailsId;
+    private bool loading = true;
+    private bool isProfessor;
+    private bool canSeeAll;
 
-@code{
-    // Variables
-    List<LoanViewModel> unfilterLoans = new();
-    List<LoanViewModel> loans = new();
-    private int idDetails { get; set; }
-    private bool visAdd, visDetails = false;
+    private IEnumerable<LoanViewModel> Filtered => typeFilter is { } type ? loans.Where(l => l.Type == type) : loans;
 
-    // Funciones
-    private async Task updateStatus(int Id)
-    {
-        await LoanService.UpdateStatus(Id, LoanStatus.Returned);
-        await OnInitializedAsync();
-        return;
-    }
-    private async Task cancelLoan(int Id)
-    {
-        await LoanService.CancelLoan(Id);
-        await OnInitializedAsync();
-        return;
-    }
-    private async Task closeModals(bool success)
-    {
-        visAdd = false;
-        if (success == true)
-        {
-            await OnInitializedAsync();
-        }
-        StateHasChanged();
-    }
-    private TypeLoan? selectedType;
-    void FilterLoans(TypeLoan? option)
-    {
-        selectedType = (selectedType == option) ? null : option;
-        loans = unfilterLoans.Where(l => l.Type != selectedType).ToList();
-        StateHasChanged();
-    }
-
-    // Los préstamos de netbooks los gestiona el EMATP responsable de computadoras; los de objetos,
-    // el EMATP del depósito (orientación) de alguno de los objetos. Los objetos de uso general
-    // y el EMATP sin orientación no tienen restricción.
-    private bool managesComputers;
-    private int? depotOrientationId;
-    private bool CanManage(LoanViewModel loan) => loan.Type switch
-    {
-        TypeLoan.NetbookLoan => managesComputers,
-        TypeLoan.ItemLoan => depotOrientationId is null
-            || loan.ItemOrientationIds.Count == 0
-            || loan.ItemOrientationIds.Any(o => o is null || o == depotOrientationId),
-        _ => true
-    };
-
-    // Init
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
-        managesComputers = (await AuthorizationService.AuthorizeAsync(user, AppPolicies.GestionComputadoras)).Succeeded;
-        depotOrientationId = AppClaimTypes.GetEmatpOrientationId(user);
-        unfilterLoans = Mapper.Map<List<LoanViewModel>>(await LoanService.GetLoanList(TypeLoan.NetbookLoan));
-        unfilterLoans.AddRange(Mapper.Map<List<LoanViewModel>>(await LoanService.GetLoanList(TypeLoan.ItemLoan)));
-        FilterLoans(selectedType);
-        StateHasChanged();
+        isProfessor = user.IsInRole(AppRoles.Profesor);
+        canSeeAll = user.IsInRole(AppRoles.Ematp) || user.IsInRole(AppRoles.Directivo);
+        await Load();
     }
 
-    // Dropdowns
-    private RenderFragment<LoanViewModel> NetbooksDropdown = context => __builder =>
+    private async Task Load()
     {
-        <Dropdown Id="@($"dropdown_{context.Id}")" Trigger="new Trigger[] { Trigger.Click }">
-            <Overlay>
-                <Menu Id="@($"menu_{context.Id}")">
-                    @if (context.Assets != null && context.Assets.Any())
-                    {
-                        foreach (var name in context.Assets)
-                        {
-                            <MenuItem>
-                                <Space>
-                                    <SpaceItem>
-                                        <Icon Type="laptop" />
-                                    </SpaceItem>
-                                    <SpaceItem>
-                                        @name
-                                    </SpaceItem>
-                                </Space>
-                            </MenuItem>
-                        }
-                    }
-                    else
-                    {
-                        <MenuItem>
-                            <Empty />
-                        </MenuItem>
-                    }
-                </Menu>
-            </Overlay>
-            <ChildContent>
-                <Button Type="ButtonType.Link" Class="ant-dropdown-link">
-                    Netbooks (@(context.Assets?.Count ?? 0)) <Icon Type="down" />
-                </Button>
-            </ChildContent>
-        </Dropdown>
-    };
+        loading = true;
+        loans = Mapper.Map<List<LoanViewModel>>(await LoanService.GetLoansAsync());
+        loading = false;
+    }
 
-    private RenderFragment<LoanViewModel> ItemsDropdown = context => __builder =>
+    private async Task CloseReserve(bool saved)
     {
-        <Dropdown Id="@($"dropdown_{context.Id}")" Trigger="new Trigger[] { Trigger.Click }">
-            <Overlay>
-                <Menu Id="@($"menu_{context.Id}")">
-                    @if (context.Assets != null && context.Assets.Any())
-                    {
-                        foreach (var item in context.Assets)
-                        {
-                            <MenuItem>
-                                <Space>
-                                    <SpaceItem>
-                                        <Icon Type="tool" Theme="IconThemeType.Outline" />
-                                    </SpaceItem>
-                                    <SpaceItem>
-                                        @item
-                                    </SpaceItem>
-                                </Space>
-                            </MenuItem>
-                        }
-                    }
-                    else
-                    {
-                        <MenuItem>
-                            <Empty />
-                        </MenuItem>
-                    }
-                </Menu>
-            </Overlay>
-            <ChildContent>
-                <Button Type="ButtonType.Link" Class="ant-dropdown-link">
-                    Items (@(context.Assets?.Count ?? 0)) <Icon Type="down" />
-                </Button>
-            </ChildContent>
-        </Dropdown>
-    };
+        reserve = null;
+        if (saved) await Load();
+    }
+
+    private async Task Cancel(int loanId)
+    {
+        var result = await LoanService.CancelAsync(loanId);
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo cancelar.");
+            return;
+        }
+        await message.SuccessAsync("Reserva cancelada.");
+        await Load();
+    }
 }

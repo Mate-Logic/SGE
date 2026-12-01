@@ -18,6 +18,5 @@ namespace SGE.Data.DTOs
         public TypeStorage TypeStorage { get; set; }
         public int? LocationId { get; set; }
         public string? Model { get; set; }
-        public bool IsAvailable { get; set; }
     }
 }

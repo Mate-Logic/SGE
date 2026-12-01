@@ -1,28 +1,37 @@
-﻿@using SGE.Services
-@using SGE.Components.Pages.Modals
-@using SGE.Data.ViewModels
-@using SGE.Data.Enums
-@using SGE.Shared
+﻿@page "/SGE/EMATP/Deposito"
 @using SGE.Components.Pages.Modals.Warehouse
-@page "/SGE/EMATP/Deposito"
-
+@using SGE.Components.Pages.Modals.Loans
+@using SGE.Data.Enums
 @using SGE.Components.Layout
 @layout SGELayout
 @inject AuthenticationStateProvider AuthenticationStateProvider
-
 @attribute [Authorize(Roles = AppRoles.Ematp)]
 @*Cada EMATP maneja el depósito de su orientación (más los ítems de uso general); sin orientación, todos*@
 
-<Flex Class="flex-container" Justify="FlexJustify.Center" Align="FlexAlign.Center" Style="height: 100%; width:100%;">
+<PageTitle>Depósito</PageTitle>
+
+<div style="width: 96%; margin: 16px auto;">
+    <h2>Depósito</h2>
     @if (loaded)
     {
-        <ItemTable DepotOrientationId="depotOrientationId"></ItemTable>
+        <Tabs DefaultActiveKey="items" OnChange="_ => version++">
+            <TabPane Key="items" Tab="Objetos">
+                <ItemTable DepotOrientationId="depotOrientationId" />
+            </TabPane>
+            <TabPane Key="reservations" Tab="Reservas">
+                <ReservationsPanel Type="TypeLoan.ItemLoan" Version="version" OnChanged="() => version++" />
+            </TabPane>
+            <TabPane Key="out" Tab="Prestados">
+                <OutAssetsPanel Type="TypeLoan.ItemLoan" Version="version" OnChanged="() => version++" />
+            </TabPane>
+        </Tabs>
     }
-</Flex>
+</div>
 
 @code {
     private int? depotOrientationId;
     private bool loaded;
+    private int version;
 
     protected override async Task OnInitializedAsync()
     {

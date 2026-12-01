@@ -1,0 +1,130 @@
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Services
+@inject ILoanDeskService LoanDesk
+@inject ILoanService LoanService
+@inject IMessageService message
+@inject IMapper Mapper
+
+<Table TItem="LoanViewModel" DataSource="@reservations" Loading="loading" PageSize="10" Responsive>
+    <TitleTemplate>
+        <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center">
+            <span>Reservas sin entregar, por día y hora</span>
+            <Button Type="ButtonType.Primary" OnClick="() => walkInVisible = true">
+                <Icon Type="thunderbolt" /> Prestar sin reserva
+            </Button>
+        </Flex>
+    </TitleTemplate>
+    <ColumnDefinitions>
+        <PropertyColumn Title="Día" Property="@(l => l.RequiredDate)" Format="dd/MM/yyyy" />
+        <PropertyColumn Title="Horario" Property="@(l => l.Schedule)" />
+        <PropertyColumn Title="Profesor" Property="@(l => l.ProfessorName)" />
+        <PropertyColumn Title="Curso" Property="@(l => l.SchoolGrade)" />
+        <Column Title="Pedido" TData="string">@LoanUi.Summary(context)</Column>
+        <Column Title="Estado" TData="string">
+            <Tag Color="@LoanUi.StatusColor(context)">@context.StatusLabel</Tag>
+        </Column>
+        <ActionColumn Title="Acciones">
+            <Space Wrap>
+                <SpaceItem>
+                    <Button Type="ButtonType.Primary" Size="ButtonSize.Small" OnClick="() => deliverLoan = context">
+                        <Icon Type="export" /> Entregar
+                    </Button>
+                </SpaceItem>
+                <SpaceItem>
+                    <Button Size="ButtonSize.Small" OnClick="() => detailsId = context.Id">
+                        <Icon Type="history" /> Detalle
+                    </Button>
+                </SpaceItem>
+                @if (context.IsExpired)
+                {
+                    <SpaceItem>
+                        <Popconfirm Title="¿Marcar como no retirada?" OnConfirm="() => NotPickedUp(context.Id)" OkText="Sí" CancelText="No">
+                            <Button Size="ButtonSize.Small">No retirada</Button>
+                        </Popconfirm>
+                    </SpaceItem>
+                }
+                <SpaceItem>
+                    <Popconfirm Title="¿Cancelar esta reserva?" OnConfirm="() => Cancel(context.Id)" OkText="Sí" CancelText="No">
+                        <Button Size="ButtonSize.Small" Danger>Cancelar</Button>
+                    </Popconfirm>
+                </SpaceItem>
+            </Space>
+        </ActionColumn>
+    </ColumnDefinitions>
+</Table>
+
+@if (deliverLoan is not null)
+{
+    <Modal Visible="true" Title="@($"Entregar a {deliverLoan.ProfessorName} · {deliverLoan.SchoolGrade}")" Footer="null" OnCancel="() => deliverLoan = null">
+        <DeliverLoan Loan="deliverLoan" OnClose="CloseModal" />
+    </Modal>
+}
+@if (walkInVisible)
+{
+    <Modal Visible="true" Title="Prestar sin reserva" Footer="null" OnCancel="() => walkInVisible = false">
+        <WalkInLoan Type="Type" OnClose="CloseModal" />
+    </Modal>
+}
+@if (detailsId is { } id)
+{
+    <Modal Visible="true" Title="Detalle del préstamo" Footer="null" Width="720" OnCancel="() => detailsId = null">
+        <LoanDetails LoanId="id" />
+    </Modal>
+}
+
+@code {
+    [Parameter] public TypeLoan Type { get; set; }
+    /// <summary>Avisa que cambió algo (para que las otras pestañas se actualicen)</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+    /// <summary>Cambia cuando hay que volver a cargar</summary>
+    [Parameter] public int Version { get; set; }
+
+    private List<LoanViewModel> reservations = new();
+    private bool loading = true;
+    private LoanViewModel? deliverLoan;
+    private bool walkInVisible;
+    private int? detailsId;
+    private int loadedVersion = -1;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedVersion == Version) return;
+        loadedVersion = Version;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        loading = true;
+        reservations = Mapper.Map<List<LoanViewModel>>(await LoanDesk.GetReservationsAsync(Type));
+        loading = false;
+    }
+
+    private async Task CloseModal(bool changed)
+    {
+        deliverLoan = null;
+        walkInVisible = false;
+        if (changed)
+        {
+            await Load();
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task Cancel(int loanId) => await Run(LoanService.CancelAsync(loanId), "Reserva cancelada.");
+    private async Task NotPickedUp(int loanId) => await Run(LoanDesk.MarkNotPickedUpAsync(loanId), "Reserva marcada como no retirada.");
+
+    private async Task Run(Task<OperationResult> action, string ok)
+    {
+        var result = await action;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo completar.");
+            return;
+        }
+        await message.SuccessAsync(ok);
+        await Load();
+        await OnChanged.InvokeAsync();
+    }
+}

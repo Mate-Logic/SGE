@@ -1,0 +1,112 @@
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Services
+@using SGE.Components.Pages.Modals.Loans
+@inject ILoanDeskService LoanDesk
+@inject IMapper Mapper
+
+<Table TItem="NetbookStatusViewModel" DataSource="@Filtered" Loading="loading" PageSize="15" Responsive>
+    <TitleTemplate>
+        <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
+            <Space>
+                <SpaceItem><Tag Color="TagColor.Green">Disponibles: @netbooks.Count(n => n.OutLoanId is null && n.Status == ComputerStatus.Operativo)</Tag></SpaceItem>
+                <SpaceItem><Tag Color="TagColor.Gold">Prestadas: @netbooks.Count(n => n.OutLoanId is not null)</Tag></SpaceItem>
+                <SpaceItem><Tag Color="TagColor.Red">Con fallas o en mantenimiento: @netbooks.Count(n => n.Status != ComputerStatus.Operativo)</Tag></SpaceItem>
+            </Space>
+            <Space>
+                <SpaceItem><Search Placeholder="Buscar netbook" WrapperStyle="width: 220px;" @bind-Value="search" AllowClear /></SpaceItem>
+                <SpaceItem><Button Type="ButtonType.Primary" OnClick="() => visAdd = true"><Icon Type="plus" /> Agregar</Button></SpaceItem>
+            </Space>
+        </Flex>
+    </TitleTemplate>
+    <ColumnDefinitions>
+        <PropertyColumn Title="Nombre" Property="@(n => n.DeviceName)" Sortable />
+        <PropertyColumn Title="Modelo" Property="@(n => n.Model)" Sortable />
+        <Column Title="Estado" TData="string">
+            <Tag Color="@(context.Status == ComputerStatus.Operativo ? TagColor.Green : TagColor.Red)">@context.Status.GetDisplayName()</Tag>
+        </Column>
+        <Column Title="Situación" TData="string">
+            @if (context.OutLoanId is null)
+            {
+                <span style="color: #389e0d;">Disponible</span>
+            }
+            else
+            {
+                <span>Prestada a @context.OutProfessorName · @context.OutSchoolGrade · hasta @context.OutUntil?.ToString("HH:mm")</span>
+                @if (context.IsOverdue)
+                {
+                    <Tag Color="TagColor.Red" Style="margin-left: 6px;">Atrasada</Tag>
+                }
+            }
+        </Column>
+        <ActionColumn Title="Acciones">
+            <ComputerActions Id="context.Id" OnChanged="Load">
+                <SpaceItem>
+                    <Button Size="ButtonSize.Small" OnClick="() => historyNetbook = context"><Icon Type="history" /> Historial</Button>
+                </SpaceItem>
+                @if (context.OutLoanId is { } loanId)
+                {
+                    <SpaceItem>
+                        <Button Size="ButtonSize.Small" OnClick="() => detailsId = loanId">Préstamo</Button>
+                    </SpaceItem>
+                }
+            </ComputerActions>
+        </ActionColumn>
+    </ColumnDefinitions>
+</Table>
+
+@if (visAdd)
+{
+    <Modal Visible="true" Footer="null" OnCancel="() => visAdd = false">
+        <AddComputer OnClose="CloseAdd" />
+    </Modal>
+}
+@if (historyNetbook is not null)
+{
+    <Modal Visible="true" Title="@($"Historial de {historyNetbook.DeviceName}")" Footer="null" Width="720" OnCancel="() => historyNetbook = null">
+        <NetbookHistory NetbookId="historyNetbook.Id" OnOpenLoan="id => { historyNetbook = null; detailsId = id; }" />
+    </Modal>
+}
+@if (detailsId is { } id)
+{
+    <Modal Visible="true" Title="Detalle del préstamo" Footer="null" Width="720" OnCancel="() => detailsId = null">
+        <LoanDetails LoanId="id" />
+    </Modal>
+}
+
+@code {
+    [Parameter] public int Version { get; set; }
+
+    private List<NetbookStatusViewModel> netbooks = new();
+    private string? search;
+    private bool loading = true;
+    private bool visAdd;
+    private NetbookStatusViewModel? historyNetbook;
+    private int? detailsId;
+    private int loadedVersion = -1;
+
+    private IEnumerable<NetbookStatusViewModel> Filtered => string.IsNullOrWhiteSpace(search)
+        ? netbooks
+        : netbooks.Where(n => (n.DeviceName ?? "").Contains(search, StringComparison.OrdinalIgnoreCase)
+            || (n.Model ?? "").Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedVersion == Version) return;
+        loadedVersion = Version;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        loading = true;
+        netbooks = Mapper.Map<List<NetbookStatusViewModel>>(await LoanDesk.GetNetbooksStatusAsync());
+        loading = false;
+    }
+
+    private async Task CloseAdd(bool saved)
+    {
+        visAdd = false;
+        if (saved) await Load();
+    }
+}

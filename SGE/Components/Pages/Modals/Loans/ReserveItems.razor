@@ -1,0 +1,75 @@
+@using SGE.Data.ViewModels
+@using SGE.Services
+@inject ILoanService LoanService
+@inject IMessageService message
+@inject IMapper Mapper
+
+<Form Model="@reservation" OnFinish="OnFinish" Layout="FormLayout.Vertical">
+    <FormItem Label="Día">
+        <DatePicker @bind-Value="reservation.RequiredDate" Format="dd/MM/yyyy" AllowClear="false" @bind-Value:after="RefreshItems" />
+    </FormItem>
+    <Flex Style="gap: 12px;">
+        <FormItem Label="Desde">
+            <TimePicker @bind-Value="reservation.StartTime" Format="HH:mm" AllowClear="false" @bind-Value:after="RefreshItems" />
+        </FormItem>
+        <FormItem Label="Hasta">
+            <TimePicker @bind-Value="reservation.FinishTime" Format="HH:mm" AllowClear="false" @bind-Value:after="RefreshItems" />
+        </FormItem>
+    </Flex>
+    <FormItem Label="Objetos" Help="Se muestran los libres en ese horario, de todos los depósitos.">
+        <Select Mode="SelectMode.Multiple"
+                Placeholder="Elegí los objetos"
+                @bind-Values="@reservation.ItemIds"
+                TItemValue="int"
+                TItem="LoanableItemViewModel"
+                DataSource="@items"
+                ItemLabel="@(item => item.DisplayName)"
+                ItemValue="@(item => item.Id)"
+                EnableSearch />
+    </FormItem>
+    <FormItem Label="Curso">
+        <Input @bind-Value="reservation.SchoolGrade" Placeholder="Ej.: 5.º B" />
+    </FormItem>
+    <FormItem>
+        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="saving">Reservar</Button>
+    </FormItem>
+</Form>
+
+@code {
+    [Parameter] public EventCallback<bool> OnClose { get; set; }
+
+    private LoanReservationViewModel reservation = new();
+    private List<LoanableItemViewModel> items = new();
+    private bool saving;
+
+    protected override async Task OnInitializedAsync() => await RefreshItems();
+
+    private async Task RefreshItems()
+    {
+        if (reservation.FinishTime <= reservation.StartTime)
+        {
+            items = new();
+            return;
+        }
+        var all = Mapper.Map<List<LoanableItemViewModel>>(
+            await LoanService.GetLoanableItemsAsync(reservation.RequiredDate, reservation.StartTime, reservation.FinishTime));
+        items = all.Where(i => i.Available).ToList();
+        // Los elegidos que dejaron de estar libres en el nuevo horario se quitan
+        reservation.ItemIds = reservation.ItemIds.Where(id => items.Any(i => i.Id == id)).ToList();
+    }
+
+    private async Task OnFinish()
+    {
+        saving = true;
+        var result = await LoanService.ReserveItemsAsync(Mapper.Map<LoanReservationDto>(reservation));
+        saving = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo reservar.");
+            await RefreshItems();
+            return;
+        }
+        await message.SuccessAsync("Reserva registrada.");
+        await OnClose.InvokeAsync(true);
+    }
+}

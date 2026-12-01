@@ -1,13 +1,12 @@
-﻿using SGE.Data.Models.Personal;
-using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan;
-using System.ComponentModel.DataAnnotations.Schema;
+﻿using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan;
 
 namespace SGE.Data.Models.PhysicalObjects
 {
     public class Netbook : Computer
     {
         public string? Model { get; set; }
-        public bool IsAvailable { get; set; }
-        public List<NetbookLoan>? Loans { get; set; }
+
+        /// <summary>Préstamos en los que estuvo (está prestada si alguno no tiene devolución)</summary>
+        public List<LoanAsset> LoanAssets { get; set; } = new();
     }
 }

@@ -31,6 +31,12 @@ namespace SGE.Data.Mapping
                 .Map(dest => dest.ID, src => src.Id)
                 .Map(dest => dest.IdImageItem, src => src.ImageId);
 
+            // Objetos para reservar en un préstamo. La disponibilidad la calcula LoanService.
+            config.NewConfig<ReturnableItem, LoanableItemDto>()
+                .Map(dest => dest.Category, src => src.Category != null ? src.Category.Name : null)
+                .Map(dest => dest.OrientationName, src => src.Orientation != null ? src.Orientation.Name : null)
+                .Ignore(dest => dest.Available);
+
             // Alta: ItemFormViewModel → ItemFormDto coincide por nombre.
             // DTO → entidad: el tipo (retornable o consumible) define la clase; la categoría la resuelve
             // ItemService a partir del nombre.

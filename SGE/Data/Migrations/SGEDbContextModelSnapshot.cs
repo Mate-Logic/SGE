@@ -22,21 +22,6 @@ namespace SGE.Data.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
-            modelBuilder.Entity("Item_ItemLoan", b =>
-                {
-                    b.Property<int>("ItemId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("LoanId")
-                        .HasColumnType("int");
-
-                    b.HasKey("ItemId", "LoanId");
-
-                    b.HasIndex("LoanId");
-
-                    b.ToTable("Item_ItemLoan");
-                });
-
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
@@ -167,21 +152,6 @@ namespace SGE.Data.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
-                });
-
-            modelBuilder.Entity("Netbook_NetbookLoan", b =>
-                {
-                    b.Property<int>("LoanId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("Netbookid")
-                        .HasColumnType("int");
-
-                    b.HasKey("LoanId", "Netbookid");
-
-                    b.HasIndex("Netbookid");
-
-                    b.ToTable("Netbook_NetbookLoan");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.Categories.Category", b =>
@@ -581,6 +551,9 @@ namespace SGE.Data.Migrations
                         .IsRequired()
                         .HasColumnType("varchar(255)");
 
+                    b.Property<int?>("Quantity")
+                        .HasColumnType("int");
+
                     b.Property<DateOnly>("RequiredDate")
                         .HasColumnType("date");
 
@@ -604,11 +577,104 @@ namespace SGE.Data.Migrations
 
                     b.HasIndex("ProfessorId");
 
+                    b.HasIndex("RequiredDate", "Status");
+
                     b.ToTable("Loans");
 
                     b.HasDiscriminator<int>("Type");
 
                     b.UseTphMappingStrategy();
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan.LoanAsset", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LoanId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("NetbookId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReturnNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<int?>("ReturnReason")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReturnedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("WasSwapped")
+                        .HasColumnType("tinyint(1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoanId");
+
+                    b.HasIndex("RequestId");
+
+                    b.HasIndex("ItemId", "ReturnedAt");
+
+                    b.HasIndex("NetbookId", "ReturnedAt");
+
+                    b.ToTable("LoanAssets");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan.LoanEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<int>("LoanId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PerformedById")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("PerformedByName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int?>("RequestId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoanId");
+
+                    b.HasIndex("RequestId");
+
+                    b.ToTable("LoanEvents");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request.RequestEMATP", b =>
@@ -900,9 +966,6 @@ namespace SGE.Data.Migrations
                 {
                     b.HasBaseType("SGE.Data.Models.PhysicalObjects.Computer");
 
-                    b.Property<bool>("IsAvailable")
-                        .HasColumnType("tinyint(1)");
-
                     b.Property<string>("Model")
                         .HasColumnType("longtext");
 
@@ -1050,21 +1113,6 @@ namespace SGE.Data.Migrations
                     b.HasDiscriminator().HasValue(1);
                 });
 
-            modelBuilder.Entity("Item_ItemLoan", b =>
-                {
-                    b.HasOne("SGE.Data.Models.PhysicalObjects.ReturnableItem", null)
-                        .WithMany()
-                        .HasForeignKey("ItemId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan.ItemLoan", null)
-                        .WithMany()
-                        .HasForeignKey("LoanId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -1116,21 +1164,6 @@ namespace SGE.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Netbook_NetbookLoan", b =>
-                {
-                    b.HasOne("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan.NetbookLoan", null)
-                        .WithMany()
-                        .HasForeignKey("LoanId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("SGE.Data.Models.PhysicalObjects.Netbook", null)
-                        .WithMany()
-                        .HasForeignKey("Netbookid")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("SGE.Data.Models.People.PeopleAssets.Attendance", b =>
                 {
                     b.HasOne("SGE.Data.Models.People.SchoolEmployee", null)
@@ -1170,6 +1203,56 @@ namespace SGE.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Professor");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan.LoanAsset", b =>
+                {
+                    b.HasOne("SGE.Data.Models.PhysicalObjects.ReturnableItem", "Item")
+                        .WithMany("LoanAssets")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan.Loan", "Loan")
+                        .WithMany("Assets")
+                        .HasForeignKey("LoanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SGE.Data.Models.PhysicalObjects.Netbook", "Netbook")
+                        .WithMany("LoanAssets")
+                        .HasForeignKey("NetbookId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request.RequestEMATP", "Request")
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Loan");
+
+                    b.Navigation("Netbook");
+
+                    b.Navigation("Request");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan.LoanEvent", b =>
+                {
+                    b.HasOne("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan.Loan", "Loan")
+                        .WithMany("Events")
+                        .HasForeignKey("LoanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request.RequestEMATP", "Request")
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Loan");
+
+                    b.Navigation("Request");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.SchoolArea.Area", b =>
@@ -1342,6 +1425,13 @@ namespace SGE.Data.Migrations
                     b.Navigation("ItemImage");
                 });
 
+            modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan.Loan", b =>
+                {
+                    b.Navigation("Assets");
+
+                    b.Navigation("Events");
+                });
+
             modelBuilder.Entity("SGE.Data.Models.SchoolArea.Area", b =>
                 {
                     b.Navigation("ImageArea");
@@ -1369,6 +1459,16 @@ namespace SGE.Data.Migrations
             modelBuilder.Entity("SGE.Data.Models.People.SchoolEmployee", b =>
                 {
                     b.Navigation("Attendances");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.Netbook", b =>
+                {
+                    b.Navigation("LoanAssets");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.ReturnableItem", b =>
+                {
+                    b.Navigation("LoanAssets");
                 });
 #pragma warning restore 612, 618
         }

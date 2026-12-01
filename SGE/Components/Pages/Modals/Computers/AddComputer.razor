@@ -71,9 +71,6 @@
                 <FormItem Label="Modelo de la Netbook">
                     <Input @bind-Value="@computerVM.Model" />
                 </FormItem>
-                <FormItem Label="Disponibilidad de la Netbook">
-                    <Switch @bind-Value="@computerVM.IsAvailable" />
-                </FormItem>
             }
             <FormItem>
                 <Button Type="ButtonType.Primary" HtmlType="submit">Guardar</Button>
@@ -90,7 +87,7 @@
     private ComputerFormViewModel computerVM = NewForm();
     private List<AreaViewModel> areas = new();
 
-    private static ComputerFormViewModel NewForm() => new() { Type = TypeComputer.Computer, IsAvailable = true };
+    private static ComputerFormViewModel NewForm() => new() { Type = TypeComputer.Computer };
 
     // Funciones
     private async Task HandleClose()

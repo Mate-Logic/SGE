@@ -1,0 +1,69 @@
+@using SGE.Data.ViewModels
+@using SGE.Services
+@inject ILoanService LoanService
+@inject IMessageService message
+@inject IMapper Mapper
+
+<Form Model="@reservation" OnFinish="OnFinish" Layout="FormLayout.Vertical">
+    <FormItem Label="Día">
+        <DatePicker @bind-Value="reservation.RequiredDate" Format="dd/MM/yyyy" AllowClear="false" @bind-Value:after="RefreshAvailability" />
+    </FormItem>
+    <Flex Style="gap: 12px;">
+        <FormItem Label="Desde">
+            <TimePicker @bind-Value="reservation.StartTime" Format="HH:mm" AllowClear="false" @bind-Value:after="RefreshAvailability" />
+        </FormItem>
+        <FormItem Label="Hasta">
+            <TimePicker @bind-Value="reservation.FinishTime" Format="HH:mm" AllowClear="false" @bind-Value:after="RefreshAvailability" />
+        </FormItem>
+    </Flex>
+    @if (availability is not null)
+    {
+        <Alert Type="@(availability.Available > 0 ? AlertType.Info : AlertType.Warning)" ShowIcon Style="margin-bottom: 16px;"
+               Message="@($"Quedan {availability.Available} netbooks libres de {availability.Total} en ese horario.")" />
+    }
+    <FormItem Label="Cantidad de netbooks">
+        <AntDesign.InputNumber TValue="int" @bind-Value="reservation.Quantity" Min="1" Max="@Math.Max(1, availability?.Available ?? 1)" />
+    </FormItem>
+    <FormItem Label="Curso">
+        <Input @bind-Value="reservation.SchoolGrade" Placeholder="Ej.: 5.º B" />
+    </FormItem>
+    <FormItem>
+        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="saving" Disabled="@(availability?.Available == 0)">Reservar</Button>
+    </FormItem>
+</Form>
+
+@code {
+    [Parameter] public EventCallback<bool> OnClose { get; set; }
+
+    private LoanReservationViewModel reservation = new();
+    private NetbookAvailabilityViewModel? availability;
+    private bool saving;
+
+    protected override async Task OnInitializedAsync() => await RefreshAvailability();
+
+    private async Task RefreshAvailability()
+    {
+        if (reservation.FinishTime <= reservation.StartTime)
+        {
+            availability = null;
+            return;
+        }
+        availability = Mapper.Map<NetbookAvailabilityViewModel>(
+            await LoanService.GetNetbookAvailabilityAsync(reservation.RequiredDate, reservation.StartTime, reservation.FinishTime));
+    }
+
+    private async Task OnFinish()
+    {
+        saving = true;
+        var result = await LoanService.ReserveNetbooksAsync(Mapper.Map<LoanReservationDto>(reservation));
+        saving = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo reservar.");
+            await RefreshAvailability();
+            return;
+        }
+        await message.SuccessAsync("Reserva registrada.");
+        await OnClose.InvokeAsync(true);
+    }
+}

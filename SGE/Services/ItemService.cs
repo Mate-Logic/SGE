@@ -42,6 +42,9 @@ namespace SGE.Services
             var Item = await _context.Items.FindAsync(ID);
             if (Item == null)
                 throw new InvalidOperationException("No se encontró el Objeto.");
+            // El historial de préstamos se conserva: un objeto que ya se prestó no se borra
+            if (await _context.LoanAssets.AnyAsync(a => a.ItemId == ID))
+                throw new InvalidOperationException("El objeto tiene préstamos registrados y no se puede eliminar.");
 
             _context.Items.Remove(Item);
             await _context.SaveChangesAsync();

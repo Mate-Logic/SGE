@@ -22,7 +22,5 @@ namespace SGE.Data.ViewModels
         public int? LocationId { get; set; }
         /// <summary>Netbook: modelo.</summary>
         public string? Model { get; set; }
-        /// <summary>Netbook: si está disponible para prestar.</summary>
-        public bool IsAvailable { get; set; }
     }
 }

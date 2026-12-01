@@ -6,6 +6,8 @@ namespace SGE.Data.Models.PhysicalObjects
     {
         // Los artículos retornables requieren devolución
         public override bool RequiresReturn => true;
-        public List<ItemLoan>? Loans { get; set; }
+
+        /// <summary>Préstamos en los que estuvo o está reservado</summary>
+        public List<LoanAsset> LoanAssets { get; set; } = new();
     }
 }

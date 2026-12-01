@@ -16,7 +16,11 @@ namespace SGE.Data.Mapping
     {
         public void Register(TypeAdapterConfig config)
         {
-            // Listados: Computer → ComputerDto coincide por nombre.
+            // Listados. Type, Status, DeviceName y OperatingSystem coinciden por nombre.
+            config.NewConfig<Computer, ComputerDto>()
+                .Map(dest => dest.LocationId, src => src is Desktop ? ((Desktop)src).LocationId : null)
+                .Map(dest => dest.LocationName, src => src is Desktop && ((Desktop)src).Location != null ? ((Desktop)src).Location!.Name : null);
+
             // DTO → view model. Logo es calculado (solo get) y Mapster lo ignora.
             config.NewConfig<ComputerDto, ComputerViewModel>()
                 // Mapster compara nombres de forma exacta: «ID» del view model no coincide con «Id»
@@ -27,14 +31,15 @@ namespace SGE.Data.Mapping
                 .Map(dest => dest.TypeStorage, src => src.typeStorage)
                 .Map(dest => dest.LocationName, src => src is Desktop && ((Desktop)src).Location != null ? ((Desktop)src).Location!.Name : null)
                 .Map(dest => dest.Model, src => src is Netbook ? ((Netbook)src).Model : null)
-                .Map(dest => dest.IsAvailable, src => src is Netbook && ((Netbook)src).IsAvailable);
+                // Disponible: netbook que no está prestada (ningún préstamo la tiene afuera)
+                .Map(dest => dest.IsAvailable, src => src is Netbook
+                    && !((Netbook)src).LoanAssets.Any(a => a.DeliveredAt != null && a.ReturnedAt == null));
 
             // Formulario de edición
             config.NewConfig<Computer, ComputerFormDto>()
                 .Map(dest => dest.TypeStorage, src => src.typeStorage)
                 .Map(dest => dest.LocationId, src => src is Desktop ? ((Desktop)src).LocationId : null)
-                .Map(dest => dest.Model, src => src is Netbook ? ((Netbook)src).Model : null)
-                .Map(dest => dest.IsAvailable, src => src is Netbook && ((Netbook)src).IsAvailable);
+                .Map(dest => dest.Model, src => src is Netbook ? ((Netbook)src).Model : null);
 
             // DTO → entidad (alta y edición). El Id nunca se toma del formulario.
             config.NewConfig<ComputerFormDto, Desktop>()

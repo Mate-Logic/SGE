@@ -19,6 +19,11 @@ namespace SGE.Services
         /// <summary>Reporta una solicitud sobre una computadora a nombre del usuario conectado.</summary>
         Task<bool> SaveComputerRequest(int computerId, ComputerRequestDto request);
         /// <summary>
+        /// Crea una solicitud sobre una computadora a nombre de un profesor (por ejemplo, al devolver una
+        /// netbook prestada con una falla). Devuelve su Id, o null si no se pudo guardar.
+        /// </summary>
+        Task<int?> CreateComputerRequestAsync(int computerId, string professorId, ComputerRequestDto request);
+        /// <summary>
         /// Cambia el estado. Para completar una solicitud de correo educativo hay que indicar el
         /// correo creado: se guarda en el estudiante.
         /// </summary>
@@ -42,6 +47,12 @@ namespace SGE.Services
         }
         public async Task<bool> SaveComputerRequest(int computerId, ComputerRequestDto request)
         {
+            var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
+            var professorId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+            return await CreateComputerRequestAsync(computerId, professorId, request) is not null;
+        }
+        public async Task<int?> CreateComputerRequestAsync(int computerId, string professorId, ComputerRequestDto request)
+        {
             // Los datos del formulario coinciden por nombre (Data/Mapping/RequestMapping)
             RequestComputer save;
             if (request.Type == TypeRequest.FailureReport)
@@ -58,16 +69,16 @@ namespace SGE.Services
             }
             else
             {
-                return false;
+                return null;
             }
 
-            var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
             save.ComputerId = computerId;
-            save.ProfessorId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+            save.ProfessorId = professorId;
             save.RequestDate = DateTime.Now;
             return await SaveRequest(save);
         }
-        private async Task<bool> SaveRequest(RequestEMATP request)
+        /// <summary>Guarda la solicitud y actualiza el estado de la computadora. Devuelve su Id.</summary>
+        private async Task<int?> SaveRequest(RequestEMATP request)
         {
             if (request != null)
             {
@@ -82,14 +93,15 @@ namespace SGE.Services
 
                     await _context.SaveChangesAsync();
 
-                    return true;
+                    return request.Id;
                 }
-                catch
+                catch (DbUpdateException ex)
                 {
-                    return false;
+                    Console.WriteLine(ex.Message);
+                    return null;
                 }
             }
-            return false;
+            return null;
         }
         public async Task<RequestDetailsDto> GetRequestDetails(int Id)
         {

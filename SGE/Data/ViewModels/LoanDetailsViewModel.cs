@@ -3,10 +3,11 @@ using SGE.Data.Enums;
 namespace SGE.Data.ViewModels
 {
     /// <summary>
-    /// Datos de un préstamo para verlo en detalle. Del profesor solo llega el nombre completo.
+    /// Detalle de un préstamo: datos, netbooks u objetos e historial.
     /// </summary>
     public class LoanDetailsViewModel
     {
+        public int Id { get; set; }
         public TypeLoan Type { get; set; }
         public LoanStatus Status { get; set; }
         public DateTime SubmitDate { get; set; }
@@ -15,7 +16,12 @@ namespace SGE.Data.ViewModels
         public TimeOnly FinishTime { get; set; }
         public string? SchoolGrade { get; set; }
         public string ProfessorName { get; set; } = string.Empty;
-        /// <summary>Nombres de las netbooks u objetos prestados.</summary>
-        public List<string?> Assets { get; set; } = new();
+        public int? Quantity { get; set; }
+        public List<LoanAssetViewModel> Assets { get; set; } = new();
+        public List<LoanEventViewModel> Events { get; set; } = new();
+        public bool IsOverdue { get; set; }
+        /// <summary>Entregadas, sin contar las que se cambiaron por otra</summary>
+        public int DeliveredCount => Assets.Count(a => a.DeliveredAt != null && !a.WasSwapped);
+        public int ReturnedCount => Assets.Count(a => a.DeliveredAt != null && !a.WasSwapped && a.ReturnedAt != null);
     }
 }

@@ -1,0 +1,109 @@
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Services
+@inject ILoanService LoanService
+@inject IMapper Mapper
+
+@if (loan is null)
+{
+    <Flex Justify="FlexJustify.Center"><Spin /></Flex>
+}
+else
+{
+    <Descriptions Bordered Column="2" Size="DescriptionsSize.Small">
+        <DescriptionsItem Title="Profesor">@loan.ProfessorName</DescriptionsItem>
+        <DescriptionsItem Title="Curso">@loan.SchoolGrade</DescriptionsItem>
+        <DescriptionsItem Title="Día">@loan.RequiredDate.ToString("dd/MM/yyyy")</DescriptionsItem>
+        <DescriptionsItem Title="Horario">@LoanUi.Time(loan.StartTime) a @LoanUi.Time(loan.FinishTime)</DescriptionsItem>
+        <DescriptionsItem Title="Estado">
+            <Tag Color="@(loan.IsOverdue ? TagColor.Red : LoanUi.StatusColor(loan.Status))">
+                @(loan.IsOverdue ? "Atrasado" : loan.Status.GetDisplayName())
+            </Tag>
+        </DescriptionsItem>
+        <DescriptionsItem Title="@(loan.Type == TypeLoan.NetbookLoan ? "Netbooks" : "Objetos")">
+            @if (loan.Type == TypeLoan.NetbookLoan && loan.Quantity is { } quantity)
+            {
+                <text>@quantity reservadas</text>
+            }
+            @if (loan.DeliveredCount > 0)
+            {
+                <text> · @loan.ReturnedCount de @loan.DeliveredCount devueltas</text>
+            }
+        </DescriptionsItem>
+    </Descriptions>
+
+    @if (loan.Assets.Count > 0)
+    {
+        <h4 style="margin-top: 16px;">@(loan.Type == TypeLoan.NetbookLoan ? "Netbooks" : "Objetos")</h4>
+        <Flex Wrap="FlexWrap.Wrap" Style="gap: 6px;">
+            @foreach (var asset in loan.Assets)
+            {
+                <Tooltip Title="@AssetTooltip(asset)">
+                    <Tag Color="@AssetColor(asset)">@asset.Name</Tag>
+                </Tooltip>
+            }
+        </Flex>
+    }
+
+    <h4 style="margin-top: 16px;">Historial</h4>
+    <Timeline Pending="@PendingText()">
+        @foreach (var e in loan.Events)
+        {
+            <TimelineItem Color="@LoanUi.EventColor(e)">
+                <b>@e.Type.GetDisplayName()</b>
+                <span style="color: #888;"> · @e.At.ToString("dd/MM HH:mm") · @e.PerformedByName</span>
+                @if (!string.IsNullOrEmpty(e.Detail))
+                {
+                    <div>@e.Detail</div>
+                }
+            </TimelineItem>
+        }
+    </Timeline>
+}
+
+@code {
+    [Parameter] public int LoanId { get; set; }
+
+    private LoanDetailsViewModel? loan;
+    private int loadedId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loan is not null && loadedId == LoanId)
+            return;
+        loadedId = LoanId;
+        loan = Mapper.Map<LoanDetailsViewModel>(await LoanService.GetLoanDetailsAsync(LoanId));
+    }
+
+    /// <summary>Último paso que falta (fantasma de la línea de tiempo)</summary>
+    private string? PendingText()
+    {
+        if (loan is null) return null;
+        if (loan.Status == LoanStatus.Pending)
+            return "Esperando la entrega…";
+        if (loan.Status != LoanStatus.Busy)
+            return null;
+        var outNames = loan.Assets.Where(a => a.IsOut).Select(a => a.Name).ToList();
+        return outNames.Count == 0 ? null
+            : $"Esperando la devolución de {string.Join(", ", outNames)}" + (loan.IsOverdue ? " (atrasado)" : "");
+    }
+
+    private static TagColor AssetColor(LoanAssetViewModel asset) =>
+        asset.IsOut ? TagColor.Gold
+        : asset.WasSwapped ? TagColor.Orange
+        : asset.ReturnReason == LoanReturnReason.Failure ? TagColor.Red
+        : asset.ReturnedAt != null ? TagColor.Green
+        : TagColor.Blue;
+
+    private static string AssetTooltip(LoanAssetViewModel asset)
+    {
+        if (asset.DeliveredAt is null) return "Reservado";
+        if (asset.IsOut) return $"Afuera desde las {asset.DeliveredAt:HH:mm}";
+        var text = asset.WasSwapped ? $"Cambiada a las {asset.ReturnedAt:HH:mm}" : $"Devuelta a las {asset.ReturnedAt:HH:mm}";
+        if (asset.ReturnReason is { } reason && reason != LoanReturnReason.Normal)
+            text += $" · {reason.GetDisplayName()}";
+        if (!string.IsNullOrEmpty(asset.ReturnNote))
+            text += $": {asset.ReturnNote}";
+        return text;
+    }
+}
