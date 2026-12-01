@@ -59,6 +59,23 @@ dotnet build PaginaEEST1.sln -c Release
 
 ## Documentación de librerías: Context7 obligatorio
 
+### Antes de cualquier cambio: comprobar que Context7 está instalado
+
+Antes de hacer **ningún** cambio en el repositorio (editar archivos, commits, ramas, PR), el agente tiene que comprobar que tiene disponible el MCP de Context7, es decir, las herramientas `resolve-library-id` y `query-docs` del servidor `context7`. Un conector de Context7 de la cuenta del usuario no cuenta: tiene que estar el servidor MCP en el propio agente.
+
+- **Si está disponible:** verificarlo con una consulta real (`resolve-library-id` de una librería del proyecto, por ejemplo Entity Framework Core, y luego `query-docs` con el ID obtenido) y seguir.
+- **Si no está instalado:** no hacer ningún cambio. Leer https://context7.com/get-started.md y seguir sus pasos:
+  1. Instalarlo (requiere Node.js 22.13 o superior), con el cliente que corresponda (`--claude`, `--cursor`, `--vscode`, `--codex`, `--copilot`, `--gemini`, etc.):
+
+     ```sh
+     npx ctx7@latest setup --<cliente> --mcp --oauth --yes
+     ```
+
+  2. Pedir al usuario que inicie sesión; el agente no lo hace por él ni le pide una API key. En Claude Code: reiniciar, ejecutar `/mcp`, elegir `context7` y `Authenticate`.
+  3. Verificar con `resolve-library-id` y `query-docs`. Si el servidor todavía no está cargado, informar que queda pendiente y **no** empezar los cambios hasta que funcione.
+
+### Uso durante el trabajo
+
 - Antes de escribir o cambiar código que use una librería, framework, SDK o herramienta (.NET, ASP.NET Core, Blazor, Entity Framework Core, el proveedor de MySQL, AntDesign Blazor, Microsoft.Identity.Web, GitHub Actions, etc.), consultar **siempre** su documentación actual con el MCP de **Context7** (https://context7.com/).
 - Esto incluye actualizar o migrar versiones de paquetes, configurar librerías, usar APIs y resolver errores propios de una librería. No fiarse solo de lo que el agente «recuerda»: puede estar desactualizado.
 - Flujo: primero `resolve-library-id` para obtener el ID de la librería y después `query-docs` con ese ID, indicando la versión que usa el proyecto (la de `PaginaEEST1.csproj`) y `C#` como lenguaje.
