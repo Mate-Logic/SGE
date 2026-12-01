@@ -13,6 +13,14 @@ Estas reglas se aplican a cualquier agente de IA (Claude Code, Copilot, Cursor, 
   gh pr create --repo Mate-Logic/SGE --base main
   ```
 
+## Sistema para cualquier escuela técnica
+
+SGE no pertenece a una escuela concreta: tiene que poder usarlo cualquier escuela técnica sin tocar el código.
+
+- **No escribir en el código** nombres, siglas, logos, direcciones, teléfonos, correos, redes sociales ni fotos de una escuela concreta.
+- Los datos de la escuela se leen de la sección `School` de la configuración (`SGE/appsettings.json`, *user secrets* o variables de entorno), mediante `IOptions<SchoolOptions>` (`SGE/Shared/SchoolOptions.cs`). Si hace falta un dato nuevo, se agrega como propiedad de `SchoolOptions`.
+- Los textos de la interfaz usan términos genéricos («la escuela», «Gestión Escolar»).
+
 ## Ramas y worktrees: nada de commits directos en `main`
 
 - **Prohibido** hacer commits directamente en `main`, y también hacer push a `main`, aunque el cambio sea pequeño.
@@ -49,7 +57,7 @@ No modificar ni desactivar este ruleset ni el workflow para saltarse estas regla
 Antes de cada commit, la solución tiene que compilar sin errores:
 
 ```bash
-dotnet build PaginaEEST1.sln -c Release
+dotnet build SGE.sln -c Release
 ```
 
 - Solo se puede hacer el commit si la compilación termina con **0 errores** (código de salida 0). Si falla, no se hace el commit: primero se corrigen los errores y se vuelve a compilar.
@@ -79,7 +87,7 @@ Antes de hacer **ningún** cambio en el repositorio (editar archivos, commits, r
 - Antes de escribir o cambiar código que use una librería, framework, SDK o herramienta (.NET, ASP.NET Core, Blazor, Entity Framework Core, el proveedor de MySQL, Microsoft.Identity.Web, GitHub Actions, etc.), consultar **siempre** su documentación actual con el MCP de **Context7** (https://context7.com/).
 - Excepción: para **Ant Design Blazor** se usa primero su MCP oficial (ver la sección siguiente); Context7 solo como respaldo.
 - Esto incluye actualizar o migrar versiones de paquetes, configurar librerías, usar APIs y resolver errores propios de una librería. No fiarse solo de lo que el agente «recuerda»: puede estar desactualizado.
-- Flujo: primero `resolve-library-id` para obtener el ID de la librería y después `query-docs` con ese ID, indicando la versión que usa el proyecto (la de `PaginaEEST1.csproj`) y `C#` como lenguaje.
+- Flujo: primero `resolve-library-id` para obtener el ID de la librería y después `query-docs` con ese ID, indicando la versión que usa el proyecto (la de `SGE.csproj`) y `C#` como lenguaje.
 - Si Context7 no tiene la librería o no responde, avisar al usuario e indicar qué otra fuente se usó (documentación oficial, repositorio, NuGet).
 
 ## Ant Design Blazor: MCP oficial obligatorio
@@ -115,7 +123,7 @@ Igual que con Context7, antes de tocar el repositorio el agente comprueba que ti
 ### Uso
 
 - Antes de usar o cambiar cualquier componente de Ant Design Blazor (`Table`, `Form`, `Modal`, `Layout`, `Sider`, `Flex`, etc.), consultar su API con `search_components` y los ejemplos con `search_component_demos` o `get_demo_source` (formato `Componente:Escenario`).
-- El MCP documenta la última versión de Ant Design Blazor. Comprobar la versión del paquete `AntDesign` en `PaginaEEST1.csproj` y, si es distinta, tenerlo en cuenta (puede haber parámetros nuevos o marcados como obsoletos).
+- El MCP documenta la última versión de Ant Design Blazor. Comprobar la versión del paquete `AntDesign` en `SGE.csproj` y, si es distinta, tenerlo en cuenta (puede haber parámetros nuevos o marcados como obsoletos).
 
 ## Mensajes de commit: Conventional Commits en español
 

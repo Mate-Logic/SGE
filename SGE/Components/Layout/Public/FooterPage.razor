@@ -1,0 +1,55 @@
+﻿@inject IOptions<SchoolOptions> SchoolOptions
+
+<footer class="footer">
+    <div class="container">
+        <div class="footer-content">
+            <div class="footer-section" id="escuela">
+                <h5>@School.ShortName</h5>
+                <p>@(string.IsNullOrWhiteSpace(School.Description) ? School.Name : School.Description)</p>
+            </div>
+            @if (School.HasContactInfo)
+            {
+                <div class="footer-section" id="contacto">
+                    <h5>Información de Contacto</h5>
+                    <ul>
+                        @if (!string.IsNullOrWhiteSpace(School.Location))
+                        {
+                            <li><i class="bi bi-geo-alt-fill me-2"></i> Localidad: @School.Location</li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(School.Phone))
+                        {
+                            <li><i class="bi bi-telephone-fill me-2"></i> Teléfono: @School.Phone</li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(School.Email))
+                        {
+                            <li><i class="bi bi-envelope-fill me-2"></i> Email: @School.Email</li>
+                        }
+                    </ul>
+                </div>
+            }
+            @if (School.HasSocialLinks)
+            {
+                <div class="footer-section" id="redes">
+                    <h5>Redes Sociales</h5>
+                    <div class="social-icons">
+                        @if (!string.IsNullOrWhiteSpace(School.FacebookUrl))
+                        {
+                            <a href="@School.FacebookUrl" target="_blank" rel="noopener noreferrer"><i class="bi bi-facebook"></i></a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(School.InstagramUrl))
+                        {
+                            <a href="@School.InstagramUrl" target="_blank" rel="noopener noreferrer"><i class="bi bi-instagram"></i></a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="footer-bottom">
+            <p>© @DateTime.Now.Year | @School.Name</p>
+        </div>
+    </div>
+</footer>
+
+@code {
+    private SchoolOptions School => SchoolOptions.Value;
+}

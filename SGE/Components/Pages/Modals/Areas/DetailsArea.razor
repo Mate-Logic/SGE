@@ -1,0 +1,36 @@
+﻿@using SGE.Services
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Shared
+@using SGE.Data.Models.Categories
+@using SGE.Data.Models.SchoolArea
+@inject IAreaService AreaService
+@inject IQRService QRService
+@inject IJSRuntime JSRuntime
+@inject NavigationManager NavigationManager
+
+<Flex Justify="FlexJustify.Left">
+    <div class="area-container">
+        @if (area != null)
+        {
+            <p><b>Nombre del Salón</b>: @area.Name</p>
+            <p><b>Ubicación en la Institución</b>: @area.Location</p>
+            <p><b>Tipo de Area</b>: @area.AreaType.GetDisplayName()</p>
+            <p><b>Categoría</b>: @(area.Category?.Name ?? "Sin categoría")</p>
+            <p><b>Orientación</b>: @area.AreaGuidance.GetDisplayName()</p>
+        }
+    </div>
+</Flex>
+
+@code {
+    [Parameter]
+    public int ID { get; set; }
+    private Area? area { get; set; }
+
+    // Init
+    protected override async Task OnInitializedAsync()
+    {
+        area = await AreaService.GetArea(ID);
+        StateHasChanged();
+    }
+}

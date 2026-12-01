@@ -1,0 +1,65 @@
+@inject NavigationManager NavigationManager
+@inject IConfiguration Configuration
+@inject IOptions<SchoolOptions> School
+@using AntDesign
+
+<header>
+    <nav class="navbar-mobile">
+        <Flex Align="FlexAlign.Center" Justify="FlexJustify.SpaceBetween" Style="margin: 10px; max-height: 250px; width: 100%">
+            <div class="logo">
+                <a>
+                    <img src="@School.Value.LogoUrl" alt="Logo de @School.Value.ShortName" />
+                </a>
+            </div>
+            <div class="btn-drawer">
+                <Button type="default" Style="color: #A2C1DD;" OnClick="() => _Visible = true">
+                    <Icon type="menu" />
+                </Button>
+            </div>
+        </Flex>
+    </nav>
+</header>
+<Drawer @bind-Visible="_Visible" Placement="DrawerPlacement.Right"
+        BodyStyle="display: flex; flex-direction: column; min-height: 100vh; justify-content: flex-start; border-radius: 0.6vw; background: linear-gradient(135deg, #A2C1DD 0%, #096dd9 100%);"
+        HeaderStyle="display: none;">
+    <div class="drawer-content">
+        <div class="d-logo">
+            <img src="@School.Value.LogoUrl" alt="Logo de @School.Value.ShortName" />
+            <h1><b>@School.Value.ShortName</b></h1>
+        </div>
+        <div>
+            <ul class="d-links">
+                <AuthorizeView>
+                    <Authorized>
+                        <li><a href="/SGE/index">Gestión Escolar</a></li>
+                    </Authorized>
+                </AuthorizeView>
+            </ul>
+        </div>
+        <div style="margin-top: auto; padding: 20px 0;">
+            <AuthorizeView>
+                <NotAuthorized>
+                    <Button Class="btn-login" OnClick="Login">Iniciar Sesión</Button>
+                </NotAuthorized>
+                <Authorized>
+                    <Button Class="btn-login" OnClick="Logout">Cerrar Sesión</Button>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+    </div>
+</Drawer>
+
+@code {
+    private bool _Visible = false;
+    
+    // Manejo de Sesión
+    private void Login()
+    {
+        NavigationManager.NavigateTo("/Auth/Login", true);
+    }
+
+    private void Logout()
+    {
+        NavigationManager.NavigateTo("/Auth/Logout", true);
+    }
+}
