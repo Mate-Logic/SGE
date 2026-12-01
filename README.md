@@ -14,6 +14,14 @@
 
 ---
 
+### Origen del proyecto
+
+SGE es la continuación del proyecto que [Bernardo Gonzalez Erramuspe](https://github.com/Bernard2806) e [Ignacio Gómez](https://github.com/IgnGom06) desarrollaron en la escuela secundaria. Esta versión lo amplía para que pueda usarlo cualquier escuela técnica.
+
+Se distribuye bajo la [licencia MIT](LICENSE).
+
+---
+
 ### Configuración de la escuela
 
 El sistema no está atado a ninguna escuela: el nombre, el logo y los datos de contacto se configuran en la sección `School` de `SGE/appsettings.json` (o con *user secrets* / variables de entorno, por ejemplo `School__Name`).
