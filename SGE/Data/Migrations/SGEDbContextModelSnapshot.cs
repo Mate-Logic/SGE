@@ -396,6 +396,14 @@ namespace SGE.Data.Migrations
                     b.Property<string>("PersonId")
                         .HasColumnType("varchar(255)");
 
+                    b.Property<string>("CellPhoneNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("EducationalEmail")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
                     b.Property<string>("Email")
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
@@ -762,6 +770,22 @@ namespace SGE.Data.Migrations
                     b.ToTable("Inscriptions");
                 });
 
+            modelBuilder.Entity("SGE.Data.Models.SchoolSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("EducationalEmailRequestsEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SchoolSettings");
+                });
+
             modelBuilder.Entity("SGE.Data.Models.Categories.AreaCategory", b =>
                 {
                     b.HasBaseType("SGE.Data.Models.Categories.Category");
@@ -833,6 +857,10 @@ namespace SGE.Data.Migrations
             modelBuilder.Entity("SGE.Data.Models.Personal.Student", b =>
                 {
                     b.HasBaseType("SGE.Data.Models.Personal.Person");
+
+                    b.Property<string>("Division")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
 
                     b.Property<int?>("OrientationId")
                         .HasColumnType("int")
@@ -909,6 +937,19 @@ namespace SGE.Data.Migrations
                     b.HasDiscriminator().HasValue(1);
                 });
 
+            modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request.EducationalEmailRequest", b =>
+                {
+                    b.HasBaseType("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request.RequestEMATP");
+
+                    b.Property<string>("RequesterId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.HasIndex("RequesterId");
+
+                    b.HasDiscriminator().HasValue(3);
+                });
+
             modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request.FailureRequest", b =>
                 {
                     b.HasBaseType("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request.RequestEMATP");
@@ -959,31 +1000,6 @@ namespace SGE.Data.Migrations
                     b.HasIndex("ProfessorId");
 
                     b.HasDiscriminator().HasValue(1);
-                });
-
-            modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request.StudentAccountRequest", b =>
-                {
-                    b.HasBaseType("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request.RequestEMATP");
-
-                    b.Property<int?>("DNI")
-                        .HasColumnType("int");
-
-                    b.Property<string>("SchoolDivision")
-                        .HasColumnType("longtext");
-
-                    b.Property<string>("SchoolYear")
-                        .HasColumnType("longtext");
-
-                    b.Property<string>("StudentEmail")
-                        .HasColumnType("longtext");
-
-                    b.Property<string>("StudentName")
-                        .HasColumnType("longtext");
-
-                    b.Property<string>("StudentSurname")
-                        .HasColumnType("longtext");
-
-                    b.HasDiscriminator().HasValue(3);
                 });
 
             modelBuilder.Entity("SGE.Data.Models.People.Preceptor", b =>
@@ -1254,6 +1270,17 @@ namespace SGE.Data.Migrations
                     b.Navigation("Location");
 
                     b.Navigation("Monitor");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request.EducationalEmailRequest", b =>
+                {
+                    b.HasOne("SGE.Data.Models.Personal.Person", "Requester")
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Requester");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request.FailureRequest", b =>

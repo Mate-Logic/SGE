@@ -18,10 +18,19 @@ namespace SGE.Data.DTOs
         public FailurePreority? Preority { get; set; }
         public string? NameProgram { get; set; }
         public string? VersionProgram { get; set; }
-        public string? StudentName { get; set; }
-        public string? StudentSurname { get; set; }
-        public string? StudentEmail { get; set; }
-        public string? SchoolYear { get; set; }
-        public string? SchoolDivision { get; set; }
+        // Correo educativo: datos actuales de quien lo pidió
+        public string? RequesterName { get; set; }
+        public string? RequesterSurname { get; set; }
+        public string? RequesterDni { get; set; }
+        public string? RequesterEmail { get; set; }
+        public string? RequesterCellPhoneNumber { get; set; }
+        public TypePerson? RequesterType { get; set; }
+        public TypeShifts? RequesterShift { get; set; }
+        public int? RequesterSchoolYear { get; set; }
+        public string? RequesterDivision { get; set; }
+        public string? RequesterOrientationName { get; set; }
+        public string? RequesterEducationalEmail { get; set; }
+        /// <summary>Id de quien la pidió (para buscar su DNI); no se muestra</summary>
+        public string? RequesterId { get; set; }
     }
 }

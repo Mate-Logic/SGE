@@ -10,6 +10,7 @@
 @inject IMessageService message
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IOrientationService OrientationService
+@inject ISchoolSettingsService SchoolSettings
 @inject IMapper Mapper
 @inject IOptions<SchoolOptions> School
 
@@ -156,6 +157,9 @@
             <FormItem Label="Correo (opcional)">
                 <Input @bind-Value="f.Email" />
             </FormItem>
+            <FormItem Label="Celular (opcional)" Help="Se guarda en los usuarios con rol en la escuela.">
+                <Input @bind-Value="f.CellPhoneNumber" Type="InputType.Tel" MaxLength="30" Placeholder="Ej.: 11 2345-6789" />
+            </FormItem>
             <FormItem Label="Rol en la escuela">
                 <Select TItem="string" TItemValue="string" @bind-Value="selectedRole" Style="width: 100%;">
                     <SelectOptions>
@@ -189,6 +193,9 @@
                         </SelectOptions>
                     </Select>
                 </FormItem>
+                <FormItem Label="División (opcional)">
+                    <Input @bind-Value="f.Division" MaxLength="10" Placeholder="Ej.: A" />
+                </FormItem>
                 @if (NeedsOrientation)
                 {
                     <FormItem Label="Orientación">
@@ -218,6 +225,12 @@
                 </FormItem>
                 <FormItem Help="Gestiona los ordenadores, las peticiones, las cuentas escolares y los préstamos de netbooks.">
                     <Checkbox @bind-Value="f.ManagesComputers">Responsable de computadoras</Checkbox>
+                </FormItem>
+            }
+            @if (educationalEmailEnabled && AppRoles.PuedeTenerCorreoEducativo(selectedRole))
+            {
+                <FormItem Label="Correo educativo (opcional)" Help="Lo asigna la escuela. También se carga al completar la solicitud de correo educativo.">
+                    <Input @bind-Value="f.EducationalEmail" Type="InputType.Email" />
                 </FormItem>
             }
             <FormItem>
@@ -260,6 +273,7 @@
     private string? selectedYear;
     private string? selectedOrientation;
     private List<OrientationOptionViewModel> orientations = new();
+    private bool educationalEmailEnabled;
 
     // Desde el año configurado (por defecto 4.º) el estudiante elige orientación
     private bool NeedsOrientation =>
@@ -287,6 +301,7 @@
         var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         currentUserId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
         orientations = Mapper.Map<List<OrientationOptionViewModel>>(await OrientationService.GetActiveAsync());
+        educationalEmailEnabled = (await SchoolSettings.GetAsync()).EducationalEmailRequestsEnabled;
         await LoadUsers();
     }
 
@@ -317,6 +332,9 @@
             Name = user.Name,
             Surname = user.Surname,
             Email = user.Email,
+            CellPhoneNumber = user.CellPhoneNumber,
+            Division = user.Division,
+            EducationalEmail = user.EducationalEmail,
             FunctionalRole = user.FunctionalRole,
             ManagesComputers = user.ManagesComputers,
             IsAdmin = user.IsAdmin

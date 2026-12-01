@@ -1,6 +1,7 @@
 using Mapster;
 using SGE.Data.DTOs;
 using SGE.Data.Enums;
+using SGE.Data.Models.Personal;
 using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request;
 using SGE.Data.ViewModels;
 
@@ -20,6 +21,10 @@ namespace SGE.Data.Mapping
         {
             // Listados. Id, Type, ShortDescription, RequestDate y Status coinciden por nombre.
             config.NewConfig<RequestEMATP, RequestDto>()
+                // El correo educativo no tiene descripción: se titula con el nombre de quien lo pidió
+                .Map(dest => dest.ShortDescription, src => src is EducationalEmailRequest
+                    ? "Correo educativo: " + ((EducationalEmailRequest)src).Requester.Surname + ", " + ((EducationalEmailRequest)src).Requester.Name
+                    : src.ShortDescription)
                 .Map(dest => dest.ProfessorId, src =>
                     src is FailureRequest ? ((FailureRequest)src).ProfessorId
                     : src is InstallationRequest ? ((InstallationRequest)src).ProfessorId
@@ -40,14 +45,25 @@ namespace SGE.Data.Mapping
                 .Map(dest => dest.Preority, src => src is FailureRequest ? (FailurePreority?)((FailureRequest)src).Preority : null)
                 .Map(dest => dest.NameProgram, src => src is InstallationRequest ? ((InstallationRequest)src).NameProgram : null)
                 .Map(dest => dest.VersionProgram, src => src is InstallationRequest ? ((InstallationRequest)src).VersionProgram : null)
-                .Map(dest => dest.StudentName, src => src is StudentAccountRequest ? ((StudentAccountRequest)src).StudentName : null)
-                .Map(dest => dest.StudentSurname, src => src is StudentAccountRequest ? ((StudentAccountRequest)src).StudentSurname : null)
-                .Map(dest => dest.StudentEmail, src => src is StudentAccountRequest ? ((StudentAccountRequest)src).StudentEmail : null)
-                .Map(dest => dest.SchoolYear, src => src is StudentAccountRequest ? ((StudentAccountRequest)src).SchoolYear : null)
-                .Map(dest => dest.SchoolDivision, src => src is StudentAccountRequest ? ((StudentAccountRequest)src).SchoolDivision : null);
+                // Correo educativo: datos actuales de quien lo pidió (el DNI lo agrega RequestService).
+                // Los datos de curso solo existen si es estudiante.
+                .Map(dest => dest.RequesterId, src => src is EducationalEmailRequest ? ((EducationalEmailRequest)src).RequesterId : null)
+                .Map(dest => dest.RequesterName, src => src is EducationalEmailRequest ? ((EducationalEmailRequest)src).Requester.Name : null)
+                .Map(dest => dest.RequesterSurname, src => src is EducationalEmailRequest ? ((EducationalEmailRequest)src).Requester.Surname : null)
+                .Map(dest => dest.RequesterEmail, src => src is EducationalEmailRequest ? ((EducationalEmailRequest)src).Requester.Email : null)
+                .Map(dest => dest.RequesterCellPhoneNumber, src => src is EducationalEmailRequest ? ((EducationalEmailRequest)src).Requester.CellPhoneNumber : null)
+                .Map(dest => dest.RequesterEducationalEmail, src => src is EducationalEmailRequest ? ((EducationalEmailRequest)src).Requester.EducationalEmail : null)
+                .Map(dest => dest.RequesterType, src => src is EducationalEmailRequest ? (TypePerson?)((EducationalEmailRequest)src).Requester.TypePerson : null)
+                .Map(dest => dest.RequesterShift, src => src is EducationalEmailRequest && ((EducationalEmailRequest)src).Requester is Student ? (TypeShifts?)((Student)((EducationalEmailRequest)src).Requester).Shift : null)
+                .Map(dest => dest.RequesterSchoolYear, src => src is EducationalEmailRequest && ((EducationalEmailRequest)src).Requester is Student ? ((Student)((EducationalEmailRequest)src).Requester).SchoolYear : null)
+                .Map(dest => dest.RequesterDivision, src => src is EducationalEmailRequest && ((EducationalEmailRequest)src).Requester is Student ? ((Student)((EducationalEmailRequest)src).Requester).Division : null)
+                .Map(dest => dest.RequesterOrientationName, src => src is EducationalEmailRequest && ((EducationalEmailRequest)src).Requester is Student && ((Student)((EducationalEmailRequest)src).Requester).Orientation != null
+                    ? ((Student)((EducationalEmailRequest)src).Requester).Orientation!.Name : null)
+                .Ignore(dest => dest.RequesterDni!);
 
             // Formularios (view model → DTO → entidad) coinciden por nombre. La computadora, el profesor
-            // y la fecha los pone RequestService.
+            // y la fecha los pone RequestService. La solicitud de correo educativo la crea
+            // EducationalEmailService con la persona conectada.
         }
     }
 }

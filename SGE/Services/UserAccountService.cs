@@ -60,8 +60,14 @@ namespace SGE.Services
             // Agrupados por usuario: evita recorrer la lista entera de roles por cada usuario
             var rolesByUser = userRoles.ToLookup(r => r.UserId, r => r.Name);
 
+            // Celular y correo educativo: son de la persona (solo la tienen los usuarios con rol en la escuela)
+            var contacts = await context.People.AsNoTracking()
+                .Where(p => p.CellPhoneNumber != null || p.EducationalEmail != null)
+                .Select(p => new { p.PersonId, p.CellPhoneNumber, p.EducationalEmail })
+                .ToDictionaryAsync(p => p.PersonId);
+
             var students = await context.People.OfType<Student>().AsNoTracking()
-                .Select(s => new { s.PersonId, s.Shift, s.SchoolYear, s.OrientationId, OrientationName = s.Orientation != null ? s.Orientation.Name : null })
+                .Select(s => new { s.PersonId, s.Shift, s.SchoolYear, s.Division, s.OrientationId, OrientationName = s.Orientation != null ? s.Orientation.Name : null })
                 .ToDictionaryAsync(s => s.PersonId);
 
             var ematps = await context.People.OfType<EMATP>().AsNoTracking()
@@ -82,12 +88,15 @@ namespace SGE.Services
                     Name = u.Name,
                     Surname = u.Surname,
                     Email = u.Email,
+                    CellPhoneNumber = contacts.GetValueOrDefault(u.Id)?.CellPhoneNumber,
+                    EducationalEmail = contacts.GetValueOrDefault(u.Id)?.EducationalEmail,
                     FunctionalRole = roles.FirstOrDefault(r => r is not null && AppRoles.Funcionales.Contains(r)),
                     IsAdmin = roles.Contains(AppRoles.Administrador),
                     IsLocked = u.LockoutEnd.HasValue && u.LockoutEnd.Value > now,
                     MustChangePassword = u.MustChangePassword,
                     Shift = student?.Shift,
                     SchoolYear = student?.SchoolYear,
+                    Division = student?.Division,
                     OrientationId = student?.OrientationId ?? ematp?.OrientationId,
                     OrientationName = student?.OrientationName ?? ematp?.OrientationName,
                     ManagesComputers = ematp?.ManagesComputers == true
@@ -100,6 +109,7 @@ namespace SGE.Services
             if (Validate(model) is { } invalid) return invalid;
             if (ValidateRole(model) is { } invalidRole) return invalidRole;
             if (await ValidateStudentAsync(model) is { } invalidStudent) return invalidStudent;
+            if (await ValidateEducationalEmailAsync(model) is { } invalidEmail) return invalidEmail;
             if (string.IsNullOrWhiteSpace(model.FunctionalRole) && !model.IsAdmin)
                 return AccountResult.Fail("Elegí un rol o marcá al usuario como administrador.");
 
@@ -135,6 +145,7 @@ namespace SGE.Services
             if (Validate(model) is { } invalid) return invalid;
             if (ValidateRole(model) is { } invalidRole) return invalidRole;
             if (await ValidateStudentAsync(model) is { } invalidStudent) return invalidStudent;
+            if (await ValidateEducationalEmailAsync(model) is { } invalidEmail) return invalidEmail;
             if (string.IsNullOrWhiteSpace(model.FunctionalRole) && !model.IsAdmin)
                 return AccountResult.Fail("Elegí un rol o marcá al usuario como administrador.");
 
@@ -249,6 +260,7 @@ namespace SGE.Services
             if (Validate(model) is { } invalid) return invalid;
             if (ValidateRole(model) is { } invalidRole) return invalidRole;
             if (await ValidateStudentAsync(model) is { } invalidStudent) return invalidStudent;
+            if (await ValidateEducationalEmailAsync(model) is { } invalidEmail) return invalidEmail;
 
             await SetupLock.WaitAsync();
             try
@@ -315,6 +327,7 @@ namespace SGE.Services
             {
                 model.Shift = null;
                 model.SchoolYear = null;
+                model.Division = null;
                 // El EMATP puede tener la orientación de su depósito (opcional); el resto de los roles, no
                 if (model.FunctionalRole != AppRoles.Ematp || model.OrientationId is null)
                 {
@@ -342,6 +355,20 @@ namespace SGE.Services
                 return AccountResult.Fail($"Desde {startYear}.º año hay que elegir la orientación.");
 
             return await ValidateOrientationAsync(model.OrientationId.Value, model.Id);
+        }
+
+        /// <summary>
+        /// Correo educativo: no lo tienen los tutores (ni los usuarios sin rol en la escuela) y no
+        /// puede tenerlo otra persona.
+        /// </summary>
+        private async Task<AccountResult?> ValidateEducationalEmailAsync(UserFormDto model)
+        {
+            if (!AppRoles.PuedeTenerCorreoEducativo(model.FunctionalRole))
+                model.EducationalEmail = null;
+            if (model.EducationalEmail is not { } email)
+                return null;
+            var taken = await context.People.AnyAsync(p => p.EducationalEmail == email && p.PersonId != model.Id);
+            return taken ? AccountResult.Fail("Ese correo educativo ya lo tiene otra persona.") : null;
         }
 
         /// <summary>
@@ -438,7 +465,9 @@ namespace SGE.Services
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(p => p.Name, user.Name)
                     .SetProperty(p => p.Surname, user.Surname)
-                    .SetProperty(p => p.Email, user.Email));
+                    .SetProperty(p => p.Email, user.Email)
+                    .SetProperty(p => p.CellPhoneNumber, model.CellPhoneNumber)
+                    .SetProperty(p => p.EducationalEmail, model.EducationalEmail));
 
             if (type == TypePerson.Student && model.Shift is { } shift)
             {
@@ -447,6 +476,7 @@ namespace SGE.Services
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(p => p.Shift, shift)
                         .SetProperty(p => p.SchoolYear, model.SchoolYear)
+                        .SetProperty(p => p.Division, model.Division)
                         .SetProperty(p => p.OrientationId, model.OrientationId));
             }
 
@@ -473,6 +503,7 @@ namespace SGE.Services
                 {
                     Shift = model.Shift ?? throw new ArgumentException("El estudiante necesita un turno.", nameof(model)),
                     SchoolYear = model.SchoolYear,
+                    Division = model.Division,
                     OrientationId = model.OrientationId
                 },
                 TypePerson.Tutor => new Tutor(),
@@ -482,6 +513,8 @@ namespace SGE.Services
             person.Name = user.Name;
             person.Surname = user.Surname;
             person.Email = user.Email;
+            person.CellPhoneNumber = model.CellPhoneNumber;
+            person.EducationalEmail = model.EducationalEmail;
             person.Gender = TypeGender.Other;
             return person;
         }

@@ -12,12 +12,15 @@ namespace SGE.Data.ViewModels
         public string Name { get; set; } = string.Empty;
         public string Surname { get; set; } = string.Empty;
         public string? Email { get; set; }
+        public string? CellPhoneNumber { get; set; }
         public string? FunctionalRole { get; set; }
         public bool IsAdmin { get; set; }
         public bool IsLocked { get; set; }
         public bool MustChangePassword { get; set; }
         public TypeShifts? Shift { get; set; }
         public int? SchoolYear { get; set; }
+        public string? Division { get; set; }
+        public string? EducationalEmail { get; set; }
         public int? OrientationId { get; set; }
         public string? OrientationName { get; set; }
         public bool ManagesComputers { get; set; }

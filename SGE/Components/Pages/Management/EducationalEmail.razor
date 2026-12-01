@@ -1,0 +1,124 @@
+@page "/SGE/CorreoEducativo"
+@page "/Solicitud/CuentaEscolar"
+@using SGE.Data.ViewModels
+@using SGE.Data.Enums
+@using SGE.Services
+@using SGE.Components.Layout
+@layout SGELayout
+@attribute [Authorize(Roles = AppRoles.CorreoEducativo)]
+@inject IEducationalEmailService EducationalEmailService
+@inject ISchoolSettingsService SchoolSettings
+@inject IMessageService message
+@inject IMapper Mapper
+
+<PageTitle>Correo educativo</PageTitle>
+
+<div style="width: 96%; max-width: 900px; margin: 16px auto;">
+    @if (loading)
+    {
+        <Flex Justify="FlexJustify.Center"><Spin /></Flex>
+    }
+    else if (!enabled)
+    {
+        <Result Status="ResultStatus.Info"
+                Title="La solicitud de correo educativo no está disponible"
+                SubTitle="La escuela no tiene activada esta opción." />
+    }
+    else if (status is null)
+    {
+        <Result Status="ResultStatus.Warning"
+                Title="Tu usuario no puede pedir correo educativo" />
+    }
+    else
+    {
+        <Card Title="Correo educativo">
+            @if (status.EducationalEmail is not null)
+            {
+                <Result Status="ResultStatus.Success"
+                        Title="Ya tenés tu correo educativo"
+                        SubTitle="@status.EducationalEmail" />
+            }
+            else if (status.OpenRequestStatus is { } openStatus)
+            {
+                <Result Status="ResultStatus.Info"
+                        Title="@($"Tu solicitud está {(openStatus == RequestStatus.EnProceso ? "en proceso" : "pendiente")}")"
+                        SubTitle="@OpenRequestText()" />
+            }
+            else
+            {
+                <Paragraph>
+                    Revisá tus datos antes de pedir el correo. Si algo está mal, pedile al administrador del
+                    sistema que lo corrija.
+                </Paragraph>
+            }
+
+            <Descriptions Title="Tus datos" Bordered Column="1">
+                <DescriptionsItem Title="Nombre y apellido">@status.Name @status.Surname</DescriptionsItem>
+                <DescriptionsItem Title="DNI">@status.Dni</DescriptionsItem>
+                <DescriptionsItem Title="Rol">@status.TypePerson.GetDisplayName()</DescriptionsItem>
+                <DescriptionsItem Title="Correo personal">@(status.Email ?? "Sin cargar")</DescriptionsItem>
+                <DescriptionsItem Title="Celular">@(status.CellPhoneNumber ?? "Sin cargar")</DescriptionsItem>
+                @if (status.TypePerson == TypePerson.Student)
+                {
+                    <DescriptionsItem Title="Curso">@($"{status.SchoolYear}.º año {status.Division}".Trim())</DescriptionsItem>
+                    <DescriptionsItem Title="Turno">@status.Shift?.GetDisplayName()</DescriptionsItem>
+                    @if (status.OrientationName is not null)
+                    {
+                        <DescriptionsItem Title="Orientación">@status.OrientationName</DescriptionsItem>
+                    }
+                }
+            </Descriptions>
+
+            @if (CanRequest)
+            {
+                <Flex Justify="FlexJustify.End" Style="margin-top: 16px;">
+                    <Button Type="ButtonType.Primary" Loading="sending" OnClick="RequestEmail">
+                        <Icon Type="mail" Theme="IconThemeType.Outline" /> Solicitar correo educativo
+                    </Button>
+                </Flex>
+            }
+        </Card>
+    }
+</div>
+
+@code {
+    private bool loading = true;
+    private bool sending;
+    private bool enabled;
+    private EducationalEmailStatusViewModel? status;
+
+    private bool CanRequest => status is { EducationalEmail: null, OpenRequestStatus: null };
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        loading = true;
+        enabled = (await SchoolSettings.GetAsync()).EducationalEmailRequestsEnabled;
+        if (enabled && await EducationalEmailService.GetMyStatusAsync() is { } dto)
+            status = Mapper.Map<EducationalEmailStatusViewModel>(dto);
+        loading = false;
+    }
+
+    private string OpenRequestText()
+    {
+        var text = $"La pediste el {status?.OpenRequestDate:dd/MM/yyyy}.";
+        if (status?.EstimatedCompletionDate is { } estimated)
+            text += $" Fecha estimada: {estimated:dd/MM/yyyy}.";
+        return text + " Cuando esté listo, vas a ver tu correo en esta pantalla.";
+    }
+
+    private async Task RequestEmail()
+    {
+        sending = true;
+        var result = await EducationalEmailService.RequestAsync();
+        sending = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo enviar la solicitud.");
+            return;
+        }
+        await message.SuccessAsync("Solicitud enviada.");
+        await Load();
+    }
+}

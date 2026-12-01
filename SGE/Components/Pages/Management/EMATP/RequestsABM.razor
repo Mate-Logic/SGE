@@ -69,6 +69,17 @@
 </Row>
 
 @* Modals *@
+@if (_EmailVisible == true){
+    <Modal Title="Correo educativo creado" Visible="@_EmailVisible"
+           OnCancel="@(() => _EmailVisible = false)"
+           Footer="null">
+        <p>Para completar la solicitud, ingresá el correo educativo que se creó. Lo va a ver quien lo pidió.</p>
+        <Input @bind-Value="_educationalEmail" Type="InputType.Email" Placeholder="usuario@dominio" />
+        <br><br>
+        <Button Type="ButtonType.Primary" OnClick="@HandleEmailModalOk">Completar</Button>
+    </Modal>
+}
+
 @if(_DetailVisible == true){
     <Modal Title="@(RequestSelect?.ShortDescription)" Visible="@_DetailVisible"
            OnCancel="HandleCloseDetails" Footer="null">
@@ -97,9 +108,13 @@
     private RequestViewModel? RequestSelect;
     private RequestViewModel? RequestDrag;
     private RequestViewModel? RequestDateDrag;
+    // Correo educativo: para completarlo hay que cargar el correo creado
+    private RequestViewModel? RequestEmail;
+    private string? _educationalEmail;
     //Variables sobre modals
     private bool _DetailVisible = false;
     private bool _DateVisible = false;
+    private bool _EmailVisible = false;
 
     // Funciones de visibilidad de Modals
     private Task ShowDetails(RequestViewModel request)
@@ -180,18 +195,38 @@
     }
     private async Task UpdateRequestStatus(RequestViewModel request, RequestStatus newStatus)
     {
-        bool success = await RequestService.UpdateStatus(request.ID, newStatus);
-        if (success)
+        // Completar un correo educativo pide el correo creado
+        if (newStatus == RequestStatus.Completada && request.Type == TypeRequest.EducationalEmailRequest)
+        {
+            RequestEmail = request;
+            _educationalEmail = null;
+            _EmailVisible = true;
+            return;
+        }
+        await SaveStatus(request, newStatus, null);
+    }
+    private async Task HandleEmailModalOk()
+    {
+        if (RequestEmail != null && await SaveStatus(RequestEmail, RequestStatus.Completada, _educationalEmail))
+        {
+            _EmailVisible = false;
+            RequestEmail = null;
+            _educationalEmail = null;
+        }
+    }
+    private async Task<bool> SaveStatus(RequestViewModel request, RequestStatus newStatus, string? educationalEmail)
+    {
+        var result = await RequestService.UpdateStatus(request.ID, newStatus, educationalEmail);
+        if (result.Succeeded)
         {
             request.Status = newStatus;
             _requests = new();
             await OnInitializedAsync();
             StateHasChanged();
+            return true;
         }
-        else
-        {
-            await message.ErrorAsync("Error inesperado al actualizar el estado");
-        }
+        await message.ErrorAsync(result.Error ?? "Error inesperado al actualizar el estado");
+        return false;
     }
     // Init
     protected override async Task OnInitializedAsync()
