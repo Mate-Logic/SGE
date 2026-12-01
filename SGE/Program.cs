@@ -2,14 +2,12 @@ using SGE.Data;
 using SGE.Services;
 using Microsoft.EntityFrameworkCore;
 using SGE.Components;
-// Entra ID
-using Microsoft.AspNetCore.Mvc.Authorization;
-using Microsoft.Identity.Web;
-using Microsoft.Identity.Web.UI;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
-using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
+// Autenticación local (ASP.NET Core Identity)
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Identity;
+using SGE.Data.Models.Identity;
+using SGE.Services.Identity;
+using SGE.Shared;
 using Microsoft.AspNetCore.Localization;
 using System.Globalization;
 using AntDesign;
@@ -34,34 +32,64 @@ namespace SGE
                        .EnableDetailedErrors()       // Detalla los errores en los logs
             );
 
-            // Entra ID con sincronizaci�n de usuario
-            builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
-                .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"))
-                .EnableTokenAcquisitionToCallDownstreamApi()
-                .AddInMemoryTokenCaches();
+            // Autenticación local con ASP.NET Core Identity: usuarios, contraseñas y roles en la propia base de datos
+            builder.Services.AddCascadingAuthenticationState();
+            builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
 
-            // Configurar el evento OnTokenValidated para sincronizar el usuario
-            builder.Services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
-            {
-                options.Events = new OpenIdConnectEvents
+            builder.Services.AddAuthentication(options =>
                 {
-                    OnTokenValidated = async context =>
-                    {
-                        if (context.Principal != null && context.Principal.Identity is ClaimsIdentity claimsIdentity && claimsIdentity.IsAuthenticated)
-                        {
-                            // Obtener el servicio de usuario
-                            var userService = context.HttpContext.RequestServices.GetRequiredService<IUserService>();
+                    options.DefaultScheme = IdentityConstants.ApplicationScheme;
+                    options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
+                })
+                .AddIdentityCookies();
 
-                            // Sincronizar el usuario con la base de datos
-                            await userService.SynchronizeUser(claimsIdentity);
-                        }
-                    }
-                };
+            builder.Services.AddIdentityCore<ApplicationUser>(options =>
+                {
+                    // Contraseñas: mínimo 8 caracteres, con al menos un número y una minúscula
+                    options.Password.RequiredLength = 8;
+                    options.Password.RequireDigit = true;
+                    options.Password.RequireLowercase = true;
+                    options.Password.RequireUppercase = false;
+                    options.Password.RequireNonAlphanumeric = false;
+                    options.Password.RequiredUniqueChars = 4;
+
+                    // Bloqueo temporal tras varios intentos fallidos
+                    options.Lockout.MaxFailedAccessAttempts = 5;
+                    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
+                    options.Lockout.AllowedForNewUsers = true;
+
+                    // Se inicia sesión con el DNI (solo números); el correo es opcional
+                    options.User.AllowedUserNameCharacters = "0123456789";
+                    options.User.RequireUniqueEmail = false;
+                    options.SignIn.RequireConfirmedAccount = false;
+                })
+                .AddRoles<IdentityRole>()
+                .AddEntityFrameworkStores<SGEDbContext>()
+                .AddSignInManager()
+                .AddDefaultTokenProviders()
+                .AddErrorDescriber<SpanishIdentityErrorDescriber>()
+                .AddPasswordValidator<DocumentPasswordValidator>()
+                .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>();
+
+            builder.Services.ConfigureApplicationCookie(options =>
+            {
+                options.Cookie.Name = "SGE.Auth";
+                options.LoginPath = "/Account/Login";
+                options.LogoutPath = "/Auth/Logout";
+                options.AccessDeniedPath = "/Account/AccessDenied";
+                options.ExpireTimeSpan = TimeSpan.FromHours(8);
+                options.SlidingExpiration = true;
             });
 
-            // Agregar controladores con vistas y Entra ID UI
-            builder.Services.AddControllersWithViews()
-                .AddMicrosoftIdentityUI();
+            // Revisar cada 5 minutos que la sesión siga siendo válida (usuario bloqueado, eliminado o con otro rol)
+            builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+                options.ValidationInterval = TimeSpan.FromMinutes(5));
+
+            builder.Services.AddControllersWithViews();
+
+            // HttpClient para los componentes que piden imágenes a la API (CardArea, ItemTable).
+            // Antes lo registraba Microsoft.Identity.Web de forma implícita.
+            builder.Services.AddHttpClient();
 
             // Agregar autorización
             builder.Services.AddAuthorization();
@@ -83,7 +111,7 @@ namespace SGE
             builder.Services.AddScoped<IComputerService, ComputerService>();
             builder.Services.AddScoped<IQRService, QRService>();
             builder.Services.AddScoped<IRequestService, RequestService>();
-            builder.Services.AddScoped<IUserService, UserService>();
+            builder.Services.AddScoped<IUserAccountService, UserAccountService>();
             builder.Services.AddScoped<IAreaService, AreaService>();
             builder.Services.AddScoped<IImageService, ImageService>();
             builder.Services.AddScoped<ICategoryService, CategoryService>();
@@ -127,7 +155,6 @@ namespace SGE
 
             app.UseHttpsRedirection();
             app.UseStaticFiles();
-            app.UseAntiforgery();
 
             // Añadir el middleware de localización
             var localizationOptions = app.Services.GetService<IOptions<RequestLocalizationOptions>>()?.Value;
@@ -135,6 +162,28 @@ namespace SGE
             // Middleware de autenticación y autorización
             app.UseAuthentication();
             app.UseAuthorization();
+
+            // Después de la autenticación: el token antifalsificación se valida con el usuario de la sesión
+            app.UseAntiforgery();
+
+            // Quien entra con la contraseña inicial (su DNI) tiene que cambiarla antes de usar el sistema
+            app.Use(async (context, next) =>
+            {
+                var path = context.Request.Path;
+                if (context.User.HasClaim(AppClaimTypes.MustChangePassword, "true")
+                    && HttpMethods.IsGet(context.Request.Method)
+                    && !path.StartsWithSegments("/Account")
+                    && !path.StartsWithSegments("/Auth")
+                    && !path.StartsWithSegments("/_framework")
+                    && !path.StartsWithSegments("/_blazor")
+                    && !path.StartsWithSegments("/_content")
+                    && !Path.HasExtension(path.Value))
+                {
+                    context.Response.Redirect("/Account/ChangePassword");
+                    return;
+                }
+                await next();
+            });
 
             app.MapControllers();
             app.MapRazorComponents<App>()

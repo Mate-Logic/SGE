@@ -1,5 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using SGE.Data;
+using SGE.Shared;
 
 namespace SGE.Services
 {
@@ -17,6 +19,7 @@ namespace SGE.Services
         public async Task StartAsync(CancellationToken cancellationToken)
         {
             await ApplyMigrations(cancellationToken);
+            await EnsureRoles();
         }
 
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -27,6 +30,21 @@ namespace SGE.Services
 
             var context = scope.ServiceProvider.GetRequiredService<SGEDbContext>();
             await context.Database.MigrateAsync(cancellationToken);
+        }
+
+        /// <summary>Crea los roles del sistema que todavía no existan.</summary>
+        private async Task EnsureRoles()
+        {
+            using var scope = _serviceProvider.CreateScope();
+
+            var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+            foreach (var role in AppRoles.All)
+            {
+                if (!await roleManager.RoleExistsAsync(role))
+                {
+                    await roleManager.CreateAsync(new IdentityRole(role));
+                }
+            }
         }
     }
 }

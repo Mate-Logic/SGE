@@ -4,7 +4,6 @@ using SGE.Data;
 using Microsoft.EntityFrameworkCore;
 using SGE.Data.ViewModels;
 using SGE.Data.Enums;
-using Microsoft.Identity.Client.Extensions.Msal;
 using System.Runtime.Intrinsics.Arm;
 using SGE.Data.Models.Images;
 using SGE.Data.Models.PhysicalObjects;

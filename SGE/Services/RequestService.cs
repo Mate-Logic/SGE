@@ -8,7 +8,6 @@ using SGE.Data.Enums;
 using System.Security.Claims;
 using SGE.Data;
 using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan;
-using Azure.Core;
 
 namespace SGE.Services
 {
@@ -148,7 +147,6 @@ namespace SGE.Services
             var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
             var user = authState.User;
             var personIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            var userRole = user.FindFirst(ClaimTypes.Role)?.Value;
 
             List<RequestViewModel?> requests = new();
 

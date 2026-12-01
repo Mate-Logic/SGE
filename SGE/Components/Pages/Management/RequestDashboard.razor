@@ -8,7 +8,7 @@
 @inject IMessageService message
 @inject IRequestService RequestService
 @layout SGELayout
-@attribute [Authorize(Roles = "Profesores,EMATP,Directivo")]
+@attribute [Authorize(Roles = $"{AppRoles.Profesor},{AppRoles.Ematp},{AppRoles.Directivo}")]
 
 <Flex Justify="FlexJustify.Center" Align="FlexAlign.Center" Style="height: 100%; width:100%;">
     <div class="template">

@@ -1,0 +1,324 @@
+@page "/SGE/Administrador/Usuarios"
+@using System.Security.Claims
+@using SGE.Services
+@using SGE.Data.Enums
+@using SGE.Components.Layout
+@layout SGELayout
+@attribute [Authorize(Roles = AppRoles.Administrador)]
+@inject IUserAccountService UserAccounts
+@inject IMessageService message
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Usuarios</PageTitle>
+
+<style>
+    .users-container {
+        width: 96%;
+        background-color: #ebf1f7;
+        border-radius: 1vw;
+        margin: 2vw auto;
+        padding: 20px;
+    }
+
+    .users-header {
+        width: 100%;
+        border-bottom: 0.3vw solid white;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+    }
+
+</style>
+
+<div class="users-container">
+    <div class="users-header">
+        <Flex Align="FlexAlign.Center" Justify="FlexJustify.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="FlexGap.Middle" Style="width: 100%;">
+            <h1 style="margin: 0; color: #0c2c45;"><b>Usuarios</b></h1>
+            <Space>
+                <SpaceItem>
+                    <Search Placeholder="Buscar por nombre o DNI" WrapperStyle="width: 260px;" @bind-Value="searchString" AllowClear />
+                </SpaceItem>
+                <SpaceItem>
+                    <Button Type="ButtonType.Primary" OnClick="OpenCreate">
+                        <Icon Type="user-add" /> Nuevo usuario
+                    </Button>
+                </SpaceItem>
+            </Space>
+        </Flex>
+    </div>
+
+    <Table TItem="UserListItem"
+           DataSource="@FilteredUsers"
+           Loading="loading"
+           PageSize="15"
+           Responsive>
+        <ColumnDefinitions>
+            <PropertyColumn Title="DNI" Property="@(u => u.UserName)" Sortable />
+            <PropertyColumn Title="Apellido" Property="@(u => u.Surname)" Sortable />
+            <PropertyColumn Title="Nombre" Property="@(u => u.Name)" Sortable />
+            <Column Title="Rol" TData="string">
+                @if (context.FunctionalRole is not null)
+                {
+                    <Tag Color="TagColor.Blue">@AppRoles.DisplayName(context.FunctionalRole)@(context.Shift is { } shift ? $" · {shift.GetDisplayName()}" : "")</Tag>
+                }
+                @if (context.IsAdmin)
+                {
+                    <Tag Color="TagColor.Purple">Administrador</Tag>
+                }
+            </Column>
+            <Column Title="Estado" TData="string">
+                @if (context.IsLocked)
+                {
+                    <Tag Color="TagColor.Red">Bloqueado</Tag>
+                }
+                else if (context.MustChangePassword)
+                {
+                    <Tag Color="TagColor.Orange">Debe cambiar la contraseña</Tag>
+                }
+                else
+                {
+                    <Tag Color="TagColor.Green">Activo</Tag>
+                }
+            </Column>
+            <ActionColumn Title="Acciones" Align="ColumnAlign.Center">
+                <Space Wrap>
+                    <SpaceItem>
+                        <Button Size="ButtonSize.Small" OnClick="() => OpenEdit(context)">
+                            <Icon Type="edit" /> Editar
+                        </Button>
+                    </SpaceItem>
+                    <SpaceItem>
+                        <Popconfirm Title="@($"¿Restablecer la contraseña de {context.Name} {context.Surname}? Volverá a ser su DNI.")"
+                                    OnConfirm="() => ResetPassword(context)"
+                                    OkText="Sí"
+                                    CancelText="No">
+                            <Button Size="ButtonSize.Small">
+                                <Icon Type="key" /> Restablecer contraseña
+                            </Button>
+                        </Popconfirm>
+                    </SpaceItem>
+                    @if (context.Id != currentUserId)
+                    {
+                        <SpaceItem>
+                            <Popconfirm Title="@(context.IsLocked ? $"¿Desbloquear a {context.UserName}?" : $"¿Bloquear a {context.UserName}? No podrá iniciar sesión.")"
+                                        OnConfirm="() => ToggleLock(context)"
+                                        OkText="Sí"
+                                        CancelText="No">
+                                <Button Size="ButtonSize.Small">
+                                    @if (context.IsLocked)
+                                    {
+                                        <Icon Type="unlock" /> <span>Desbloquear</span>
+                                    }
+                                    else
+                                    {
+                                        <Icon Type="lock" /> <span>Bloquear</span>
+                                    }
+                                </Button>
+                            </Popconfirm>
+                        </SpaceItem>
+                        <SpaceItem>
+                            <Popconfirm Title="@($"¿Eliminar la cuenta de {context.UserName}? Sus préstamos y solicitudes se conservan.")"
+                                        OnConfirm="() => DeleteUser(context)"
+                                        OkText="Sí"
+                                        CancelText="No">
+                                <Button Size="ButtonSize.Small" Danger>
+                                    <Icon Type="delete" /> Eliminar
+                                </Button>
+                            </Popconfirm>
+                        </SpaceItem>
+                    }
+                </Space>
+            </ActionColumn>
+        </ColumnDefinitions>
+    </Table>
+</div>
+
+@if (formVisible)
+{
+    <Modal Visible="formVisible" Title="@(isEdit ? "Editar usuario" : "Nuevo usuario")" Footer="null" OnCancel="CloseForm">
+        <Form Model="@formModel" OnFinish="SaveUser" Layout="@FormLayout.Vertical" Context="f">
+            <FormItem Label="DNI" Help="Solo números (se puede escribir con puntos). Es el usuario para iniciar sesión.">
+                <Input @bind-Value="f.UserName" />
+            </FormItem>
+            <FormItem Label="Nombre">
+                <Input @bind-Value="f.Name" />
+            </FormItem>
+            <FormItem Label="Apellido">
+                <Input @bind-Value="f.Surname" />
+            </FormItem>
+            <FormItem Label="Correo (opcional)">
+                <Input @bind-Value="f.Email" />
+            </FormItem>
+            <FormItem Label="Rol en la escuela">
+                <Select TItem="string" TItemValue="string" @bind-Value="selectedRole" Style="width: 100%;">
+                    <SelectOptions>
+                        <SelectOption TItem="string" TItemValue="string" Value="@NoRole" Label="Sin rol (solo administrador)" />
+                        @foreach (var role in AppRoles.Funcionales)
+                        {
+                            <SelectOption TItem="string" TItemValue="string" Value="@role" Label="@AppRoles.DisplayName(role)" />
+                        }
+                    </SelectOptions>
+                </Select>
+            </FormItem>
+            @if (selectedRole == AppRoles.Estudiante)
+            {
+                <FormItem Label="Turno">
+                    <Select TItem="string" TItemValue="string" @bind-Value="selectedShift" Placeholder="Elegí el turno" Style="width: 100%;">
+                        <SelectOptions>
+                            @foreach (var shift in Enum.GetValues<TypeShifts>())
+                            {
+                                <SelectOption TItem="string" TItemValue="string" Value="@shift.ToString()" Label="@shift.GetDisplayName()" />
+                            }
+                        </SelectOptions>
+                    </Select>
+                </FormItem>
+            }
+            <FormItem>
+                <Checkbox @bind-Value="f.IsAdmin">Administrador (puede gestionar usuarios)</Checkbox>
+            </FormItem>
+            @if (!isEdit)
+            {
+                <Alert Type="AlertType.Info" ShowIcon Message="La contraseña inicial es el DNI. El usuario tendrá que cambiarla la primera vez que inicie sesión." Style="margin-bottom: 16px;" />
+            }
+            <FormItem>
+                <Space>
+                    <SpaceItem>
+                        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="saving">Guardar</Button>
+                    </SpaceItem>
+                    <SpaceItem>
+                        <Button OnClick="CloseForm">Cancelar</Button>
+                    </SpaceItem>
+                </Space>
+            </FormItem>
+        </Form>
+    </Modal>
+}
+
+
+@code {
+    private const string NoRole = "";
+
+    private List<UserListItem> users = new();
+    private bool loading = true;
+    private string? searchString;
+    private string currentUserId = string.Empty;
+
+    private bool formVisible;
+    private bool isEdit;
+    private bool saving;
+    private UserFormModel formModel = new();
+    private string selectedRole = NoRole;
+    private string? selectedShift;
+
+    private IEnumerable<UserListItem> FilteredUsers =>
+        string.IsNullOrWhiteSpace(searchString)
+            ? users
+            : users.Where(u =>
+                u.UserName.Contains(searchString, StringComparison.OrdinalIgnoreCase) ||
+                u.Name.Contains(searchString, StringComparison.OrdinalIgnoreCase) ||
+                u.Surname.Contains(searchString, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        currentUserId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+        await LoadUsers();
+    }
+
+    private async Task LoadUsers()
+    {
+        loading = true;
+        users = await UserAccounts.GetUsersAsync();
+        loading = false;
+    }
+
+    private void OpenCreate()
+    {
+        formModel = new UserFormModel();
+        selectedRole = NoRole;
+        selectedShift = null;
+        isEdit = false;
+        formVisible = true;
+    }
+
+    private void OpenEdit(UserListItem user)
+    {
+        formModel = new UserFormModel
+        {
+            Id = user.Id,
+            UserName = user.UserName,
+            Name = user.Name,
+            Surname = user.Surname,
+            Email = user.Email,
+            FunctionalRole = user.FunctionalRole,
+            IsAdmin = user.IsAdmin
+        };
+        selectedRole = user.FunctionalRole ?? NoRole;
+        selectedShift = user.Shift?.ToString();
+        isEdit = true;
+        formVisible = true;
+    }
+
+    private void CloseForm() => formVisible = false;
+
+    private async Task SaveUser()
+    {
+        saving = true;
+        formModel.FunctionalRole = string.IsNullOrEmpty(selectedRole) ? null : selectedRole;
+        formModel.Shift = formModel.FunctionalRole == AppRoles.Estudiante && Enum.TryParse<TypeShifts>(selectedShift, out var shift)
+            ? shift
+            : null;
+
+        var result = isEdit
+            ? await UserAccounts.UpdateUserAsync(formModel, currentUserId)
+            : await UserAccounts.CreateUserAsync(formModel);
+        saving = false;
+
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo guardar el usuario.");
+            return;
+        }
+
+        formVisible = false;
+        await message.SuccessAsync(isEdit
+            ? "Usuario actualizado."
+            : $"Usuario creado. Inicia sesión con el DNI {formModel.UserName} como usuario y contraseña.");
+        await LoadUsers();
+    }
+
+    private async Task ResetPassword(UserListItem user)
+    {
+        var result = await UserAccounts.ResetPasswordAsync(user.Id);
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo restablecer la contraseña.");
+            return;
+        }
+        await message.SuccessAsync($"La contraseña de {user.Name} {user.Surname} volvió a ser su DNI.");
+        await LoadUsers();
+    }
+
+    private async Task ToggleLock(UserListItem user)
+    {
+        var result = await UserAccounts.SetLockedAsync(user.Id, !user.IsLocked, currentUserId);
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo cambiar el estado de la cuenta.");
+            return;
+        }
+        await message.SuccessAsync(user.IsLocked ? "Cuenta desbloqueada." : "Cuenta bloqueada.");
+        await LoadUsers();
+    }
+
+    private async Task DeleteUser(UserListItem user)
+    {
+        var result = await UserAccounts.DeleteUserAsync(user.Id, currentUserId);
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo eliminar el usuario.");
+            return;
+        }
+        await message.SuccessAsync("Usuario eliminado.");
+        await LoadUsers();
+    }
+}

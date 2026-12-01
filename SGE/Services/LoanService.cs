@@ -8,6 +8,8 @@ using SGE.Data.Enums;
 using System.Security.Claims;
 using SGE.Data;
 
+using SGE.Shared;
+
 namespace SGE.Services
 {
     public interface ILoanService
@@ -93,7 +95,6 @@ namespace SGE.Services
             var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
             var user = authState.User;
             var personIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            var userRole = user.FindFirst(ClaimTypes.Role)?.Value;
 
             // Cargar los préstamos y assets relacionados en una sola consulta
             var loansQuery = _context.Loans.AsNoTracking();
@@ -128,7 +129,7 @@ namespace SGE.Services
                 .ToListAsync();
 
             // Si es un profesor, evitar recibir otros prestamos
-            if (userRole == "Profesores" && forAvailability == false){
+            if (user.IsInRole(AppRoles.Profesor) && forAvailability == false){
                 loans = loans.Where(l => l.ProfessorId == personIdClaim).ToList();
             }
 

@@ -29,6 +29,20 @@ It is distributed under the [MIT license](LICENSE).
 
 ---
 
+### Users and first run
+
+SGE does not rely on external services to sign in: users, passwords (stored hashed) and roles live in the application's own database, using [ASP.NET Core Identity](https://learn.microsoft.com/aspnet/core/security/authentication/identity). Schools don't need institutional e-mail accounts.
+
+1. The first time the system is opened, if there are no users, the **`/setup`** page lets you create the first administrator. After that, the page is disabled.
+2. The administrator creates the remaining accounts in **Administración → Usuarios**: **DNI** (national ID number, digits only), first name, last name, optional e-mail and role.
+3. Everyone signs in with their **DNI as both user name and password**. On first sign-in the system forces them to choose a new password, which cannot be or contain the DNI. "Restablecer contraseña" sets it back to the DNI.
+
+Roles: **Administrador** (manages users), **Equipo Directivo**, **EMATP**, **Profesor**, **Preceptor**, **Pañol**, **Secretaría**, **Estudiante** (student) and **Tutor** (parent or guardian). A user can have one school role and also be an administrator.
+
+Chosen passwords must be at least 8 characters long and include a digit and a lowercase letter. After 5 failed attempts the account is locked for 10 minutes.
+
+---
+
 ### School configuration
 
 The system is not tied to any particular school: its name, logo and contact details are set in the `School` section of `SGE/appsettings.json` (or through user secrets / environment variables, e.g. `School__Name`).

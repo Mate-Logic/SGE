@@ -87,7 +87,7 @@
                 <Icon Type="form" Theme="IconThemeType.Outline" />
                 <span>Mis peticiones</span>
             </MenuItem>
-            <AuthorizeView Roles="Ematp">
+            <AuthorizeView Roles="@AppRoles.Ematp">
                 <Authorized>
                     <SubMenu Key="sub1">
                         <TitleTemplate>
@@ -102,7 +102,7 @@
                     </SubMenu>
                 </Authorized>
             </AuthorizeView>
-            <AuthorizeView Roles="Directivo">
+            <AuthorizeView Roles="@AppRoles.Directivo">
                 <Authorized>
                     <SubMenu Key="sub2">
                         <TitleTemplate>
@@ -115,8 +115,25 @@
                     </SubMenu>
                 </Authorized>
             </AuthorizeView>
+            <AuthorizeView Roles="@AppRoles.Administrador">
+                <Authorized>
+                    <SubMenu Key="sub3">
+                        <TitleTemplate>
+                            <Icon Type="setting" Theme="IconThemeType.Outline" />
+                            <span>Administración</span>
+                        </TitleTemplate>
+                        <ChildContent>
+                            <MenuItem Key="9" RouterLink="/SGE/Administrador/Usuarios">Usuarios</MenuItem>
+                        </ChildContent>
+                    </SubMenu>
+                </Authorized>
+            </AuthorizeView>
             <AuthorizeView>
                 <Authorized>
+                    <MenuItem Key="10" OnClick="ChangePassword" RouterMatch="NavLinkMatch.Prefix">
+                        <Icon Type="lock" Theme="IconThemeType.Outline" />
+                        <span>Cambiar contraseña</span>
+                    </MenuItem>
                     <MenuItem Key="8" OnClick="() => Logout()" RouterMatch="NavLinkMatch.Prefix" Class="logout-button">
                         <Icon Type="logout" Theme="IconThemeType.Outline" />
                         <span>Cerrar sesión</span>
@@ -148,9 +165,15 @@
         this.collapsed = collapsed;
     }
 
-    private async Task Logout()
+    private void Logout()
     {
         NavigationManager.NavigateTo("/Auth/Logout", true);
+    }
+
+    // Las páginas de cuenta no son interactivas: se cargan completas
+    private void ChangePassword()
+    {
+        NavigationManager.NavigateTo("/Account/ChangePassword", true);
     }
 
     protected override void OnInitialized()

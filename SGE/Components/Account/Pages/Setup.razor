@@ -1,0 +1,97 @@
+@page "/setup"
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject IUserAccountService UserAccounts
+@inject NavigationManager NavigationManager
+
+<PageTitle>Configuración inicial</PageTitle>
+
+<h1 class="account-title">Configuración inicial</h1>
+
+<div class="account-info">
+    Todavía no hay usuarios. Creá la cuenta del primer administrador: después podrá crear las cuentas del resto del personal.
+</div>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="account-alert" role="alert">@errorMessage</div>
+}
+
+<EditForm Model="Input" method="post" OnValidSubmit="CreateAdmin" FormName="setup" class="account-form">
+    <DataAnnotationsValidator />
+
+    <label for="name">Nombre</label>
+    <InputText id="name" @bind-Value="Input.Name" autocomplete="given-name" />
+    <ValidationMessage For="() => Input.Name" />
+
+    <label for="surname">Apellido</label>
+    <InputText id="surname" @bind-Value="Input.Surname" autocomplete="family-name" />
+    <ValidationMessage For="() => Input.Surname" />
+
+    <label for="username">DNI <span class="account-optional">(solo números, será tu usuario)</span></label>
+    <InputText id="username" @bind-Value="Input.UserName" autocomplete="username" inputmode="numeric" />
+    <ValidationMessage For="() => Input.UserName" />
+
+    <label for="email">Correo <span class="account-optional">(opcional)</span></label>
+    <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="email" />
+    <ValidationMessage For="() => Input.Email" />
+
+    <label for="role">Rol en la escuela <span class="account-optional">(opcional)</span></label>
+    <InputSelect id="role" @bind-Value="Input.FunctionalRole">
+        <option value="">Solo administrador</option>
+        @foreach (var role in AppRoles.Funcionales.Where(r => r != AppRoles.Estudiante && r != AppRoles.Tutor))
+        {
+            <option value="@role">@AppRoles.DisplayName(role)</option>
+        }
+    </InputSelect>
+
+    <label for="password">Contraseña</label>
+    <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="new-password" />
+    <ValidationMessage For="() => Input.Password" />
+
+    <label for="confirm">Repetir contraseña</label>
+    <InputText id="confirm" type="password" @bind-Value="Input.ConfirmPassword" autocomplete="new-password" />
+    <ValidationMessage For="() => Input.ConfirmPassword" />
+
+    <button type="submit" class="account-button">Crear administrador</button>
+</EditForm>
+
+<p class="account-hint">La contraseña debe tener al menos 8 caracteres, con un número y una letra minúscula, y no puede contener tu DNI.</p>
+
+@code {
+    [SupplyParameterFromForm]
+    private InitialAdminModel Input { get; set; } = default!;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+
+        // La configuración inicial solo está disponible mientras no exista ningún usuario
+        if (HttpMethods.IsGet(HttpContext.Request.Method) && await UserAccounts.AnyUserExistsAsync())
+        {
+            NavigationManager.NavigateTo("/Account/Login");
+        }
+    }
+
+    private async Task CreateAdmin()
+    {
+        var result = await UserAccounts.CreateInitialAdminAsync(Input);
+        if (!result.Succeeded)
+        {
+            errorMessage = result.Error;
+            return;
+        }
+
+        var user = await UserManager.FindByNameAsync(Input.UserName);
+        if (user is not null)
+        {
+            await SignInManager.SignInAsync(user, isPersistent: false);
+        }
+        NavigationManager.NavigateTo("/");
+    }
+}
