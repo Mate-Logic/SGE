@@ -59,12 +59,7 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.AspNetCore.*"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "Microsoft.VisualStudio.Web.CodeGeneration.*"
-        update-types: ["version-update:semver-major"]
       - dependency-name: "Microting.EntityFrameworkCore.*"
-        update-types: ["version-update:semver-major"]
-      # Fijados solo por un aviso de seguridad (ver SGE.csproj); se quitan cuando CodeGeneration.Design los actualice
-      - dependency-name: "NuGet.*"
         update-types: ["version-update:semver-major"]
 
   # Acciones usadas en los workflows (.github/workflows)
