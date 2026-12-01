@@ -1,44 +1,40 @@
-﻿@using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan
-@using SGE.Data.Models.PhysicalObjects
-@using System.ComponentModel.DataAnnotations
-@using SGE.Data.ViewModels
+﻿@using SGE.Data.ViewModels
 @using SGE.Data.Enums
-@using System.Security.Claims
 @using SGE.Services
 @using SGE.Shared
-@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IItemService ItemService
 @inject ILoanService LoanService
 @inject IMessageService message
+@inject IMapper Mapper
 
-<Form Model="@itemLoanVM" OnFinish="OnFinish">
+<Form Model="@loanVM" OnFinish="OnFinish">
     <FormItem Label="Día de uso">
-        <DatePicker @bind-Value="itemLoanVM.RequiredDate" Format="dd-MM-yyyy" AllowClear="false" @bind-Value:after="HandleDate" />
+        <DatePicker @bind-Value="loanVM.RequiredDate" Format="dd-MM-yyyy" AllowClear="false" @bind-Value:after="HandleDate" />
     </FormItem>
 
     <FormItem Label="Hora de inicio">
-        <TimePicker @bind-Value="itemLoanVM.StartTime" Format="HH:mm" AllowClear="false" />
+        <TimePicker @bind-Value="loanVM.StartTime" Format="HH:mm" AllowClear="false" />
     </FormItem>
 
     <FormItem Label="Hora de entrega">
-        <TimePicker @bind-Value="itemLoanVM.FinishTime" Format="HH:mm" AllowClear="false" />
+        <TimePicker @bind-Value="loanVM.FinishTime" Format="HH:mm" AllowClear="false" />
     </FormItem>
 
     <FormItem Label="Seleccione los objetos para solicitar">
         <Select Mode="SelectMode.Multiple"
                 Placeholder="Selecciona los objetos requeridos"
-                @bind-Values="@itemLoanVM.ItemsIds"
+                @bind-Values="@loanVM.AssetIds"
                 TItemValue="int"
                 TItem="ItemViewModel"
                 DataSource="@items"
-                LabelName="@nameof(ItemViewModel.DisplayName)"
-                ValueName="@nameof(Item.Id)"
+                ItemLabel="@(item => item.DisplayName)"
+                ItemValue="@(item => item.ID)"
                 Disabled="_disabledItems"
                 EnableSearch/>
     </FormItem>
 
     <FormItem Label="Grado y División">
-        <Input @bind-Value="itemLoanVM.SchoolGrade" Placeholder="Ej. 5to B" />
+        <Input @bind-Value="loanVM.SchoolGrade" Placeholder="Ej. 5to B" />
     </FormItem>
     
     <FormItem>
@@ -53,36 +49,20 @@
     // Variables
     private bool _disabledItems = true;
     private List<ItemViewModel> items = new();
-    private ItemLoanVM itemLoanVM { get; set; } = new();
-
-    // View Model
-    public class ItemLoanVM
-    {
-        [Required]
-        public DateOnly RequiredDate { get; set; }
-        public TimeOnly StartTime { get; set; }
-        public TimeOnly FinishTime { get; set; }
-        public string? SchoolGrade { get; set; }
-        [Required]
-        public IEnumerable<int> ItemsIds = new List<int>();
-    }
+    private LoanRequestViewModel loanVM { get; set; } = new();
 
     // Funciones
     private async Task HandleDate()
     {
-        DateOnly date = itemLoanVM.RequiredDate;
+        DateOnly date = loanVM.RequiredDate;
         // Quien pide el préstamo puede elegir objetos de cualquier depósito: la orientación solo
         // define qué EMATP lo gestiona
-        items = await ItemService.GetListItems();
+        var allItems = Mapper.Map<List<ItemViewModel>>(await ItemService.GetListItems());
 
-        var borrowedItemNames = (await LoanService.GetLoanList(TypeLoan.ItemLoan))
-            .Where(loan => loan.RequiredDate == date && loan.Status != LoanStatus.Returned)
-            .SelectMany(loan => loan.Assets)
-            .ToHashSet();
-
-        // Filtrar los objetos que no están prestadas en la misma fecha
-        items = items
-            .Where(item => !borrowedItemNames.Contains(item.Name))
+        // Filtrar los objetos que ya están prestados en la misma fecha
+        var borrowedIds = (await LoanService.GetBorrowedAssetIds(TypeLoan.ItemLoan, date)).ToHashSet();
+        items = allItems
+            .Where(item => !borrowedIds.Contains(item.ID))
             .ToList();
 
         _disabledItems = false;
@@ -90,27 +70,14 @@
 
     private async Task OnFinish()
     {
-        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
-        var user = authState.User;
-
-        if (!itemLoanVM.ItemsIds.Any())
+        if (!loanVM.AssetIds.Any())
         {
             await message.ErrorAsync("No se solicitaron objetos");
             return;
         }
 
-        ItemLoan newLoan = new()
-        {
-            Status = LoanStatus.Pending,
-            SubmitDate = DateTime.Now,
-            RequiredDate = itemLoanVM.RequiredDate,
-            StartTime = itemLoanVM.StartTime,
-            FinishTime = itemLoanVM.FinishTime,
-            SchoolGrade = itemLoanVM.SchoolGrade,
-            ProfessorId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "",
-            Items = itemLoanVM.ItemsIds.Select(n => new ReturnableItem { Id = n } ).ToList()
-        };
-        await LoanService.SaveLoan(newLoan);
+        // El préstamo queda a nombre del usuario conectado (lo pone el servicio)
+        await LoanService.RequestItemLoan(Mapper.Map<LoanRequestDto>(loanVM));
         await OnClose.InvokeAsync(true);
         await message.SuccessAsync("Solicitud registrada");
     }

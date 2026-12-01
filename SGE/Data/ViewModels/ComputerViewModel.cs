@@ -9,6 +9,9 @@ namespace SGE.Data.ViewModels
         public ComputerStatus Status { get; set; }
         public string? DeviceName { get; set; }
         public string? OperatingSystem { get; set; }
-        public string? Logo {get; set;}
+        /// <summary>
+        /// Imagen según el tipo de computadora (dato de presentación: se calcula, no viene del servicio)
+        /// </summary>
+        public string Logo => Type == TypeComputer.Computer ? "Images/Logo_Desktop.png" : "Images/Logo_Netbook.png";
     }
 }

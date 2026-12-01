@@ -1,10 +1,9 @@
-﻿@using SGE.Data.Models.PhysicalObjects
-@using SGE.Data.Models.SchoolArea
-@using SGE.Data.ViewModels
+﻿@using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Services
 @using SGE.Shared
 @inject IComputerService ComputerService
+@inject IMapper Mapper
 @inject IQRService QRService
 @inject IJSRuntime JSRuntime
 @inject NavigationManager NavigationManager
@@ -30,17 +29,17 @@
             <p><b>Procesador</b>: @computer.Processor</p>
             <p><b>Memoria RAM</b>: @($"{computer.RAM} GB")</p>
             <p><b>Almacenamiento</b>: @($"{computer.Storage} GB")</p>
-            <p><b>Tipo de Almacenamiento</b>: @computer.typeStorage.GetDisplayName()</p>
-            @if (computer is Desktop desktop)
+            <p><b>Tipo de Almacenamiento</b>: @computer.TypeStorage.GetDisplayName()</p>
+            @if (computer.Type == TypeComputer.Computer)
             {
-                <p><b>Ubicación en la Institución</b>: @Location</p>
+                <p><b>Ubicación en la Institución</b>: @(computer.LocationName ?? "Sin especificar")</p>
             }
-            @if (computer is Netbook netbook)
+            @if (computer.Type == TypeComputer.Netbook)
             {
-                <p><b>Modelo de la Netbook</b>: @netbook.Model</p>
+                <p><b>Modelo de la Netbook</b>: @computer.Model</p>
                 <p>
                     <b>Disponibilidad</b>:
-                    @if (netbook.IsAvailable == true)
+                    @if (computer.IsAvailable)
                     {
                         <text>Disponible</text>
                     }
@@ -63,10 +62,9 @@
 @code {
     [Parameter]
     public int ID { get; set; }
-    private Computer? computer { get; set; }
+    private ComputerDetailsViewModel? computer { get; set; }
     private string? QRCode { get; set; }
     private string? QRLink { get; set; }
-    private string? Location { get; set; }
 
     // Funciones
 
@@ -88,14 +86,10 @@
     // Init
     protected override async Task OnInitializedAsync()
     {
-        computer = await ComputerService.GetComputer(ID);
+        if (await ComputerService.GetComputerDetails(ID) is { } details)
+            computer = Mapper.Map<ComputerDetailsViewModel>(details);
         var baseUrl = NavigationManager.BaseUri.TrimEnd('/');
         QRLink = $"{baseUrl}/Computadora_VistaQR_{ID}";
         QRCode = QRService.GenerateQRCode(QRLink);
-        if (computer is Desktop desktop)
-        {
-            Location = desktop.Location != null ? desktop.Location.Name :
-                "Sin especificar";
-        }
     }
 }

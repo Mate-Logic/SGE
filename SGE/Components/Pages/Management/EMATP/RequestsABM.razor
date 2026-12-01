@@ -1,5 +1,4 @@
 @page "/SGE/EMATP/GestionSolicitudes"
-@using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request
 @using SGE.Components.Pages.Modals.Requests
 @using SGE.Data.ViewModels
 @using SGE.Data.Enums
@@ -7,6 +6,7 @@
 @using SGE.Shared
 @using SGE.Components.Layout
 @inject IRequestService RequestService
+@inject IMapper Mapper
 @inject IComputerService ComputerService
 @inject MessageService message
 @layout SGELayout
@@ -196,7 +196,7 @@
     // Init
     protected override async Task OnInitializedAsync()
     {
-        _requests = await RequestService.GetListRequests(true);
+        _requests = Mapper.Map<List<RequestViewModel>>(await RequestService.GetListRequests(true));
         StateHasChanged();
     }
 }

@@ -1,17 +1,13 @@
 @using SGE.Components.Pages.Modals.Areas
-@using SGE.Data.Models.Categories
-@using SGE.Data.Models.Images
 @using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Services
 @using SGE.Shared
-@inject HttpClient Http
 @inject IAreaService AreaService
 @inject IMessageService message
-@inject NavigationManager NavigationManager
 
 <Card Class="area-card">
-    <img src="@imageSrc" alt="Foto del Salón" class="card-image" />
+    <img src="@area.ImageUrl" alt="Foto del Salón" class="card-image" loading="lazy" />
     <div class="card-content">@area.Name</div>
     <div class="card-buttons">
         <Icon Type="eye" Theme="IconThemeType.Outline" Class="card-button" OnClick="() => {visDetails = true;}" />
@@ -50,7 +46,6 @@
     // Variables
     private bool visDetails = false;
     private bool visEdit = false;
-    private string? imageSrc { get; set; }
 
     // Funciones
     private async Task closeEdit(bool success)
@@ -68,19 +63,4 @@
         await message.SuccessAsync("Se removio el salón");
     }
 
-    // Init
-    protected override async Task OnParametersSetAsync()
-    {
-        var baseUrl = NavigationManager.BaseUri.TrimEnd('/');
-        var response = await Http.GetAsync($"{baseUrl}/api/Images/{area.ImageId}");
-
-        if (response.IsSuccessStatusCode)
-        {
-            var imageBytes = await response.Content.ReadAsByteArrayAsync();
-
-            string mimeType = response.Content.Headers.ContentType?.MediaType ?? "image/png";
-
-            imageSrc = $"data:{mimeType};base64,{Convert.ToBase64String(imageBytes)}";
-        }
-    }
 }

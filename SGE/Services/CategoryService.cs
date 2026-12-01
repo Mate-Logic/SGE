@@ -8,7 +8,11 @@ namespace SGE.Services
     public interface ICategoryService
     {
         Task<List<string>> GetListCategories(TypeCategory typeCategory);
-        Task<Category?> SaveCategory(TypeCategory typeCategory, string name);
+        /// <summary>
+        /// Busca la categoría con ese nombre (sin distinguir espacios ni mayúsculas) o la crea.
+        /// Devuelve su Id, o null si el nombre no es válido.
+        /// </summary>
+        Task<int?> SaveCategory(TypeCategory typeCategory, string name);
     }
 
     public class CategoryService : ICategoryService
@@ -30,7 +34,7 @@ namespace SGE.Services
 
             return new();
         }
-        public async Task<Category?> SaveCategory(TypeCategory typeCategory, string name)
+        public async Task<int?> SaveCategory(TypeCategory typeCategory, string name)
         {
             // Eliminar espacios al inicio y al final
             name = name.Trim();
@@ -43,11 +47,14 @@ namespace SGE.Services
             if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"^[a-zA-Z0-9\s]+$"))
                 return null;
         
-            // Buscar si ya existe una categoría con el mismo nombre (ignorar espacios y mayúsculas/minúsculas)
-            Category? exists = _context.Categories
-                .Where(c => c.Name.Replace(" ", "").ToLower() == name.Replace(" ", "").ToLower())
-                .SingleOrDefault();
-            if (exists != null || string.IsNullOrEmpty(name))
+            // Buscar si ya existe una categoría del mismo tipo con el mismo nombre (ignorar espacios y
+            // mayúsculas/minúsculas). Solo se trae el Id.
+            string normalized = name.Replace(" ", "").ToLower();
+            int? exists = await _context.Categories
+                .Where(c => c.Type == typeCategory && c.Name.Replace(" ", "").ToLower() == normalized)
+                .Select(c => (int?)c.Id)
+                .FirstOrDefaultAsync();
+            if (exists != null)
                 return exists;
             
             Category? category = null;
@@ -68,7 +75,7 @@ namespace SGE.Services
                 _context.Categories.Add(save);
             }
             await _context.SaveChangesAsync();
-            return _context.Categories.Where(c => c == category).SingleOrDefault();
+            return category?.Id;
         }
     }
 }

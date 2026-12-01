@@ -1,10 +1,9 @@
 ﻿@page "/Solicitud/CuentaEscolar"
-@using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Request
-@using System.ComponentModel.DataAnnotations
 @using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Services
 @inject IRequestService RequestService
+@inject IMapper Mapper
 
 <head>
     <title>Solicitud de Cuenta de Estudiante</title>
@@ -99,43 +98,13 @@
     private int current { get; set; }
     private bool _visible = false;
 
-    private StudentAccountRequestViewModel RequestVM = new();
+    private StudentAccountRequestFormViewModel RequestVM = new();
 
     private async Task OnFinish()
     {
-        StudentAccountRequest Request = new()
-            {
-                Type = TypeRequest.StudentAccountRequest,
-                RequestDate = DateTime.Now,
-                StudentName = RequestVM.StudentName,
-                StudentSurname = RequestVM.StudentSurname,
-                StudentEmail = RequestVM.StudentEmail,
-                StudentCellPhoneNumber = RequestVM.StudentCellPhoneNumber,
-                SchoolYear = RequestVM.SchoolYear,
-                SchoolDivision = RequestVM.SchoolDivision,
-                DNI = RequestVM.DNI
-            };
-        await RequestService.SaveRequest(Request);
+        await RequestService.SaveStudentAccountRequest(Mapper.Map<StudentAccountRequestDto>(RequestVM));
         _visible = true;
         RequestVM = new();
         StateHasChanged();
-    }
-
-    private class StudentAccountRequestViewModel
-    {
-        [Required]
-        public string? StudentName { get; set; }
-        [Required]
-        public string? StudentSurname { get; set; }
-        [Required]
-        public string? StudentEmail { get; set; }
-        [Required]
-        public string? StudentCellPhoneNumber { get; set; }
-        [Required]
-        public string? SchoolYear { get; set; }
-        [Required]
-        public string? SchoolDivision { get; set; }
-        [Required]
-        public int? DNI { get; set; }
     }
 }

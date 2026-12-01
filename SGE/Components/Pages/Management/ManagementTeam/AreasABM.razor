@@ -1,13 +1,11 @@
 @using SGE.Components.Pages.Modals.Areas
-@using SGE.Data.Models.Categories
-@using SGE.Data.Models.Images
 @using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Services
 @using SGE.Shared
 @inject IAreaService AreaService
 @inject ICategoryService CategoryService
-@inject IImageService ImageService
+@inject IMapper Mapper
 @page "/SGE/Directivo/GestionSalones"
 
 @using SGE.Components.Layout
@@ -224,7 +222,7 @@
     // Init
     protected override async Task OnInitializedAsync()
     {
-        AllAreas = await AreaService.GetListAreas();
+        AllAreas = Mapper.Map<List<AreaViewModel>>(await AreaService.GetListAreas());
         FilterAreas();
         categories = await CategoryService.GetListCategories(TypeCategory.AreaCategory);
         StateHasChanged();

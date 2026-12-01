@@ -3,19 +3,21 @@ using MapsterMapper;
 using SGE.Data.Models.PhysicalObjects;
 using SGE.Data;
 using Microsoft.EntityFrameworkCore;
-using SGE.Data.ViewModels;
+using SGE.Data.DTOs;
 using SGE.Data.Enums;
-using System.Runtime.Intrinsics.Arm;
 
 namespace SGE.Services
 {
     public interface IComputerService
     {
-        Task<Computer?> GetComputer(int ID);
-        Task<bool> SaveComputer(Computer computer);
-        Task<Computer?> EditComputer(Computer NewPC);
+        /// <summary>Datos para ver una computadora. Null si no existe.</summary>
+        Task<ComputerDetailsDto?> GetComputerDetails(int ID);
+        /// <summary>Datos para editar una computadora. Null si no existe.</summary>
+        Task<ComputerFormDto?> GetComputerForm(int ID);
+        Task<bool> SaveComputer(ComputerFormDto computer);
+        Task EditComputer(ComputerFormDto computer);
         Task DelComputer(int ID);
-        Task<List<ComputerViewModel>> GetListComputerDevices(TypeComputer? computerType = null);
+        Task<List<ComputerDto>> GetListComputerDevices(TypeComputer? computerType = null);
     }
 
     public class ComputerService : IComputerService
@@ -29,15 +31,18 @@ namespace SGE.Services
             _mapper = mapper;
         }
 
-        public async Task<bool> SaveComputer(Computer save)
+        public async Task<bool> SaveComputer(ComputerFormDto save)
         {
+            // El mapeo (Data/Mapping/ComputerMapping) crea la clase según el tipo
+            Computer computer = save.Type switch
+            {
+                TypeComputer.Computer => _mapper.Map<Desktop>(save),
+                TypeComputer.Netbook => _mapper.Map<Netbook>(save),
+                _ => throw new InvalidOperationException("Tipo de computadora desconocido.")
+            };
             try
             {
-                if (save is Desktop desktop && desktop.LocationId != 0)
-                {
-                    desktop.Location = await _context.Areas.FindAsync(desktop.LocationId);
-                }
-                _context.Computers.Add(save);
+                _context.Computers.Add(computer);
                 await _context.SaveChangesAsync();
                 return true;
             }
@@ -58,48 +63,41 @@ namespace SGE.Services
             await _context.SaveChangesAsync();
         }
 
-        public async Task<Computer?> GetComputer(int ID)
+        public async Task<ComputerDetailsDto?> GetComputerDetails(int ID)
         {
-            Computer? computer = await _context.Computers.FindAsync(ID);
-
-            if (computer is Desktop)
-            {
-                return _context.Computers
-                    .OfType<Desktop>()
-                    .Include(c => c.Location)
-                    .Where(c => c == computer)
-                    .SingleOrDefault();
-            }
-
-            return computer;
+            // El mapeo (Data/Mapping/ComputerMapping) se traduce a la consulta: del salón solo trae el nombre
+            return await _context.Computers.AsNoTracking()
+                .Where(c => c.Id == ID)
+                .ProjectToType<ComputerDetailsDto>(_mapper.Config)
+                .SingleOrDefaultAsync();
         }
 
-        public async Task<Computer?> EditComputer(Computer newpc)
+        public async Task<ComputerFormDto?> GetComputerForm(int ID)
+        {
+            return await _context.Computers.AsNoTracking()
+                .Where(c => c.Id == ID)
+                .ProjectToType<ComputerFormDto>(_mapper.Config)
+                .SingleOrDefaultAsync();
+        }
+
+        public async Task EditComputer(ComputerFormDto newpc)
         {
             Computer? computer = await _context.Computers.FindAsync(newpc.Id);
             if (computer == null)
                 throw new InvalidOperationException("No se encontró la Computadora.");
             try
             {
-                computer.Status = newpc.Status;
-                computer.DeviceName = newpc.DeviceName;
-                computer.OperatingSystem = newpc.OperatingSystem;
-                computer.Processor = newpc.Processor;
-                computer.RAM = newpc.RAM;
-                computer.Storage = newpc.Storage;
-                computer.typeStorage = newpc.typeStorage;
-                if (computer is Desktop desktop && newpc is Desktop newdesktop)
-                { 
-                    desktop.LocationId = newdesktop.LocationId;
-                    desktop.Location = await _context.Areas.FindAsync(newdesktop.LocationId);
-                }
-                if (computer is Netbook netbook && newpc is Netbook newnetbook)
+                // Copia los datos del formulario sobre la entidad (el Id no se toca)
+                switch (computer)
                 {
-                    netbook.Model = newnetbook.Model;
-                    netbook.IsAvailable = newnetbook.IsAvailable;
+                    case Desktop desktop:
+                        _mapper.Map(newpc, desktop);
+                        break;
+                    case Netbook netbook:
+                        _mapper.Map(newpc, netbook);
+                        break;
                 }
                 await _context.SaveChangesAsync();
-                return computer;
             }
             catch (DbUpdateException ex)
             {
@@ -108,7 +106,7 @@ namespace SGE.Services
             }
         }
 
-        public async Task<List<ComputerViewModel>> GetListComputerDevices(TypeComputer? computerType = null)
+        public async Task<List<ComputerDto>> GetListComputerDevices(TypeComputer? computerType = null)
         {
             // Sin tipo: todas. Con tipo: solo las de escritorio (Computer) o solo las netbooks.
             IQueryable<Computer> computers = _context.Computers.AsNoTracking();
@@ -117,7 +115,7 @@ namespace SGE.Services
 
             // El mapeo está en Data/Mapping/ComputerMapping
             return await computers
-                .ProjectToType<ComputerViewModel>(_mapper.Config)
+                .ProjectToType<ComputerDto>(_mapper.Config)
                 .ToListAsync();
         }
     }

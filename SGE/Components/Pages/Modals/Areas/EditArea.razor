@@ -1,13 +1,11 @@
-﻿@using System.ComponentModel.DataAnnotations
-@using SGE.Data.Models.SchoolArea
-@using SGE.Data.Models.Categories
-@using SGE.Data.ViewModels
+﻿@using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Services
 @inject IMessageService message
 @inject IAreaService AreaService
 @inject ICategoryService CategoryService
 @inject IOrientationService OrientationService
+@inject IMapper Mapper
 
 <div clas="container">
     <Form Model="@areaVM" OnFinish="OnFinish">
@@ -26,7 +24,7 @@
                 <AutoComplete @bind-Value="@areaVM.Category" Options="@categories" Style="min-width:200px" />
             </FormItem>
             <FormItem Label="Orientación del Área">
-                <Select TItem="string" TItemValue="string" @bind-Value="@areaVM.OrientationId" Style="width: 100%;">
+                <Select TItem="string" TItemValue="string" @bind-Value="@selectedOrientation" Style="width: 100%;">
                     <SelectOptions>
                         <SelectOption TItem="string" TItemValue="string" Value="@NoOrientation" Label="Ninguna (uso general)" />
                         @foreach (var orientation in orientations)
@@ -47,10 +45,11 @@
 @code {
     [Parameter] public EventCallback<bool> OnClose { get; set; }
     [Parameter] public int ID { get; set; }
-    private AreaViewModel areaVM { get; set; } = new();
+    private AreaFormViewModel areaVM { get; set; } = new();
     private const string NoOrientation = "";
+    private string selectedOrientation = NoOrientation;
     private List<string> categories = new();
-    private List<SGE.Data.Models.Orientation> orientations = new();
+    private List<OrientationOptionViewModel> orientations = new();
 
     // Funciones
     private async Task HandleClose()
@@ -61,71 +60,36 @@
     {
         try
         {
-            Area area = new()
-                {
-                    Id = areaVM.Id,
-                    Name = areaVM.Name ?? "Salón sin nombre",
-                    Location = areaVM.Location ?? "Sin especificar",
-                    AreaType = areaVM.AreaType,
-                    OrientationId = int.TryParse(areaVM.OrientationId, out var orientationId) ? orientationId : null
-                };
-            if (!string.IsNullOrEmpty(areaVM.Category)){
-                Category? category = await CategoryService.SaveCategory(TypeCategory.AreaCategory, areaVM.Category);
-                if (category != null && category is AreaCategory areaCategory)
-                    area.Category = areaCategory;
-            }
-            await AreaService.EditArea(area);
+            // La categoría se crea (si no existe) al guardar; sin categoría se conserva la que tenía
+            areaVM.OrientationId = int.TryParse(selectedOrientation, out var orientationId) ? orientationId : null;
+            await AreaService.EditArea(Mapper.Map<AreaFormDto>(areaVM));
             await OnClose.InvokeAsync(true);
             StateHasChanged();
-            await message.SuccessAsync("Ordenador editado con exito");
+            await message.SuccessAsync("Salón editado con éxito");
         }
         catch
         {
-            await message.WarningAsync("Error inesperado al editar el Ordenador.");
+            await message.WarningAsync("Error inesperado al editar el salón.");
         }
     }
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            var area = await AreaService.GetArea(ID);
-            if (area != null)
-            {
-                areaVM = new()
-                {
-                    Id = area.Id,
-                    Name = area.Name,
-                    Location = area.Location,
-                    AreaType = area.AreaType,
-                    OrientationId = area.OrientationId?.ToString() ?? NoOrientation,
-                    Category = area.Category?.Name ?? ""
-                };
-            }
+            areaVM = Mapper.Map<AreaFormViewModel>(await AreaService.GetAreaForm(ID));
+            selectedOrientation = areaVM.OrientationId?.ToString() ?? NoOrientation;
             categories = await CategoryService.GetListCategories(TypeCategory.AreaCategory);
 
             // Activas, más la actual aunque esté desactivada, para no perderla al editar
-            orientations = await OrientationService.GetActiveAsync();
-            if (area?.Orientation is { } current && orientations.All(o => o.Id != current.Id))
-                orientations.Add(current);
+            orientations = Mapper.Map<List<OrientationOptionViewModel>>(await OrientationService.GetActiveAsync());
+            if (areaVM.OrientationId is { } currentId && areaVM.OrientationName is { } currentName
+                && orientations.All(o => o.Id != currentId))
+                orientations.Add(new OrientationOptionViewModel { Id = currentId, Name = currentName });
         }
         catch(Exception ex)
         {
             await message.ErrorAsync(ex.Message);
         }
         StateHasChanged();
-    }
-
-
-    // View Model
-    private class AreaViewModel()
-    {
-        public int Id { get; set; }
-        [Required]
-        public string? Name { get; set; }
-        [Required]
-        public string? Location { get; set; }
-        public TypeArea AreaType { get; set; }
-        public string? Category { get; set; }
-        public string OrientationId { get; set; } = "";
     }
 }

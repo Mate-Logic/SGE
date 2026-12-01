@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Components.Authorization;
 using SGE.Data.Models.PhysicalObjects;
 using SGE.Data.Models.Personal;
 using Microsoft.EntityFrameworkCore;
-using SGE.Data.ViewModels;
+using Mapster;
+using MapsterMapper;
+using SGE.Data.DTOs;
 using SGE.Data.Enums;
 using System.Security.Claims;
 using SGE.Data;
@@ -13,25 +15,63 @@ namespace SGE.Services
 {
     public interface IRequestService
     {
-        //GetAllRequest, SaveRequestVM, GetRequest
-        Task<bool> SaveRequest(RequestEMATP request);
+        /// <summary>Reporta una solicitud sobre una computadora a nombre del usuario conectado.</summary>
+        Task<bool> SaveComputerRequest(int computerId, ComputerRequestDto request);
+        Task<bool> SaveStudentAccountRequest(StudentAccountRequestDto request);
         Task<bool> UpdateStatus(int Id, RequestStatus status);
         Task<bool> UpdateDate(int Id, DateTime estimated);
-        Task<RequestEMATP> GetRequest(int Id);
+        Task<RequestDetailsDto> GetRequestDetails(int Id);
         Task DelRequest(int Id);
-        Task<List<RequestViewModel>> GetListRequests(bool? forManagement = false);
+        Task<List<RequestDto>> GetListRequests(bool? forManagement = false);
     }
 
     public class RequestService : IRequestService
     {
         private readonly AuthenticationStateProvider _authenticationStateProvider;
         private readonly SGEDbContext _context;
-        public RequestService(SGEDbContext context, AuthenticationStateProvider authenticationStateProvider)
+        private readonly IMapper _mapper;
+        public RequestService(SGEDbContext context, AuthenticationStateProvider authenticationStateProvider, IMapper mapper)
         {
             _context = context;
             _authenticationStateProvider = authenticationStateProvider;
+            _mapper = mapper;
         }
-        public async Task<bool> SaveRequest(RequestEMATP request)
+        public async Task<bool> SaveComputerRequest(int computerId, ComputerRequestDto request)
+        {
+            // Los datos del formulario coinciden por nombre (Data/Mapping/RequestMapping)
+            RequestComputer save;
+            if (request.Type == TypeRequest.FailureReport)
+            {
+                FailureRequest failure = _mapper.Map<FailureRequest>(request);
+                failure.FailureDescription = request.FailureDescription ?? "No se específico la falla";
+                save = failure;
+            }
+            else if (request.Type == TypeRequest.ProgramInstallation)
+            {
+                InstallationRequest installation = _mapper.Map<InstallationRequest>(request);
+                installation.NameProgram = request.NameProgram ?? "No se específico el nombre del programa.";
+                save = installation;
+            }
+            else
+            {
+                return false;
+            }
+
+            var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
+            save.ComputerId = computerId;
+            save.ProfessorId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+            save.RequestDate = DateTime.Now;
+            return await SaveRequest(save);
+        }
+        public async Task<bool> SaveStudentAccountRequest(StudentAccountRequestDto request)
+        {
+            StudentAccountRequest save = _mapper.Map<StudentAccountRequest>(request);
+            // En la entidad es un campo (no una propiedad): se asigna aparte
+            save.StudentCellPhoneNumber = request.StudentCellPhoneNumber;
+            save.RequestDate = DateTime.Now;
+            return await SaveRequest(save);
+        }
+        private async Task<bool> SaveRequest(RequestEMATP request)
         {
             if (request != null)
             {
@@ -55,25 +95,15 @@ namespace SGE.Services
             }
             return false;
         }
-        public async Task<RequestEMATP> GetRequest(int Id)
+        public async Task<RequestDetailsDto> GetRequestDetails(int Id)
         {
-            RequestEMATP? request = await _context.ComputerRequests
+            // El mapeo (Data/Mapping/RequestMapping) se traduce a la consulta: solo los datos del tipo
+            // de solicitud, y de la computadora solo el nombre
+            return await _context.ComputerRequests.AsNoTracking()
                 .Where(r => r.Id == Id)
-                .SingleOrDefaultAsync();
-
-            if (request == null)
-                throw new InvalidOperationException("No se encontró el reporte.");
-
-            if (request is RequestComputer computerRequest)
-            {
-                await _context.Entry(computerRequest)
-                    .Reference(cr => cr.Computer)
-                    .LoadAsync();
-
-                return computerRequest;
-            }
-
-            return request;
+                .ProjectToType<RequestDetailsDto>(_mapper.Config)
+                .SingleOrDefaultAsync()
+                ?? throw new InvalidOperationException("No se encontró el reporte.");
         }
 
         public async Task DelRequest(int Id)
@@ -134,65 +164,57 @@ namespace SGE.Services
                 return false;
             }
         }
-        public async Task<List<RequestViewModel>> GetListRequests(bool? forManagement = false)
+        public async Task<List<RequestDto>> GetListRequests(bool? forManagement = false)
         {
             // Autenticación 
             var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
             var user = authState.User;
             var personIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-            List<RequestViewModel> requests = new();
+            IQueryable<RequestEMATP> requests = _context.ComputerRequests.AsNoTracking()
+                .Where(e => e.Status != RequestStatus.Archivada);
 
-            foreach (RequestEMATP i in await _context.ComputerRequests
-                .Where(e => e.Status != RequestStatus.Archivada)
-                .ToListAsync())
-            {
-                RequestViewModel add = new()
-                {
-                    ID = i.Id,
-                    ShortDescription = i.ShortDescription,
-                    RequestDate = i.RequestDate,
-                    Type = i.Type,
-                    Status = i.Status,
-                    ProfessorId = i is RequestComputer computerRequest
-                          ? computerRequest.ProfessorId
-                          : null
-                };
-                requests.Add(add);
-            }
-
+            // Fuera de la gestión, cada uno ve solo las suyas (el filtro va en la consulta, no en memoria)
             if (forManagement == false)
-                requests = requests.Where(l => l.ProfessorId == personIdClaim).ToList();
+                // RequestComputer no está mapeada en EF: se pregunta por cada tipo concreto
+                requests = requests.Where(r =>
+                    (r is FailureRequest && ((FailureRequest)r).ProfessorId == personIdClaim)
+                    || (r is InstallationRequest && ((InstallationRequest)r).ProfessorId == personIdClaim));
 
-            return requests;
+            // El mapeo (Data/Mapping/RequestMapping) se traduce a la consulta
+            return await requests
+                .ProjectToType<RequestDto>(_mapper.Config)
+                .ToListAsync();
         }
         private async Task UpdateComputerStatus(int computerId)
         {
-            List<RequestEMATP>? allRequests = await _context.ComputerRequests.ToListAsync();
+            // Solo las solicitudes de esta computadora (antes se traían todas las solicitudes de la base).
+            // Se cargan en el contexto y se leen de Local para contar también los cambios sin guardar:
+            // la solicitud nueva (SaveRequest) o el estado recién cambiado (UpdateStatus).
+            // RequestComputer no está mapeada en EF: se carga cada tipo concreto
+            await _context.ComputerRequests.OfType<FailureRequest>()
+                .Where(r => r.ComputerId == computerId)
+                .LoadAsync();
+            await _context.ComputerRequests.OfType<InstallationRequest>()
+                .Where(r => r.ComputerId == computerId)
+                .LoadAsync();
+            List<RequestStatus> statuses = _context.ComputerRequests.Local
+                .OfType<RequestComputer>()
+                .Where(r => r.ComputerId == computerId)
+                .Select(r => r.Status)
+                .ToList();
 
-            List<RequestComputer>? computerRequests = allRequests.OfType<RequestComputer>().Where(r => r.ComputerId == computerId).ToList();
-            if (computerRequests == null || !computerRequests.Any())
-            {
-                var computer = await _context.Computers.FindAsync(computerId);
-                if (computer != null) computer.Status = ComputerStatus.Fallas;
+            var computer = await _context.Computers.FindAsync(computerId);
+            if (computer == null)
                 return;
-            }
-            // Verificar el estado de las solicitudes
-            if (computerRequests.Any(r => r.Status == RequestStatus.Pendiente))
-            {
-                var computer = await _context.Computers.FindAsync(computerId);
-                if (computer != null) computer.Status = ComputerStatus.Fallas;
-            }
-            else if (computerRequests.Any(r => r.Status == RequestStatus.EnProceso))
-            {
-                var computer = await _context.Computers.FindAsync(computerId);
-                if (computer != null) computer.Status = ComputerStatus.Mantenimiento;
-            }
+
+            // Con alguna pendiente (o sin solicitudes): fallas; con alguna en proceso: mantenimiento
+            if (statuses.Count == 0 || statuses.Contains(RequestStatus.Pendiente))
+                computer.Status = ComputerStatus.Fallas;
+            else if (statuses.Contains(RequestStatus.EnProceso))
+                computer.Status = ComputerStatus.Mantenimiento;
             else
-            {
-                var computer = await _context.Computers.FindAsync(computerId);
-                if (computer != null) computer.Status = ComputerStatus.Operativo;
-            }
+                computer.Status = ComputerStatus.Operativo;
         }
 
     }

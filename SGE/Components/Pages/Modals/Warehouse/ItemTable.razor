@@ -3,11 +3,10 @@
 @using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Shared
-@using SGE.Data.Models.PhysicalObjects
 @inject IItemService ItemService
 @inject IOrientationService OrientationService
 @inject NavigationManager NavigationManager
-@inject HttpClient Http
+@inject IMapper Mapper
 
 <style>
     .template {
@@ -134,7 +133,7 @@
     private const string AllDepots = "";
     private const string GeneralUse = "general";
     private string depotFilter = AllDepots;
-    private List<SGE.Data.Models.Orientation> orientations = new();
+    private List<OrientationOptionViewModel> orientations = new();
 
     // Referencias
     private Table<ItemViewModel>? _table;
@@ -192,9 +191,9 @@
     // Init
     protected override async Task OnInitializedAsync()
     {
-        Items = await ItemService.GetListItems(DepotOrientationId);
+        Items = Mapper.Map<List<ItemViewModel>>(await ItemService.GetListItems(DepotOrientationId));
         if (DepotOrientationId is null)
-            orientations = await OrientationService.GetActiveAsync();
+            orientations = Mapper.Map<List<OrientationOptionViewModel>>(await OrientationService.GetActiveAsync());
         StateHasChanged();
     }
 

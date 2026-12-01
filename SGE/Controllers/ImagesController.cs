@@ -25,14 +25,18 @@ namespace SGE.Controllers
         [HttpGet("{id}")]
         public async Task<ActionResult> GetAbstractImage(int id)
         {
-            var abstractImage = await _context.Images.FindAsync(id);
+            // Solo el contenido y el tipo, sin seguimiento (la imagen no se modifica)
+            var image = await _context.Images.AsNoTracking()
+                .Where(i => i.Id == id)
+                .Select(i => new { i.ImageContent, i.TypeFile })
+                .SingleOrDefaultAsync();
 
-            if (abstractImage == null)
+            if (image == null)
             {
                 return NotFound();
             }
 
-            return File(abstractImage.ImageContent, abstractImage.TypeFile);
+            return File(image.ImageContent, image.TypeFile);
         }
     }
 }

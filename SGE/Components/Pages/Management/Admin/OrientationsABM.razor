@@ -1,10 +1,12 @@
 @page "/SGE/Administrador/Orientaciones"
 @using SGE.Services
+@using SGE.Data.ViewModels
 @using SGE.Components.Layout
 @layout SGELayout
 @attribute [Authorize(Roles = AppRoles.Administrador)]
 @inject IOrientationService Orientations
 @inject IMessageService message
+@inject IMapper Mapper
 @inject IOptions<SchoolOptions> School
 
 <PageTitle>Orientaciones</PageTitle>
@@ -46,7 +48,7 @@
         </p>
     </div>
 
-    <Table TItem="OrientationListItem" DataSource="@items" Loading="loading" PageSize="20" Responsive>
+    <Table TItem="OrientationViewModel" DataSource="@items" Loading="loading" PageSize="20" Responsive>
         <ColumnDefinitions>
             <PropertyColumn Title="Nombre" Property="@(o => o.Name)" Sortable />
             <Column Title="Estado" TData="string">
@@ -99,11 +101,11 @@
 }
 
 @code {
-    private List<OrientationListItem> items = new();
+    private List<OrientationViewModel> items = new();
     private bool loading = true;
     private bool saving;
     private string? newName;
-    private OrientationListItem? renaming;
+    private OrientationViewModel? renaming;
     private string? renameValue;
 
     protected override async Task OnInitializedAsync() => await Load();
@@ -111,7 +113,7 @@
     private async Task Load()
     {
         loading = true;
-        items = await Orientations.GetAllAsync();
+        items = Mapper.Map<List<OrientationViewModel>>(await Orientations.GetAllAsync());
         loading = false;
     }
 
@@ -130,7 +132,7 @@
         await Load();
     }
 
-    private void OpenRename(OrientationListItem item)
+    private void OpenRename(OrientationViewModel item)
     {
         renaming = item;
         renameValue = item.Name;
@@ -150,7 +152,7 @@
         await Load();
     }
 
-    private async Task ToggleActive(OrientationListItem item)
+    private async Task ToggleActive(OrientationViewModel item)
     {
         var result = await Orientations.SetActiveAsync(item.Id, !item.IsActive);
         if (!result.Succeeded)
@@ -161,7 +163,7 @@
         await Load();
     }
 
-    private async Task Delete(OrientationListItem item)
+    private async Task Delete(OrientationViewModel item)
     {
         var result = await Orientations.DeleteAsync(item.Id);
         if (!result.Succeeded)

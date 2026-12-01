@@ -1,10 +1,6 @@
-@using SGE.Components.Pages.Modals.Areas
-@using SGE.Data.Models.Categories
-@using SGE.Data.Models.Images
 @using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Shared
-@using SGE.Data.Models
 
 @page "/SGE/Directivo/GestionInscripciones"
 
@@ -16,6 +12,7 @@
 @using SGE.Services
 @inject ISchoolEnrollmentService SchoolEnrollmentService
 @inject INotificationService Notification
+@inject IMapper Mapper
 
 <h2>Gestión de Inscripción Escolar</h2>
 
@@ -57,8 +54,8 @@
 </Modal>
 
 @code {
-	private SchoolEnrollment? CurrentEnrollment;
-	private SchoolEnrollment EnrollmentModel = new();
+	private SchoolEnrollmentViewModel? CurrentEnrollment;
+	private SchoolEnrollmentViewModel EnrollmentModel = new();
 	private bool IsModalOpen = false;
 
 	protected override async Task OnInitializedAsync()
@@ -68,17 +65,11 @@
 
 	private async Task LoadEnrollment()
 	{
-		CurrentEnrollment = await SchoolEnrollmentService.GetCurrentEnrollmentAsync();
-		if (CurrentEnrollment != null)
-		{
-			EnrollmentModel = new SchoolEnrollment
-				{
-					Id = CurrentEnrollment.Id,
-					StartDate = CurrentEnrollment.StartDate,
-					EndDate = CurrentEnrollment.EndDate,
-					GoogleFormLink = CurrentEnrollment.GoogleFormLink
-				};
-		}
+		var current = await SchoolEnrollmentService.GetCurrentEnrollmentAsync();
+		CurrentEnrollment = current is null ? null : Mapper.Map<SchoolEnrollmentViewModel>(current);
+		// Copia para editar en el modal sin tocar lo que se muestra
+		if (current != null)
+			EnrollmentModel = Mapper.Map<SchoolEnrollmentViewModel>(current);
 	}
 
 	private void OpenModal()
@@ -97,12 +88,12 @@
 		{
 			if (CurrentEnrollment == null)
 			{
-				await SchoolEnrollmentService.CreateEnrollmentAsync(EnrollmentModel);
+				await SchoolEnrollmentService.CreateEnrollmentAsync(Mapper.Map<SchoolEnrollmentDto>(EnrollmentModel));
 				await Notification.Success(new NotificationConfig { Message = "Inscripción creada correctamente" });
 			}
 			else
 			{
-				await SchoolEnrollmentService.UpdateEnrollmentAsync(EnrollmentModel);
+				await SchoolEnrollmentService.UpdateEnrollmentAsync(Mapper.Map<SchoolEnrollmentDto>(EnrollmentModel));
 				await Notification.Success(new NotificationConfig { Message = "Inscripción actualizada correctamente" });
 			}
 
@@ -121,11 +112,11 @@
 		{
 			if (CurrentEnrollment != null)
 			{
-				await SchoolEnrollmentService.UpdateEnrollmentAsync(new SchoolEnrollment()); // Se podría implementar un método específico para borrar.
+				await SchoolEnrollmentService.UpdateEnrollmentAsync(new SchoolEnrollmentDto()); // Se podría implementar un método específico para borrar.
 				await Notification.Success(new NotificationConfig { Message = "Inscripción eliminada correctamente" });
 
 				CurrentEnrollment = null;
-				EnrollmentModel = new SchoolEnrollment();
+				EnrollmentModel = new SchoolEnrollmentViewModel();
 			}
 		}
 		catch (Exception ex)

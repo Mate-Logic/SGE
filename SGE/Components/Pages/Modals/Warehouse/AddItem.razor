@@ -1,13 +1,12 @@
 ﻿@using SGE.Services
 @using SGE.Data.Enums
 @using SGE.Data.ViewModels
-@using SGE.Data.Models.PhysicalObjects
-@using SGE.Data.Models.Categories
 
 @inject IMessageService message
 @inject IItemService ItemService
 @inject ICategoryService CategoryService
 @inject IOrientationService OrientationService
+@inject IMapper Mapper
 
 <div>
     <Form Model="@ItemVM" OnFinish="OnFinish">
@@ -38,7 +37,7 @@
             </FormItem>
 
             <FormItem Label="Categoria">
-                <AutoComplete @bind-Value="@ItemCategory" Options="@CategoryOptions" Style="min-width:200px" />
+                <AutoComplete @bind-Value="@ItemVM.Category" Options="@CategoryOptions" Style="min-width:200px" />
             </FormItem>
 
             <FormItem Label="Codigo">
@@ -65,16 +64,13 @@
 
     private const string GeneralUse = "";
     private string selectedOrientation = GeneralUse;
-    private List<SGE.Data.Models.Orientation> orientationOptions = new();
+    private List<OrientationOptionViewModel> orientationOptions = new();
     private int? SelectedOrientationId => int.TryParse(selectedOrientation, out var id) ? id : null;
 
     //Variables
-    private ItemViewModel ItemVM = new();
+    private ItemFormViewModel ItemVM = new();
     private List<string> CategoryOptions = new();
-    private string? ItemCategory;
-    private ItemCategory? ItemCategorySave;
     private ImageInput? ImageUpload { get; set; }
-    private Item? ItemSave;
 
     // Funciones
     protected override async Task OnInitializedAsync()
@@ -82,12 +78,12 @@
         ItemVM.Code = await ItemService.GenerateUniqueCodeAsync();
         CategoryOptions = await CategoryService.GetListCategories(TypeCategory.ItemCategory);
 
-        var active = await OrientationService.GetActiveAsync();
+        var active = Mapper.Map<List<OrientationOptionViewModel>>(await OrientationService.GetActiveAsync());
         if (DepotOrientationId is { } own)
         {
             orientationOptions = active.Where(o => o.Id == own).ToList();
             if (orientationOptions.Count == 0) // su orientación está desactivada: se ofrece igual
-                orientationOptions.Add(new SGE.Data.Models.Orientation { Id = own, Name = "Mi orientación" });
+                orientationOptions.Add(new OrientationOptionViewModel { Id = own, Name = "Mi orientación" });
             selectedOrientation = own.ToString();
         }
         else
@@ -103,43 +99,14 @@
 
     private async Task OnFinish()
     {
-        if (!string.IsNullOrEmpty(ItemCategory))
-        {
-            Category? category = await CategoryService.SaveCategory(TypeCategory.ItemCategory, ItemCategory);
-            if (category != null && category is ItemCategory itemCategory)
-                ItemCategorySave = itemCategory;
-        }
+        // La categoría se crea (si no existe) al guardar el objeto
+        ItemVM.OrientationId = SelectedOrientationId;
+        int? savedId = await ItemService.SaveItem(Mapper.Map<ItemFormDto>(ItemVM));
 
-        if (ItemVM.Type == TypeItem.ReturnableItem)
-        {
-            ReturnableItem item = new()
-                {
-                    Name = ItemVM.Name,
-                    Code = ItemVM.Code,
-                    Description = ItemVM.Description,
-                    OrientationId = SelectedOrientationId,
-                    Category = ItemCategorySave
-                };
-            ItemSave = await ItemService.SaveItem(item);
-        }
-
-        else if (ItemVM.Type == TypeItem.ConsumableItem)
-        {
-            ConsumableItem item = new()
-                {
-                    Name = ItemVM.Name,
-                    Code = ItemVM.Code,
-                    Description = ItemVM.Description,
-                    OrientationId = SelectedOrientationId,
-                    Category = ItemCategorySave
-                };
-            ItemSave = await ItemService.SaveItem(item);
-        }
-
-        if (ItemSave != null)
+        if (savedId is { } itemId)
         {
             if(ImageUpload != null)
-                await ImageUpload.SaveImage(ItemSave.Id);
+                await ImageUpload.SaveImage(itemId);
             ItemVM = new();
             await OnClose.InvokeAsync(true);
             await message.SuccessAsync("Se registro el Item");

@@ -1,15 +1,13 @@
+using Mapster;
+using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
 using SGE.Data;
 using SGE.Data.Models;
 using SGE.Data.Models.Personal;
+using SGE.Data.DTOs;
 
 namespace SGE.Services
 {
-    public record OrientationListItem(int Id, string Name, bool IsActive, int AreaCount, int StudentCount, int EmatpCount, int ItemCount)
-    {
-        public bool InUse => AreaCount + StudentCount + EmatpCount + ItemCount > 0;
-    }
-
     public record OperationResult(bool Succeeded, string? Error = null)
     {
         public static OperationResult Ok() => new(true);
@@ -19,26 +17,28 @@ namespace SGE.Services
     public interface IOrientationService
     {
         /// <summary>Orientaciones activas, para elegir en formularios.</summary>
-        Task<List<Orientation>> GetActiveAsync();
+        Task<List<OrientationOptionDto>> GetActiveAsync();
         /// <summary>Todas las orientaciones con su uso, para la pantalla de administración.</summary>
-        Task<List<OrientationListItem>> GetAllAsync();
+        Task<List<OrientationDto>> GetAllAsync();
         Task<OperationResult> CreateAsync(string name);
         Task<OperationResult> RenameAsync(int id, string name);
         Task<OperationResult> SetActiveAsync(int id, bool active);
         Task<OperationResult> DeleteAsync(int id);
     }
 
-    public class OrientationService(SGEDbContext context) : IOrientationService
+    public class OrientationService(SGEDbContext context, IMapper mapper) : IOrientationService
     {
         private const int MaxNameLength = 100;
 
-        public Task<List<Orientation>> GetActiveAsync() =>
+        public Task<List<OrientationOptionDto>> GetActiveAsync() =>
+            // Solo el id y el nombre (Id y Name coinciden por nombre con la entidad)
             context.Orientations.AsNoTracking()
                 .Where(o => o.IsActive)
                 .OrderBy(o => o.Name)
+                .ProjectToType<OrientationOptionDto>(mapper.Config)
                 .ToListAsync();
 
-        public async Task<List<OrientationListItem>> GetAllAsync()
+        public async Task<List<OrientationDto>> GetAllAsync()
         {
             var areaCounts = await context.Areas.AsNoTracking()
                 .Where(a => a.OrientationId != null)
@@ -64,15 +64,19 @@ namespace SGE.Services
                 .Select(g => new { Id = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.Id, x => x.Count);
 
-            var orientations = await context.Orientations.AsNoTracking().OrderBy(o => o.Name).ToListAsync();
-            return orientations.Select(o => new OrientationListItem(
-                o.Id,
-                o.Name,
-                o.IsActive,
-                areaCounts.GetValueOrDefault(o.Id),
-                studentCounts.GetValueOrDefault(o.Id),
-                ematpCounts.GetValueOrDefault(o.Id),
-                itemCounts.GetValueOrDefault(o.Id))).ToList();
+            // Se arma a partir de varias consultas agregadas (conteos por orientación)
+            var orientations = await context.Orientations.AsNoTracking()
+                .OrderBy(o => o.Name)
+                .ProjectToType<OrientationDto>(mapper.Config)
+                .ToListAsync();
+            foreach (var o in orientations)
+            {
+                o.AreaCount = areaCounts.GetValueOrDefault(o.Id);
+                o.StudentCount = studentCounts.GetValueOrDefault(o.Id);
+                o.EmatpCount = ematpCounts.GetValueOrDefault(o.Id);
+                o.ItemCount = itemCounts.GetValueOrDefault(o.Id);
+            }
+            return orientations;
         }
 
         public async Task<OperationResult> CreateAsync(string name)

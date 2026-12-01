@@ -4,54 +4,46 @@ using SGE.Data.Models.SchoolArea;
 using SGE.Data.Models.Categories;
 using SGE.Data;
 using Microsoft.EntityFrameworkCore;
-using SGE.Data.ViewModels;
+using SGE.Data.DTOs;
 using SGE.Data.Enums;
-using System.Runtime.Intrinsics.Arm;
-using SGE.Data.Models.Images;
-using SGE.Data.Models.PhysicalObjects;
-using Microsoft.AspNetCore.Mvc.TagHelpers;
 
 namespace SGE.Services
 {
     public interface IAreaService
     {
-        Task<Area?> GetArea(int ID);
-        Task<Area?> SaveArea(Area area);
-        Task<Area?> EditArea(Area newArea);
+        Task<AreaDetailsDto> GetAreaDetails(int ID);
+        Task<AreaFormDto> GetAreaForm(int ID);
+        /// <summary>Guarda un salón nuevo. Devuelve su Id, o null si no se pudo guardar.</summary>
+        Task<int?> SaveArea(AreaFormDto area);
+        Task EditArea(AreaFormDto area);
         Task DelArea(int ID);
-        Task<List<AreaViewModel>> GetListAreas();
+        Task<List<AreaDto>> GetListAreas();
     }
 
     public class AreaService : IAreaService
     {
         private readonly SGEDbContext _context;
         private readonly IMapper _mapper;
+        private readonly ICategoryService _categoryService;
 
-        public AreaService(SGEDbContext context, IMapper mapper)
+        public AreaService(SGEDbContext context, IMapper mapper, ICategoryService categoryService)
         {
             _context = context;
             _mapper = mapper;
+            _categoryService = categoryService;
         }
 
-        public async Task<Area?> SaveArea(Area save)
+        public async Task<int?> SaveArea(AreaFormDto save)
         {
             try
             {
-                if (save.Category != null){
-                    AreaCategory? category = await _context.Categories
-                        .OfType<AreaCategory>()
-                        .FirstOrDefaultAsync(v => v.Id == save.Category.Id)
-                        ?? throw new InvalidOperationException("No se encontró la categoría.");
+                // El mapeo está en Data/Mapping/AreaMapping
+                Area area = _mapper.Map<Area>(save);
+                area.Category = await GetOrCreateCategory(save.Category);
 
-                    category.Areas ??= new();
-
-                    category.Areas.Add(save);
-                    save.Category = category;
-                }
-                _context.Areas.Add(save);
+                _context.Areas.Add(area);
                 await _context.SaveChangesAsync();
-
-                return _context.Areas.Where(a => a == save).SingleOrDefault();
+                return area.Id;
             }
             catch (DbUpdateException ex)
             {
@@ -69,32 +61,22 @@ namespace SGE.Services
             _context.Areas.Remove(area);
             await _context.SaveChangesAsync();
         }
-        public async Task<Area?> EditArea(Area newArea)
+
+        public async Task EditArea(AreaFormDto newArea)
         {
             Area? area = await _context.Areas.FindAsync(newArea.Id);
             if (area == null)
                 throw new InvalidOperationException("No se encontró el Area.");
             try
             {
-                area.Name = newArea.Name;
-                area.Location = newArea.Location;
-                area.AreaType = newArea.AreaType;
-                area.OrientationId = newArea.OrientationId;
+                // Copia nombre, ubicación, tipo y orientación (el Id no se toca)
+                _mapper.Map(newArea, area);
 
-                if (newArea.Category != null){
-                    AreaCategory? category = await _context.Categories
-                        .OfType<AreaCategory>()
-                        .FirstOrDefaultAsync(v => v.Id == newArea.Category.Id)
-                        ?? throw new InvalidOperationException("No se encontró la categoría.");
-
-                    category.Areas ??= new();
-
-                    category.Areas.Add(area);
+                // Sin categoría en el formulario se conserva la que tenía
+                if (await GetOrCreateCategory(newArea.Category) is { } category)
                     area.Category = category;
-                }
 
                 await _context.SaveChangesAsync();
-                return area;
             }
             catch (DbUpdateException ex)
             {
@@ -102,21 +84,50 @@ namespace SGE.Services
                 throw new InvalidOperationException("Error inesperado al editar el Area.");
             }
         }
-        public async Task<Area?> GetArea(int ID)
+
+        public async Task<AreaDetailsDto> GetAreaDetails(int ID)
         {
-            Area? area = await _context.Areas.Include(a => a.Category).Include(a => a.Orientation).Where(a => a.Id == ID).SingleOrDefaultAsync();
-
-            if (area == null)
-                throw new InvalidOperationException("No se encontró el salón.");
-
-            return area;
+            // El mapeo (Data/Mapping/AreaMapping) se traduce a la consulta: categoría y orientación solo por nombre
+            return await _context.Areas.AsNoTracking()
+                .Where(a => a.Id == ID)
+                .ProjectToType<AreaDetailsDto>(_mapper.Config)
+                .SingleOrDefaultAsync()
+                ?? throw new InvalidOperationException("No se encontró el salón.");
         }
-        public async Task<List<AreaViewModel>> GetListAreas()
+
+        public async Task<AreaFormDto> GetAreaForm(int ID)
+        {
+            return await _context.Areas.AsNoTracking()
+                .Where(a => a.Id == ID)
+                .ProjectToType<AreaFormDto>(_mapper.Config)
+                .SingleOrDefaultAsync()
+                ?? throw new InvalidOperationException("No se encontró el salón.");
+        }
+
+        public async Task<List<AreaDto>> GetListAreas()
         {
             // El mapeo (Data/Mapping/AreaMapping) se traduce a la consulta: trae categoría e imagen
             return await _context.Areas.AsNoTracking()
-                .ProjectToType<AreaViewModel>(_mapper.Config)
+                .ProjectToType<AreaDto>(_mapper.Config)
                 .ToListAsync();
+        }
+
+        /// <summary>
+        /// Categoría de salón con ese nombre; si no existe, la crea. Null si no hay nombre o no es válido.
+        /// </summary>
+        private async Task<AreaCategory?> GetOrCreateCategory(string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return null;
+
+            int? categoryId = await _categoryService.SaveCategory(TypeCategory.AreaCategory, name);
+            if (categoryId is null)
+                return null;
+
+            // Si el nombre ya existe como categoría de objetos, no se usa
+            return await _context.Categories
+                .OfType<AreaCategory>()
+                .FirstOrDefaultAsync(c => c.Id == categoryId);
         }
     }
 }

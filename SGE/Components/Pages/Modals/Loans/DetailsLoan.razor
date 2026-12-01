@@ -1,27 +1,26 @@
-﻿@using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan
-@using SGE.Data.Models.PhysicalObjects
-@using SGE.Data.ViewModels
+﻿@using SGE.Data.ViewModels
 @using SGE.Data.Enums
 @using SGE.Services
 @using SGE.Shared
 @inject ILoanService LoanService
+@inject IMapper Mapper
 
 @if (loan != null)
 {
-    <p><b>Responsable: </b>@loan.Professor.Name  @loan.Professor.Surname</p>
+    <p><b>Responsable: </b>@loan.ProfessorName</p>
     <p><b>Tipo de prestamo: </b>@loan.Type.GetDisplayName()</p>
     <p><b>Estado: </b>@loan.Status.GetDisplayName()</p>
     <p><b>Fecha Solicitado: </b>@loan.SubmitDate.ToShortDateString()</p>
     <p><b>Fecha Requerido: </b>@loan.RequiredDate.ToShortDateString()</p>
     <p><b>Horario: </b>@loan.StartTime.ToShortTimeString() hasta @loan.FinishTime.ToShortTimeString()</p>
     <p><b>Grado y División: </b>@loan.SchoolGrade</p>
-    @if (loan is NetbookLoan netbookLoan)
+    @if (loan.Type == TypeLoan.NetbookLoan)
     {
-        <p><b>Netbooks Solicitadas: </b>@string.Join(", ", netbookLoan.Netbooks.Select(n => n.DeviceName))</p>
+        <p><b>Netbooks Solicitadas: </b>@string.Join(", ", loan.Assets)</p>
     }
-    else if(loan is ItemLoan itemLoan)
+    else if (loan.Type == TypeLoan.ItemLoan)
     {
-        <p><b>Objetos Solicitados: </b>@string.Join(", ", itemLoan.Items.Select(n => n.Name))</p>
+        <p><b>Objetos Solicitados: </b>@string.Join(", ", loan.Assets)</p>
     }
 }
 
@@ -29,14 +28,12 @@
     [Parameter]
     public int Id { get; set; }
 
-    private Loan loan { get; set; } = null!;
+    private LoanDetailsViewModel? loan { get; set; }
 
     // Init
     protected override async Task OnParametersSetAsync()
     {
-        loan = await LoanService.GetLoanById(Id) ?? 
-            throw new Exception("No se encontro el Prestamo");
-
+        loan = Mapper.Map<LoanDetailsViewModel>(await LoanService.GetLoanDetails(Id));
         StateHasChanged();
     }
 }

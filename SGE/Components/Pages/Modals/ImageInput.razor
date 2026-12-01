@@ -1,6 +1,5 @@
 ﻿@using SGE.Services
 @using SGE.Data.Enums
-@using SGE.Data.Models.Images
 @using System.IO
 @inject IMessageService message
 @inject IImageService ImageService
@@ -34,45 +33,16 @@
                 imageContent = ms.ToArray();
             }
 
-            switch (ImageType)
+            // El servicio la asocia al salón, al objeto o a la persona según el tipo
+            return await ImageService.SaveImage(new ImageUploadDto
             {
-                case TypeImage.AreaImage:
-                    var save_area = new AreaImage_Area
-                        {
-                            ImageName = InputFile.File.Name,
-                            TypeFile = InputFile.File.ContentType,
-                            ImageType = ImageType,
-                            AreaId = ReferenceId,
-                            ImageContent = imageContent
-                        };
-                    await ImageService.SaveImage(save_area);
-                    break;
-
-                case TypeImage.ProfileImage:
-                    var save_profile = new ProfileImage_Person
-                        {
-                            ImageName = InputFile.File.Name,
-                            TypeFile = InputFile.File.ContentType,
-                            ImageType = ImageType,
-                            PersonId = ProfileId,
-                            ImageContent = imageContent
-                        };
-                    await ImageService.SaveImage(save_profile);
-                    break;
-
-                case TypeImage.ItemImage:
-                    var save_item = new ItemImage_Item
-                        {
-                            ImageName = InputFile.File.Name,
-                            TypeFile = InputFile.File.ContentType,
-                            ImageType = ImageType,
-                            ItemId = ReferenceId,
-                            ImageContent = imageContent
-                        };
-                    await ImageService.SaveImage(save_item);
-                    break;
-            }
-            return true;
+                ImageType = ImageType,
+                ImageName = InputFile.File.Name,
+                TypeFile = InputFile.File.ContentType,
+                ImageContent = imageContent,
+                ReferenceId = ReferenceId,
+                PersonId = ProfileId
+            });
         }
         catch (Exception ex)
         {
