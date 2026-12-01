@@ -11,6 +11,8 @@
 	<ItemGroup>
 		<PackageReference Include="AntDesign" Version="1.6.2" />
 		<PackageReference Include="AntDesign.Charts" Version="0.8.0" />
+		<PackageReference Include="Mapster" Version="10.0.14" />
+		<PackageReference Include="Mapster.DependencyInjection" Version="10.0.14" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Abstractions" Version="10.0.15" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Analyzers" Version="10.0.15" />

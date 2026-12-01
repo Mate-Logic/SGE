@@ -1,3 +1,5 @@
+using Mapster;
+using MapsterMapper;
 using SGE.Data.Models.PhysicalObjects.PhysicalAssets.Loan;
 using Microsoft.AspNetCore.Components.Authorization;
 using SGE.Data.Models.PhysicalObjects;
@@ -25,11 +27,13 @@ namespace SGE.Services
     {
         private readonly AuthenticationStateProvider _authenticationStateProvider;
         private readonly SGEDbContext _context;
+        private readonly IMapper _mapper;
 
-        public LoanService(SGEDbContext context, AuthenticationStateProvider authenticationStateProvider)
+        public LoanService(SGEDbContext context, AuthenticationStateProvider authenticationStateProvider, IMapper mapper)
         {
             _context = context;
             _authenticationStateProvider = authenticationStateProvider;
+            _mapper = mapper;
         }
         public async Task<Loan> SaveLoan(Loan save)
         {
@@ -96,71 +100,30 @@ namespace SGE.Services
             var user = authState.User;
             var personIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-            // Cargar los préstamos y assets relacionados en una sola consulta
-            var loansQuery = _context.Loans.AsNoTracking();
+            // Un profesor solo ve sus préstamos (salvo para calcular la disponibilidad)
+            var onlyOwn = user.IsInRole(AppRoles.Profesor) && forAvailability == false;
 
-            if (typeLoan == TypeLoan.NetbookLoan)
+            // El mapeo (Data/Mapping/LoanMapping) se traduce a la consulta, con los objetos de cada préstamo
+            List<LoanViewModel> loans = typeLoan switch
             {
-                loansQuery = loansQuery
-                    .OfType<NetbookLoan>()
-                    .Include(loan => loan.Netbooks);
-            }
-            else if (typeLoan == TypeLoan.ItemLoan)
+                TypeLoan.NetbookLoan => await _context.Loans.AsNoTracking().OfType<NetbookLoan>()
+                    .Where(l => !onlyOwn || l.ProfessorId == personIdClaim)
+                    .ProjectToType<LoanViewModel>(_mapper.Config)
+                    .ToListAsync(),
+                TypeLoan.ItemLoan => await _context.Loans.AsNoTracking().OfType<ItemLoan>()
+                    .Where(l => !onlyOwn || l.ProfessorId == personIdClaim)
+                    .ProjectToType<LoanViewModel>(_mapper.Config)
+                    .ToListAsync(),
+                _ => new()
+            };
+
+            // Sin repetidos (se hace en memoria: EF no traduce Distinct dentro de una colección proyectada)
+            foreach (var loan in loans)
             {
-                loansQuery = loansQuery
-                    .OfType<ItemLoan>()
-                    .Include(loan => loan.Items);
+                loan.Assets = loan.Assets.Distinct().ToList();
+                loan.ItemOrientationIds = loan.ItemOrientationIds.Distinct().ToList();
             }
-
-            var loans = await loansQuery
-                .Select(loan => new
-                {
-                    Id = loan.Id,
-                    Status = loan.Status,
-                    RequiredDate = loan.RequiredDate,
-                    StartTime = loan.StartTime,
-                    FinishTime = loan.FinishTime,
-                    SchoolGrade = loan.SchoolGrade,
-                    ProfessorId = loan.ProfessorId,
-                    Assets = typeLoan == TypeLoan.NetbookLoan
-                        ? ((NetbookLoan)loan).Netbooks.Select(n => n.DeviceName).ToList()
-                        : ((ItemLoan)loan).Items.Select(i => i.Name).ToList()
-                })
-                .ToListAsync();
-
-            // Si es un profesor, evitar recibir otros prestamos
-            if (user.IsInRole(AppRoles.Profesor) && forAvailability == false){
-                loans = loans.Where(l => l.ProfessorId == personIdClaim).ToList();
-            }
-
-            // Orientación (depósito) de los objetos de cada préstamo, para saber qué EMATP lo gestiona
-            var itemOrientations = new Dictionary<int, List<int?>>();
-            if (typeLoan == TypeLoan.ItemLoan)
-            {
-                var loanIds = loans.Select(l => l.Id).ToList();
-                itemOrientations = (await _context.Loans.AsNoTracking()
-                    .OfType<ItemLoan>()
-                    .Where(l => loanIds.Contains(l.Id))
-                    .SelectMany(l => l.Items.Select(i => new { LoanId = l.Id, i.OrientationId }))
-                    .ToListAsync())
-                    .GroupBy(x => x.LoanId)
-                    .ToDictionary(g => g.Key, g => g.Select(x => x.OrientationId).Distinct().ToList());
-            }
-
-            // Transformar a ViewModel
-            return loans.Select(loan => new LoanViewModel
-            {
-                Id = loan.Id,
-                Type = typeLoan,
-                Status = loan.Status,
-                RequiredDate = loan.RequiredDate,
-                StartTime = loan.StartTime,
-                FinishTime = loan.FinishTime,
-                SchoolGrade = loan.SchoolGrade,
-                Professor = loan.ProfessorId,
-                Assets = loan.Assets.Distinct().ToList(),
-                ItemOrientationIds = itemOrientations.GetValueOrDefault(loan.Id) ?? new()
-            }).ToList();
+            return loans;
         }
         public async Task<LoanStatus?> UpdateStatus(int Id, LoanStatus status )
         {

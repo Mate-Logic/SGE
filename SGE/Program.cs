@@ -13,6 +13,8 @@ using System.Globalization;
 using AntDesign;
 using ImageService = SGE.Services.ImageService;
 using Microsoft.Extensions.Options;
+using Mapster;
+using MapsterMapper;
 
 namespace SGE
 {
@@ -123,6 +125,16 @@ namespace SGE
             builder.Services.AddScoped<ISchoolEnrollmentService, SchoolEnrollmentService>();
             builder.Services.AddScoped<IReservationService, ReservationService>();
             builder.Services.AddScoped<IReservableAreaService, ReservableAreaService>();
+
+            // Mapster: mapeos entre entidades y view models (ver la sección «Mapeos: Mapster» de AGENTS.md).
+            // - Las reglas van en clases que implementan IRegister, en Data/Mapping; Scan las busca en
+            //   este ensamblado y las carga al arrancar, así que no hay que registrarlas una por una.
+            // - TypeAdapterConfig es único para toda la app (singleton). Los servicios reciben IMapper
+            //   (ServiceMapper, scoped como ellos) y usan _mapper.Config con ProjectToType en las consultas.
+            var mapsterConfig = TypeAdapterConfig.GlobalSettings;
+            mapsterConfig.Scan(typeof(Program).Assembly);
+            builder.Services.AddSingleton(mapsterConfig);
+            builder.Services.AddScoped<IMapper, ServiceMapper>();
 
             // Registrar los servicios Singleton
 

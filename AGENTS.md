@@ -61,7 +61,7 @@ dotnet build SGE.sln -c Release
 ```
 
 - Solo se puede hacer el commit si la compilación termina con **0 errores** (código de salida 0). Si falla, no se hace el commit: primero se corrigen los errores y se vuelve a compilar.
-- **No añadir advertencias nuevas.** El proyecto ya tiene advertencias, sobre todo de nulabilidad (`CS86xx`) y de APIs obsoletas de AntDesign (`CS0618`). El máximo permitido es `MAX_WARNINGS` en `.github/workflows/build.yml` (30 en una compilación limpia); el workflow falla si se supera. Si se corrigen advertencias, bajar ese número en la misma PR.
+- **No añadir advertencias nuevas.** El proyecto ya tiene advertencias, sobre todo de nulabilidad (`CS86xx`) y de APIs obsoletas de AntDesign (`CS0618`). El máximo permitido es `MAX_WARNINGS` en `.github/workflows/build.yml` (26 en una compilación limpia); el workflow falla si se supera. Si se corrigen advertencias, bajar ese número en la misma PR.
 - No se permite «arreglar» la compilación saltándose las comprobaciones: nada de desactivar `Nullable`, añadir `#pragma warning disable` o `<NoWarn>` para ocultar problemas, comentar código que no compila, ni usar `git commit --no-verify`.
 - Si la compilación no se puede ejecutar (falta el SDK, no hay red para restaurar paquetes, etc.), no hacer el commit: avisar al usuario y explicar el motivo.
 
@@ -124,6 +124,18 @@ Igual que con Context7, antes de tocar el repositorio el agente comprueba que ti
 
 - Antes de usar o cambiar cualquier componente de Ant Design Blazor (`Table`, `Form`, `Modal`, `Layout`, `Sider`, `Flex`, etc.), consultar su API con `search_components` y los ejemplos con `search_component_demos` o `get_demo_source` (formato `Componente:Escenario`).
 - El MCP documenta la última versión de Ant Design Blazor. Comprobar la versión del paquete `AntDesign` en `SGE.csproj` y, si es distinta, tenerlo en cuenta (puede haber parámetros nuevos o marcados como obsoletos).
+
+## Mapeos: Mapster
+
+Para convertir entidades en view models (y viceversa) se usa [Mapster](https://github.com/MapsterMapper/Mapster) (paquetes `Mapster` y `Mapster.DependencyInjection`). No se escriben mapeos a mano con `new XViewModel { ... }` en los servicios.
+
+- **Dónde van las reglas:** en `SGE/Data/Mapping`, una clase por entidad que implementa `IRegister` (por ejemplo, `ItemMapping`). `Program.cs` las carga solas con `TypeAdapterConfig.GlobalSettings.Scan(...)`; no hay que registrarlas a mano.
+- **Qué se configura:** solo lo que no coincide por nombre. Mapster compara los nombres de forma exacta (`ID` no es `Id`), así que esas propiedades se mapean con `.Map(dest => ..., src => ...)`. Las propiedades calculadas (solo `get`) del view model se ignoran solas.
+- **En los servicios:** se inyecta `IMapper` (`MapsterMapper`).
+  - Consultas a la base: `query.ProjectToType<XViewModel>(_mapper.Config)`. El mapeo se traduce a SQL, así que no hace falta `Include` y no hay consultas extra por fila. Las expresiones de `.Map(...)` tienen que poder traducirse a SQL: navegaciones con `!= null ? ... : ...` en lugar de `?.`, y nada de métodos propios.
+  - Objetos que ya están en memoria: `_mapper.Map<XViewModel>(objeto)`.
+- **Limitaciones de EF:** `Distinct` dentro de una colección proyectada no se traduce; se hace en memoria después de la consulta (ver `LoanService.GetLoanList`).
+- **Documentación:** consultar la de Mapster con Context7 (`/mapstermapper/mapster`) indicando la versión de `SGE.csproj`.
 
 ## Mensajes de commit: Conventional Commits en español
 
