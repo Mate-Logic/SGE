@@ -58,7 +58,8 @@ namespace SGE
                     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
                     options.Lockout.AllowedForNewUsers = true;
 
-                    // Se inicia sesión con nombre de usuario; el correo es opcional
+                    // Se inicia sesión con el DNI (solo números); el correo es opcional
+                    options.User.AllowedUserNameCharacters = "0123456789";
                     options.User.RequireUniqueEmail = false;
                     options.SignIn.RequireConfirmedAccount = false;
                 })
@@ -67,6 +68,7 @@ namespace SGE
                 .AddSignInManager()
                 .AddDefaultTokenProviders()
                 .AddErrorDescriber<SpanishIdentityErrorDescriber>()
+                .AddPasswordValidator<DocumentPasswordValidator>()
                 .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>();
 
             builder.Services.ConfigureApplicationCookie(options =>
@@ -160,7 +162,7 @@ namespace SGE
             // Después de la autenticación: el token antifalsificación se valida con el usuario de la sesión
             app.UseAntiforgery();
 
-            // Quien tiene una contraseña temporal tiene que cambiarla antes de usar el sistema
+            // Quien entra con la contraseña inicial (su DNI) tiene que cambiarla antes de usar el sistema
             app.Use(async (context, next) =>
             {
                 var path = context.Request.Path;

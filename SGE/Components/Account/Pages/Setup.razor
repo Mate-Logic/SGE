@@ -28,8 +28,8 @@
     <InputText id="surname" @bind-Value="Input.Surname" autocomplete="family-name" />
     <ValidationMessage For="() => Input.Surname" />
 
-    <label for="username">Usuario</label>
-    <InputText id="username" @bind-Value="Input.UserName" autocomplete="username" />
+    <label for="username">DNI <span class="account-optional">(solo números, será tu usuario)</span></label>
+    <InputText id="username" @bind-Value="Input.UserName" autocomplete="username" inputmode="numeric" />
     <ValidationMessage For="() => Input.UserName" />
 
     <label for="email">Correo <span class="account-optional">(opcional)</span></label>
@@ -56,7 +56,7 @@
     <button type="submit" class="account-button">Crear administrador</button>
 </EditForm>
 
-<p class="account-hint">La contraseña debe tener al menos 8 caracteres, con un número y una letra minúscula.</p>
+<p class="account-hint">La contraseña debe tener al menos 8 caracteres, con un número y una letra minúscula, y no puede contener tu DNI.</p>
 
 @code {
     [SupplyParameterFromForm]
@@ -87,7 +87,7 @@
             return;
         }
 
-        var user = await UserManager.FindByNameAsync(Input.UserName.Trim());
+        var user = await UserManager.FindByNameAsync(Input.UserName);
         if (user is not null)
         {
             await SignInManager.SignInAsync(user, isPersistent: false);

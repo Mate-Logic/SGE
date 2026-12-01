@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Identity;
 namespace SGE.Data.Models.Identity
 {
     /// <summary>
-    /// Cuenta local del sistema. El inicio de sesión es con nombre de usuario; el correo es opcional.
+    /// Cuenta local del sistema. El usuario (UserName) es el DNI, solo números; el correo es opcional.
     /// Si el usuario tiene un rol funcional, existe una Person con el mismo Id (PersonId).
     /// </summary>
     public class ApplicationUser : IdentityUser

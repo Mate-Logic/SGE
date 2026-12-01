@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SGE.Data;
@@ -22,10 +21,9 @@ namespace SGE.Services
         bool IsLocked,
         bool MustChangePassword);
 
-    /// <summary>Resultado de una operación sobre cuentas. TemporaryPassword se devuelve al crear o restablecer.</summary>
-    public record AccountResult(bool Succeeded, string? Error = null, string? TemporaryPassword = null)
+    public record AccountResult(bool Succeeded, string? Error = null)
     {
-        public static AccountResult Ok(string? temporaryPassword = null) => new(true, null, temporaryPassword);
+        public static AccountResult Ok() => new(true);
         public static AccountResult Fail(string error) => new(false, error);
     }
 
@@ -33,10 +31,16 @@ namespace SGE.Services
     {
         public string? Id { get; set; }
 
-        [Required(ErrorMessage = "Ingresá el nombre de usuario.")]
-        [StringLength(64, MinimumLength = 3, ErrorMessage = "El nombre de usuario debe tener entre 3 y 64 caracteres.")]
-        [RegularExpression(@"^[a-zA-Z0-9._@+-]+$", ErrorMessage = "Usá solo letras sin tildes, números y los caracteres . _ @ + -")]
-        public string UserName { get; set; } = string.Empty;
+        /// <summary>DNI: es el usuario para iniciar sesión y la contraseña inicial. Solo números.</summary>
+        [Required(ErrorMessage = "Ingresá el DNI.")]
+        [RegularExpression(@"^[0-9]{6,9}$", ErrorMessage = "El DNI tiene que tener solo números (entre 6 y 9).")]
+        public string UserName
+        {
+            get => userName;
+            set => userName = DocumentNumber.Normalize(value);
+        }
+
+        private string userName = string.Empty;
 
         [Required(ErrorMessage = "Ingresá el nombre.")]
         [StringLength(255)]
@@ -131,24 +135,27 @@ namespace SGE.Services
 
         public async Task<AccountResult> CreateUserAsync(UserFormModel model)
         {
+            if (Validate(model) is { } invalid) return invalid;
             if (!IsValidFunctionalRole(model.FunctionalRole))
                 return AccountResult.Fail("El rol elegido no existe.");
             if (string.IsNullOrWhiteSpace(model.FunctionalRole) && !model.IsAdmin)
                 return AccountResult.Fail("Elegí un rol o marcá al usuario como administrador.");
 
-            var temporaryPassword = GenerateTemporaryPassword();
             var user = new ApplicationUser
             {
-                UserName = model.UserName.Trim(),
+                UserName = model.UserName,
                 Name = model.Name.Trim(),
                 Surname = model.Surname.Trim(),
                 Email = NullIfEmpty(model.Email),
                 MustChangePassword = true
             };
+            // Contraseña inicial: el DNI. No pasa por la política de contraseñas
+            // porque el usuario está obligado a cambiarla la primera vez que entra.
+            user.PasswordHash = userManager.PasswordHasher.HashPassword(user, user.UserName);
 
             return await InTransactionAsync(async () =>
             {
-                var created = await userManager.CreateAsync(user, temporaryPassword);
+                var created = await userManager.CreateAsync(user);
                 if (!created.Succeeded) return Fail(created);
 
                 var roles = await SetRolesAsync(user, model.FunctionalRole, model.IsAdmin);
@@ -156,13 +163,14 @@ namespace SGE.Services
 
                 await SyncPersonAsync(user, model.FunctionalRole);
                 logger.LogInformation("Usuario {UserName} creado.", user.UserName);
-                return AccountResult.Ok(temporaryPassword);
+                return AccountResult.Ok();
             });
         }
 
         public async Task<AccountResult> UpdateUserAsync(UserFormModel model, string currentUserId)
         {
             if (model.Id is null) return AccountResult.Fail("Falta el usuario a modificar.");
+            if (Validate(model) is { } invalid) return invalid;
             if (!IsValidFunctionalRole(model.FunctionalRole))
                 return AccountResult.Fail("El rol elegido no existe.");
             if (string.IsNullOrWhiteSpace(model.FunctionalRole) && !model.IsAdmin)
@@ -182,7 +190,7 @@ namespace SGE.Services
 
             return await InTransactionAsync(async () =>
             {
-                var newUserName = model.UserName.Trim();
+                var newUserName = model.UserName;
                 if (!string.Equals(user.UserName, newUserName, StringComparison.Ordinal))
                 {
                     var renamed = await userManager.SetUserNameAsync(user, newUserName);
@@ -217,14 +225,14 @@ namespace SGE.Services
             var user = await userManager.FindByIdAsync(userId);
             if (user is null) return AccountResult.Fail("El usuario ya no existe.");
 
-            var temporaryPassword = GenerateTemporaryPassword();
-            var token = await userManager.GeneratePasswordResetTokenAsync(user);
-            var reset = await userManager.ResetPasswordAsync(user, token, temporaryPassword);
-            if (!reset.Succeeded) return Fail(reset);
-
+            // La contraseña vuelve a ser el DNI y hay que cambiarla al entrar
+            user.PasswordHash = userManager.PasswordHasher.HashPassword(user, user.UserName!);
             user.MustChangePassword = true;
             var updated = await userManager.UpdateAsync(user);
             if (!updated.Succeeded) return Fail(updated);
+
+            // Cierra las sesiones abiertas con la contraseña anterior
+            await userManager.UpdateSecurityStampAsync(user);
 
             // Quita el bloqueo temporal por intentos fallidos, pero no el que puso un administrador
             await userManager.ResetAccessFailedCountAsync(user);
@@ -233,7 +241,7 @@ namespace SGE.Services
                 await userManager.SetLockoutEndDateAsync(user, null);
             }
             logger.LogInformation("Contraseña del usuario {UserName} restablecida.", user.UserName);
-            return AccountResult.Ok(temporaryPassword);
+            return AccountResult.Ok();
         }
 
         public async Task<AccountResult> SetLockedAsync(string userId, bool locked, string currentUserId)
@@ -276,6 +284,7 @@ namespace SGE.Services
 
         public async Task<AccountResult> CreateInitialAdminAsync(InitialAdminModel model)
         {
+            if (Validate(model) is { } invalid) return invalid;
             if (!IsValidFunctionalRole(model.FunctionalRole))
                 return AccountResult.Fail("El rol elegido no existe.");
 
@@ -287,7 +296,7 @@ namespace SGE.Services
 
                 var user = new ApplicationUser
                 {
-                    UserName = model.UserName.Trim(),
+                    UserName = model.UserName,
                     Name = model.Name.Trim(),
                     Surname = model.Surname.Trim(),
                     Email = NullIfEmpty(model.Email),
@@ -314,6 +323,15 @@ namespace SGE.Services
         }
 
         // ---------- Auxiliares ----------
+
+        /// <summary>Valida las anotaciones del modelo (DNI, nombre, correo...) también fuera de los formularios.</summary>
+        private static AccountResult? Validate(object model)
+        {
+            var results = new List<ValidationResult>();
+            return Validator.TryValidateObject(model, new ValidationContext(model), results, validateAllProperties: true)
+                ? null
+                : AccountResult.Fail(string.Join(" ", results.Select(r => r.ErrorMessage)));
+        }
 
         private static bool IsValidFunctionalRole(string? role) =>
             string.IsNullOrWhiteSpace(role) || AppRoles.Funcionales.Contains(role);
@@ -437,21 +455,5 @@ namespace SGE.Services
             }
         }
 
-        /// <summary>Contraseña temporal de 10 caracteres sin caracteres confusos (0/O, 1/l/I).</summary>
-        private static string GenerateTemporaryPassword()
-        {
-            const string lower = "abcdefghjkmnpqrstuvwxyz";
-            const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-            const string digits = "23456789";
-            const string all = lower + upper + digits;
-
-            var chars = new char[10];
-            chars[0] = lower[RandomNumberGenerator.GetInt32(lower.Length)];
-            chars[1] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
-            for (var i = 2; i < chars.Length; i++)
-                chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
-            RandomNumberGenerator.Shuffle(chars.AsSpan());
-            return new string(chars);
-        }
     }
 }
