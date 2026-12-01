@@ -93,6 +93,18 @@ namespace SGE.Services
         public async Task<OperationResult> DeliverAsync(int loanId, List<int> assetIds)
         {
             var user = await LoanUser.FromAsync(authenticationStateProvider);
+            var ids = assetIds.Distinct().ToList();
+
+            // En fila: que no se entregue dos veces (o se cancele mientras se entrega) ni se entreguen
+            // las mismas netbooks u objetos a dos préstamos a la vez
+            await using var transaction = await LoanLocks.BeginAsync(context);
+            await LoanLocks.LockLoansAsync(context, [loanId]);
+            var type = await context.Loans.Where(l => l.Id == loanId).Select(l => (TypeLoan?)l.Type).FirstOrDefaultAsync();
+            if (type == TypeLoan.NetbookLoan)
+                await LoanLocks.LockNetbooksAsync(context);
+            else if (type == TypeLoan.ItemLoan)
+                await LoanLocks.LockItemsAsync(context, ids);
+
             var loan = await context.Loans.Include(l => l.Assets).FirstOrDefaultAsync(l => l.Id == loanId);
             if (loan is null)
                 return OperationResult.Fail("El préstamo ya no existe.");
@@ -101,7 +113,6 @@ namespace SGE.Services
             if (loan.Status != LoanStatus.Pending)
                 return OperationResult.Fail("El préstamo ya se entregó o se cerró.");
 
-            var ids = assetIds.Distinct().ToList();
             if (ids.Count == 0)
                 return OperationResult.Fail(loan.Type == TypeLoan.NetbookLoan ? "Elegí las netbooks que entregás." : "Elegí los objetos que entregás.");
             var names = await AvailableNames(loan.Type, ids, user);
@@ -109,19 +120,29 @@ namespace SGE.Services
                 return OperationResult.Fail("Alguna de las elegidas ya no está disponible (está prestada, tiene fallas o no existe).");
 
             var now = DateTime.Now;
+            var checkStart = EffectiveStart(loan.RequiredDate, loan.StartTime, loan.FinishTime, now);
             string detail;
             if (loan.Type == TypeLoan.NetbookLoan)
             {
+                // Si se entregan más netbooks de las reservadas, las extras no pueden quitarle lugar a otras reservas
+                if (loan.Quantity is { } reservedQuantity && ids.Count > reservedQuantity
+                    && await CheckNetbookReservationsAsync(loan.RequiredDate, checkStart, loan.FinishTime, ids.Count, loan.Id) is { } conflict)
+                    return conflict;
+
                 loan.Assets.AddRange(ids.Select(id => new LoanAsset { NetbookId = id, DeliveredAt = now }));
                 detail = JoinNames(ids, names) + (loan.Quantity is { } quantity && quantity != ids.Count ? $" (se reservaron {quantity})" : "");
             }
             else
             {
-                // Objetos: se entregan los elegidos; los reservados que no se entregan salen de la reserva
+                // Objetos: se entregan los elegidos; los que no estaban en esta reserva no pueden estar reservados por otro
+                var addedIds = ids.Where(id => loan.Assets.All(a => a.ItemId != id)).ToList();
+                if (await CheckItemReservationsAsync(loan.RequiredDate, checkStart, loan.FinishTime, addedIds, names, loan.Id) is { } conflict)
+                    return conflict;
+
                 var notDelivered = loan.Assets.Where(a => a.DeliveredAt == null && !ids.Contains(a.ItemId!.Value)).ToList();
                 foreach (var asset in loan.Assets.Where(a => a.DeliveredAt == null && ids.Contains(a.ItemId!.Value)))
                     asset.DeliveredAt = now;
-                foreach (var id in ids.Where(id => loan.Assets.All(a => a.ItemId != id)))
+                foreach (var id in addedIds)
                     loan.Assets.Add(new LoanAsset { ItemId = id, DeliveredAt = now });
                 var notDeliveredNames = notDelivered.Count == 0 ? null
                     : await context.Items.Where(i => notDelivered.Select(a => a.ItemId).Contains(i.Id)).Select(i => i.Name).ToListAsync();
@@ -132,6 +153,7 @@ namespace SGE.Services
             loan.Status = LoanStatus.Busy;
             loan.Events.Add(LoanService.Event(LoanEventType.Delivered, user, detail));
             await context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return OperationResult.Ok();
         }
 
@@ -152,9 +174,26 @@ namespace SGE.Services
             var ids = walkIn.AssetIds.Distinct().ToList();
             if (ids.Count == 0)
                 return OperationResult.Fail(type == TypeLoan.NetbookLoan ? "Elegí las netbooks que entregás." : "Elegí los objetos que entregás.");
+
+            // En fila con las demás entregas y reservas: que no se entregue la misma netbook u objeto dos veces
+            await using var transaction = await LoanLocks.BeginAsync(context);
+            if (type == TypeLoan.NetbookLoan)
+                await LoanLocks.LockNetbooksAsync(context);
+            else
+                await LoanLocks.LockItemsAsync(context, ids);
+
             var names = await AvailableNames(type, ids, user);
             if (names is null)
                 return OperationResult.Fail("Alguna de las elegidas ya no está disponible (está prestada, tiene fallas o no existe).");
+
+            // Quien ya reservó tiene prioridad: un préstamo sin reserva no puede ocupar netbooks u objetos
+            // comprometidos en reservas que se superponen con este horario.
+            var today = DateOnly.FromDateTime(now);
+            var reservationConflict = type == TypeLoan.NetbookLoan
+                ? await CheckNetbookReservationsAsync(today, start, walkIn.FinishTime, ids.Count)
+                : await CheckItemReservationsAsync(today, start, walkIn.FinishTime, ids, names);
+            if (reservationConflict is not null)
+                return reservationConflict;
 
             Loan loan = type == TypeLoan.NetbookLoan ? new NetbookLoan { Quantity = ids.Count } : new ItemLoan();
             loan.ProfessorId = walkIn.ProfessorId;
@@ -171,6 +210,7 @@ namespace SGE.Services
 
             context.Loans.Add(loan);
             await context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return OperationResult.Ok();
         }
 
@@ -210,6 +250,16 @@ namespace SGE.Services
                 return OperationResult.Fail("Elegí qué se devuelve.");
             if (returns.Any(r => r.HasProblem && string.IsNullOrWhiteSpace(r.ProblemDescription)))
                 return OperationResult.Fail("Describí el problema de lo que volvió con fallas.");
+
+            // En fila: que no se registre dos veces la misma devolución. Si vuelve alguna netbook,
+            // también con las reservas de netbooks (una que vuelve con fallas deja de contar como libre).
+            await using var transaction = await LoanLocks.BeginAsync(context);
+            var locked = await context.LoanAssets.Where(a => ids.Contains(a.Id))
+                .Select(a => new { a.LoanId, IsNetbook = a.NetbookId != null })
+                .ToListAsync();
+            await LoanLocks.LockLoansAsync(context, locked.Select(a => a.LoanId));
+            if (locked.Any(a => a.IsNetbook))
+                await LoanLocks.LockNetbooksAsync(context);
 
             var assets = await context.LoanAssets
                 .Include(a => a.Loan)
@@ -272,12 +322,28 @@ namespace SGE.Services
                 }
             }
             await context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return OperationResult.Ok();
         }
 
         public async Task<OperationResult> SwapAsync(SwapAssetDto swap)
         {
             var user = await LoanUser.FromAsync(authenticationStateProvider);
+
+            // En fila: que no se cambie dos veces la misma ni se use el mismo reemplazo en dos préstamos
+            await using var transaction = await LoanLocks.BeginAsync(context);
+            var locked = await context.LoanAssets.Where(a => a.Id == swap.LoanAssetId)
+                .Select(a => new { a.LoanId, IsNetbook = a.NetbookId != null })
+                .FirstOrDefaultAsync();
+            if (locked is not null)
+            {
+                await LoanLocks.LockLoansAsync(context, [locked.LoanId]);
+                if (locked.IsNetbook)
+                    await LoanLocks.LockNetbooksAsync(context);
+                else
+                    await LoanLocks.LockItemsAsync(context, [swap.ReplacementId]);
+            }
+
             var asset = await context.LoanAssets
                 .Include(a => a.Loan)
                 .Include(a => a.Netbook)
@@ -303,6 +369,14 @@ namespace SGE.Services
             if (replacementNames is null)
                 return OperationResult.Fail("La elegida para el reemplazo no está disponible.");
 
+            var now = DateTime.Now;
+            if (!isNetbook)
+            {
+                var checkStart = EffectiveStart(loan.RequiredDate, loan.StartTime, loan.FinishTime, now);
+                if (await CheckItemReservationsAsync(loan.RequiredDate, checkStart, loan.FinishTime, [swap.ReplacementId], replacementNames, loan.Id) is { } conflict)
+                    return conflict;
+            }
+
             // Solicitud que corresponde al motivo: instalación del programa o reporte de fallo
             int? requestId = null;
             if (isNetbook && swap.Reason == LoanReturnReason.MissingProgram)
@@ -321,7 +395,6 @@ namespace SGE.Services
                     Preority = FailurePreority.Media
                 });
 
-            var now = DateTime.Now;
             asset.ReturnedAt = now;
             asset.ReturnReason = swap.Reason;
             asset.ReturnNote = swap.Reason == LoanReturnReason.MissingProgram ? swap.ProgramName!.Trim() : swap.Note?.Trim();
@@ -338,12 +411,18 @@ namespace SGE.Services
             context.LoanEvents.Add(LoanService.Event(LoanEventType.Swapped, user,
                 $"{AssetName(asset)} → {replacementNames[swap.ReplacementId]} · {reason}", loan.Id, requestId));
             await context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return OperationResult.Ok();
         }
 
         public async Task<OperationResult> MarkNotPickedUpAsync(int loanId)
         {
             var user = await LoanUser.FromAsync(authenticationStateProvider);
+
+            // En fila con la entrega: que no se marque como no retirada mientras se está entregando
+            await using var transaction = await LoanLocks.BeginAsync(context);
+            await LoanLocks.LockLoansAsync(context, [loanId]);
+
             var loan = await context.Loans.FirstOrDefaultAsync(l => l.Id == loanId);
             if (loan is null)
                 return OperationResult.Fail("El préstamo ya no existe.");
@@ -355,6 +434,7 @@ namespace SGE.Services
             loan.Status = LoanStatus.NotPickedUp;
             context.LoanEvents.Add(LoanService.Event(LoanEventType.NotPickedUp, user, null, loanId));
             await context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return OperationResult.Ok();
         }
 
@@ -447,6 +527,60 @@ namespace SGE.Services
                     .ToDictionaryAsync(i => i.Id, i => $"{i.Name} ({i.Code})");
             }
             return names.Count == ids.Count ? names : null;
+        }
+
+        private static TimeOnly EffectiveStart(DateOnly date, TimeOnly start, TimeOnly finish, DateTime now)
+        {
+            if (date != DateOnly.FromDateTime(now))
+                return start;
+            var current = new TimeOnly(now.Hour, now.Minute);
+            return current < finish ? current : start;
+        }
+
+        /// <summary>
+        /// Comprueba que haya suficientes netbooks sin comprometer por otras reservas en ese horario.
+        /// </summary>
+        private async Task<OperationResult?> CheckNetbookReservationsAsync(
+            DateOnly date, TimeOnly start, TimeOnly finish, int requestedCount, int? excludeLoanId = null)
+        {
+            var total = await context.Computers.OfType<Netbook>()
+                .CountAsync(n => n.Status == ComputerStatus.Operativo);
+            var reserved = await context.Loans.OfType<NetbookLoan>()
+                .Where(l => l.Status == LoanStatus.Pending && l.RequiredDate == date
+                    && l.StartTime < finish && start < l.FinishTime
+                    && (excludeLoanId == null || l.Id != excludeLoanId))
+                .SumAsync(l => l.Quantity ?? 0);
+            var stillOut = await context.LoanAssets
+                .Where(LoanService.StillOutAt(date, start))
+                .CountAsync(a => a.NetbookId != null && a.Netbook!.Status == ComputerStatus.Operativo);
+            var free = Math.Max(0, total - reserved - stillOut);
+            if (requestedCount > free)
+                return OperationResult.Fail(free == 0
+                    ? "Las netbooks libres ya están comprometidas en reservas para ese horario."
+                    : $"En ese horario solo quedan {free} netbooks sin reservar (el resto tiene reserva).");
+            return null;
+        }
+
+        /// <summary>
+        /// Comprueba que ninguno de los objetos elegidos esté reservado por otro préstamo en ese horario.
+        /// </summary>
+        private async Task<OperationResult?> CheckItemReservationsAsync(
+            DateOnly date, TimeOnly start, TimeOnly finish, List<int> itemIds, Dictionary<int, string> names, int? excludeLoanId = null)
+        {
+            if (itemIds.Count == 0)
+                return null;
+            var reservedIds = await context.LoanAssets
+                .Where(a => a.ItemId != null && itemIds.Contains(a.ItemId.Value)
+                    && a.DeliveredAt == null && a.Loan.Status == LoanStatus.Pending
+                    && a.Loan.RequiredDate == date && a.Loan.StartTime < finish && start < a.Loan.FinishTime
+                    && (excludeLoanId == null || a.LoanId != excludeLoanId))
+                .Select(a => a.ItemId!.Value)
+                .Distinct()
+                .ToListAsync();
+            if (reservedIds.Count > 0)
+                return OperationResult.Fail("Alguno de los objetos tiene reserva en ese horario: "
+                    + string.Join(", ", reservedIds.Select(id => names[id])));
+            return null;
         }
 
         private static string JoinNames(List<int> ids, Dictionary<int, string> names) =>
