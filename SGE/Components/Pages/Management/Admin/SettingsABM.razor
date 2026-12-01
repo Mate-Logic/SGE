@@ -1,0 +1,54 @@
+@page "/SGE/Administrador/Configuracion"
+@using SGE.Data.ViewModels
+@using SGE.Services
+@using SGE.Components.Layout
+@layout SGELayout
+@attribute [Authorize(Roles = AppRoles.Administrador)]
+@inject ISchoolSettingsService SchoolSettings
+@inject IMessageService message
+@inject IMapper Mapper
+
+<PageTitle>Configuración</PageTitle>
+
+<div style="width: 96%; max-width: 900px; margin: 16px auto;">
+    <Card Title="Configuración del sistema">
+        @if (settings is null)
+        {
+            <Flex Justify="FlexJustify.Center"><Spin /></Flex>
+        }
+        else
+        {
+            <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Style="gap: 16px;">
+                <div>
+                    <b>Solicitud de correo educativo</b>
+                    <p style="margin: 4px 0 0; color: #666;">
+                        Permite que el personal y los estudiantes (todos salvo los tutores) pidan su correo
+                        educativo. El EMATP responsable de computadoras gestiona las solicitudes y carga el correo
+                        creado. Desactivala si la escuela no tiene correos educativos.
+                    </p>
+                </div>
+                <Switch Value="settings.EducationalEmailRequestsEnabled" OnChange="SetEducationalEmail" Loading="saving" />
+            </Flex>
+        }
+    </Card>
+</div>
+
+@code {
+    private SchoolSettingsViewModel? settings;
+    private bool saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        settings = Mapper.Map<SchoolSettingsViewModel>(await SchoolSettings.GetAsync());
+    }
+
+    private async Task SetEducationalEmail(bool enabled)
+    {
+        if (settings is null) return;
+        saving = true;
+        settings.EducationalEmailRequestsEnabled = enabled;
+        await SchoolSettings.UpdateAsync(Mapper.Map<SchoolSettingsDto>(settings));
+        saving = false;
+        await message.SuccessAsync(enabled ? "Solicitud de correo educativo activada." : "Solicitud de correo educativo desactivada.");
+    }
+}

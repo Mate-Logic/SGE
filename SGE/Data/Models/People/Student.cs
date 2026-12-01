@@ -1,4 +1,5 @@
-﻿using SGE.Data.Enums;
+﻿using System.ComponentModel.DataAnnotations;
+using SGE.Data.Enums;
 using SGE.Data.Models;
 
 namespace SGE.Data.Models.Personal
@@ -17,5 +18,8 @@ namespace SGE.Data.Models.Personal
         public int? OrientationId { get; set; }
 
         public Orientation? Orientation { get; set; }
-    }
+
+        /// <summary>División del curso (A, B, ...). Opcional.</summary>
+        [StringLength(10)]
+        public string? Division { get; set; }    }
 }

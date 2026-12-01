@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using SGE.Data.Models.PhysicalObjects;
 using SGE.Data.Models.Personal;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using Mapster;
 using MapsterMapper;
@@ -17,8 +18,11 @@ namespace SGE.Services
     {
         /// <summary>Reporta una solicitud sobre una computadora a nombre del usuario conectado.</summary>
         Task<bool> SaveComputerRequest(int computerId, ComputerRequestDto request);
-        Task<bool> SaveStudentAccountRequest(StudentAccountRequestDto request);
-        Task<bool> UpdateStatus(int Id, RequestStatus status);
+        /// <summary>
+        /// Cambia el estado. Para completar una solicitud de correo educativo hay que indicar el
+        /// correo creado: se guarda en el estudiante.
+        /// </summary>
+        Task<OperationResult> UpdateStatus(int Id, RequestStatus status, string? educationalEmail = null);
         Task<bool> UpdateDate(int Id, DateTime estimated);
         Task<RequestDetailsDto> GetRequestDetails(int Id);
         Task DelRequest(int Id);
@@ -63,14 +67,6 @@ namespace SGE.Services
             save.RequestDate = DateTime.Now;
             return await SaveRequest(save);
         }
-        public async Task<bool> SaveStudentAccountRequest(StudentAccountRequestDto request)
-        {
-            StudentAccountRequest save = _mapper.Map<StudentAccountRequest>(request);
-            // En la entidad es un campo (no una propiedad): se asigna aparte
-            save.StudentCellPhoneNumber = request.StudentCellPhoneNumber;
-            save.RequestDate = DateTime.Now;
-            return await SaveRequest(save);
-        }
         private async Task<bool> SaveRequest(RequestEMATP request)
         {
             if (request != null)
@@ -99,11 +95,19 @@ namespace SGE.Services
         {
             // El mapeo (Data/Mapping/RequestMapping) se traduce a la consulta: solo los datos del tipo
             // de solicitud, y de la computadora solo el nombre
-            return await _context.ComputerRequests.AsNoTracking()
+            var details = await _context.ComputerRequests.AsNoTracking()
                 .Where(r => r.Id == Id)
                 .ProjectToType<RequestDetailsDto>(_mapper.Config)
                 .SingleOrDefaultAsync()
                 ?? throw new InvalidOperationException("No se encontró el reporte.");
+
+            // Correo educativo: el DNI de quien lo pidió es el usuario de su cuenta
+            if (details.RequesterId is { } requesterId)
+                details.RequesterDni = await _context.Users.AsNoTracking()
+                    .Where(u => u.Id == requesterId)
+                    .Select(u => u.UserName)
+                    .SingleOrDefaultAsync();
+            return details;
         }
 
         public async Task DelRequest(int Id)
@@ -122,13 +126,21 @@ namespace SGE.Services
                 throw new InvalidOperationException("No se pudo eliminar la solicitud.");
             }
         }
-        public async Task<bool> UpdateStatus(int Id, RequestStatus status)
+        public async Task<OperationResult> UpdateStatus(int Id, RequestStatus status, string? educationalEmail = null)
         {
             try
             {
                 RequestEMATP? request = await _context.ComputerRequests.FindAsync(Id);
                 if (request == null)
-                    return false;
+                    return OperationResult.Fail("La solicitud ya no existe.");
+
+                // Correo educativo: al completarla se guarda el correo creado en quien lo pidió
+                if (request is EducationalEmailRequest emailRequest && status == RequestStatus.Completada)
+                {
+                    var invalid = await AssignEducationalEmail(emailRequest.RequesterId, educationalEmail);
+                    if (invalid is not null)
+                        return invalid;
+                }
 
                 request.Status = status;
 
@@ -139,12 +151,33 @@ namespace SGE.Services
                     request.EstimatedCompletionDate = DateTime.Now;
 
                 await _context.SaveChangesAsync();
-                return true;
+                return OperationResult.Ok();
             }
-            catch
+            catch (DbUpdateException ex)
             {
-                return false;
+                Console.WriteLine(ex.Message);
+                return OperationResult.Fail("Error inesperado al actualizar el estado.");
             }
+        }
+        /// <summary>
+        /// Valida el correo educativo (formato y que no lo tenga otra persona) y se lo asigna a quien
+        /// lo pidió. Devuelve el error, o null si quedó asignado.
+        /// </summary>
+        private async Task<OperationResult?> AssignEducationalEmail(string personId, string? educationalEmail)
+        {
+            var email = educationalEmail?.Trim();
+            if (string.IsNullOrEmpty(email))
+                return OperationResult.Fail("Ingresá el correo educativo que se creó.");
+            if (email.Length > 255 || !new EmailAddressAttribute().IsValid(email))
+                return OperationResult.Fail("El correo educativo no es válido.");
+            if (await _context.People.AnyAsync(p => p.EducationalEmail == email && p.PersonId != personId))
+                return OperationResult.Fail("Ese correo educativo ya lo tiene otra persona.");
+
+            var person = await _context.People.FindAsync(personId);
+            if (person == null)
+                return OperationResult.Fail("La persona que lo pidió ya no existe.");
+            person.EducationalEmail = email;
+            return null;
         }
         public async Task<bool> UpdateDate(int Id, DateTime estimated)
         {

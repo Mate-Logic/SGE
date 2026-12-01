@@ -41,6 +41,38 @@ namespace SGE.Data.ViewModels
 
         private string? email;
 
+        /// <summary>Celular, opcional. Un texto vacío se guarda como null para que no falle la validación.</summary>
+        [Phone(ErrorMessage = "El celular no es válido.")]
+        [StringLength(30, ErrorMessage = "El celular puede tener hasta 30 caracteres.")]
+        public string? CellPhoneNumber
+        {
+            get => cellPhoneNumber;
+            set => cellPhoneNumber = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private string? cellPhoneNumber;
+
+        /// <summary>Estudiante: división del curso (A, B, ...). Opcional.</summary>
+        [StringLength(10, ErrorMessage = "La división puede tener hasta 10 caracteres.")]
+        public string? Division
+        {
+            get => division;
+            set => division = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private string? division;
+
+        /// <summary>Correo educativo asignado por la escuela (todos los roles salvo los tutores). Opcional.</summary>
+        [EmailAddress(ErrorMessage = "El correo educativo no es válido.")]
+        [StringLength(255)]
+        public string? EducationalEmail
+        {
+            get => educationalEmail;
+            set => educationalEmail = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private string? educationalEmail;
+
         /// <summary>Rol funcional (Directivo, Ematp, Profesor, ...). Puede quedar vacío.</summary>
         public string? FunctionalRole { get; set; }
 

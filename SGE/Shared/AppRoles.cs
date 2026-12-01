@@ -25,6 +25,16 @@ namespace SGE.Shared
 
         public static readonly IReadOnlyList<string> All = [Administrador, .. Funcionales];
 
+        /// <summary>
+        /// Roles que pueden tener y pedir correo educativo: todos los de la escuela salvo los tutores,
+        /// para [Authorize(Roles = ...)].
+        /// </summary>
+        public const string CorreoEducativo = Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Secretario + "," + Estudiante;
+
+        /// <summary>Si el rol funcional puede tener correo educativo (todos salvo los tutores).</summary>
+        public static bool PuedeTenerCorreoEducativo(string? role) =>
+            !string.IsNullOrWhiteSpace(role) && role != Tutor && Funcionales.Contains(role);
+
         public static string DisplayName(string? role) => role switch
         {
             Administrador => "Administrador",

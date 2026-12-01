@@ -28,10 +28,10 @@
 
 <Button Type="ButtonType.Primary" Block OnClick="@(() => _visible = true)">
     <Icon Type="idcard" Theme="IconThemeType.Outline"/>
-    Solicitud de Cuenta Escolar
+    QR del Correo Educativo
 </Button>
 
-<Modal Visible="_visible" OnCancel="() => _visible = false" Footer="null" Title="Acceso a la Solicitud de Cuenta Estudiantil">
+<Modal Visible="_visible" OnCancel="() => _visible = false" Footer="null" Title="Acceso a la solicitud de correo educativo">
     <div class="qr-modal-content">
         <div class="qr-image-container">
             <Image Src="@QRCode" alt="QR" Style="width: 250px; height: auto;" />
@@ -69,7 +69,8 @@
     protected override async Task OnParametersSetAsync()
     {
         var baseUrl = NavigationManager.BaseUri.TrimEnd('/');
-        QRLink = $"{baseUrl}/Solicitud/CuentaEscolar";
+        // Lleva a la pantalla del correo educativo (pide iniciar sesión)
+        QRLink = $"{baseUrl}/SGE/CorreoEducativo";
         QRCode = QRService.GenerateQRCode(QRLink);
         StateHasChanged();
     }

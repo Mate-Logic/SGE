@@ -20,6 +20,7 @@ SGE no pertenece a una escuela concreta: tiene que poder usarlo cualquier escuel
 - **No escribir en el código** nombres, siglas, logos, direcciones, teléfonos, correos, redes sociales ni fotos de una escuela concreta.
 - Los datos de la escuela se leen de la sección `School` de la configuración (`SGE/appsettings.json`, *user secrets* o variables de entorno), mediante `IOptions<SchoolOptions>` (`SGE/Shared/SchoolOptions.cs`). Si hace falta un dato nuevo, se agrega como propiedad de `SchoolOptions`.
 - Los textos de la interfaz usan términos genéricos («la escuela», «Gestión Escolar»).
+- Las funciones que cada escuela puede usar o no (por ejemplo, la solicitud de correo educativo) las activa el administrador desde **Administración → Configuración**: se guardan en la base (entidad `SchoolSettings`, una sola fila) y se leen con `ISchoolSettingsService`, que las guarda en caché. Una opción nueva de este tipo se agrega como propiedad de `SchoolSettings` (con su migración) y en esa pantalla, con un valor por defecto que no obligue a ninguna escuela a usarla.
 
 ## Ramas y worktrees: nada de commits directos en `main`
 

@@ -8,7 +8,7 @@ namespace SGE.Data.Enums
         ProgramInstallation = 1,
         [Display(Name = "Reporte de Fallos")]
         FailureReport = 2,
-        [Display(Name = "Solicitud de Cuenta Estudiantil")]
-        StudentAccountRequest = 3
+        [Display(Name = "Solicitud de Correo Educativo")]
+        EducationalEmailRequest = 3
     }
 }

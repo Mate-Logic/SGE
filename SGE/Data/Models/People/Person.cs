@@ -17,6 +17,15 @@ namespace SGE.Data.Models.Personal
         public string? Surname { get; set; }
         [StringLength(255)]
         public string? Email { get; set; }
+        /// <summary>Número de celular (opcional).</summary>
+        [StringLength(30)]
+        public string? CellPhoneNumber { get; set; }
+        /// <summary>
+        /// Correo educativo que le asignó la escuela (lo carga el EMATP al completar la solicitud, o el
+        /// administrador). Vacío si no tiene.
+        /// </summary>
+        [StringLength(255)]
+        public string? EducationalEmail { get; set; }
         public ProfileImage_Person? ProfileImage { get; set; }
     }
 }

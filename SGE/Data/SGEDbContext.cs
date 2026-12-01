@@ -52,6 +52,7 @@ namespace SGE.Data
 
         // Inscripciones
         public DbSet<SchoolEnrollment> Inscriptions { get; set; }
+        public DbSet<SchoolSettings> SchoolSettings { get; set; }
 
         public SGEDbContext(DbContextOptions<SGEDbContext> options) : base(options)
         {
@@ -94,6 +95,13 @@ namespace SGE.Data
                 .WithMany()
                 .HasForeignKey(e => e.OrientationId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Solicitud de correo educativo → persona que la pidió
+            modelBuilder.Entity<EducationalEmailRequest>()
+                .HasOne(r => r.Requester)
+                .WithMany()
+                .HasForeignKey(r => r.RequesterId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<Item>()
                 .HasOne(i => i.Orientation)
@@ -287,7 +295,7 @@ namespace SGE.Data
                 .HasDiscriminator(s => s.Type)
                 .HasValue<InstallationRequest>(TypeRequest.ProgramInstallation)
                 .HasValue<FailureRequest>(TypeRequest.FailureReport)
-                .HasValue<StudentAccountRequest>(TypeRequest.StudentAccountRequest);
+                .HasValue<EducationalEmailRequest>(TypeRequest.EducationalEmailRequest);
 
             modelBuilder
                 .Entity<Loan>()

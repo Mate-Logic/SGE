@@ -26,14 +26,27 @@ else if (RequestSelect is { Type: TypeRequest.ProgramInstallation } installation
     <p><b>Nombre del Programa:</b> @installation.NameProgram</p>
     <p><b>Versión del Programa:</b> @installation.VersionProgram</p>
 }
-else if (RequestSelect is { Type: TypeRequest.StudentAccountRequest } account)
+else if (RequestSelect is { Type: TypeRequest.EducationalEmailRequest } account)
 {
-    <h3><u>Datos del estudiante</u></h3>
-    <p><b>Nombre del estudiante:</b> @account.StudentName</p>
-    <p><b>Apellido del estudiante:</b> @account.StudentSurname</p>
-    <p><b>Correo electronico:</b> @account.StudentEmail</p>
-    <p><b>Año de curso:</b> @account.SchoolYear</p>
-    <p><b>División de curso:</b> @account.SchoolDivision</p>
+    <h3><u>Datos de quien lo pide</u></h3>
+    <p><b>Nombre y apellido:</b> @account.RequesterName @account.RequesterSurname</p>
+    <p><b>DNI:</b> @account.RequesterDni</p>
+    <p><b>Rol:</b> @account.RequesterType?.GetDisplayName()</p>
+    <p><b>Correo personal:</b> @(account.RequesterEmail ?? "Sin cargar")</p>
+    <p><b>Celular:</b> @(account.RequesterCellPhoneNumber ?? "Sin cargar")</p>
+    @if (account.RequesterType == TypePerson.Student)
+    {
+        <p><b>Curso:</b> @($"{account.RequesterSchoolYear}.º año {account.RequesterDivision}".Trim())</p>
+        <p><b>Turno:</b> @account.RequesterShift?.GetDisplayName()</p>
+        @if (account.RequesterOrientationName is not null)
+        {
+            <p><b>Orientación:</b> @account.RequesterOrientationName</p>
+        }
+    }
+    @if (account.RequesterEducationalEmail is not null)
+    {
+        <p><b>Correo educativo asignado:</b> @account.RequesterEducationalEmail</p>
+    }
 }
 <hr>
 <br />
@@ -59,6 +72,13 @@ else if (RequestSelect is { Type: TypeRequest.StudentAccountRequest } account)
             <SelectOption Value="@RequestStatus.Completada" Label="Completada" />
         </SelectOptions>
     </Select>
+    @if (ManualStatus == RequestStatus.Completada && RequestSelect?.Type == TypeRequest.EducationalEmailRequest)
+    {
+        <br>
+        <br>
+        <p>Correo educativo creado: </p>
+        <Input @bind-Value="_educationalEmail" Type="InputType.Email" Placeholder="usuario@dominio" />
+    }
     @if (ManualStatus == RequestStatus.EnProceso)
     {
         <br>
@@ -79,6 +99,7 @@ else if (RequestSelect is { Type: TypeRequest.StudentAccountRequest } account)
 
     // Variables
     private DateTime? _estimatedCompletionDate;
+    private string? _educationalEmail;
     private RequestStatus ManualStatus { get; set; }
     // Null hasta que termina OnInitializedAsync (el primer renderizado ocurre antes)
     private RequestDetailsViewModel? RequestSelect { get; set; }
@@ -89,15 +110,16 @@ else if (RequestSelect is { Type: TypeRequest.StudentAccountRequest } account)
         if (RequestSelect is null)
             return;
 
-        bool success = await RequestService.UpdateStatus(RequestSelect.Id, newStatus);
-        if (success)
+        var result = await RequestService.UpdateStatus(RequestSelect.Id, newStatus, _educationalEmail);
+        if (result.Succeeded)
         {
             RequestSelect.Status = newStatus;
             await message.SuccessAsync("Estado actualizado correctamente");
         }
         else
         {
-            await message.ErrorAsync("Error inesperado al actualizar el estado");
+            await message.ErrorAsync(result.Error ?? "Error inesperado al actualizar el estado");
+            return;
         }
         await OnClose.InvokeAsync();
         StateHasChanged();
@@ -105,6 +127,7 @@ else if (RequestSelect is { Type: TypeRequest.StudentAccountRequest } account)
     protected override async Task OnInitializedAsync()
     {
         RequestSelect = Mapper.Map<RequestDetailsViewModel>(await RequestService.GetRequestDetails(ID));
+        _educationalEmail = RequestSelect.RequesterEducationalEmail;
 
         StateHasChanged();
     }

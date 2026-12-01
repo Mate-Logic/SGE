@@ -4,6 +4,7 @@
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IJSRuntime JSRuntime
+@inject SGE.Services.ISchoolSettingsService SchoolSettings
 @using SGE.Components.Pages.Modals
 @using SGE.Components.Layout
 @layout SGELayout
@@ -35,6 +36,18 @@
 					<Icon Type="contacts" Theme="IconThemeType.Outline" />
 					Mis Peticiones
 				</Button>
+				@*Correo educativo: todos los roles salvo los tutores, si la escuela lo activó*@
+				@if (educationalEmailEnabled)
+				{
+					<AuthorizeView Roles="@AppRoles.CorreoEducativo">
+						<Authorized>
+							<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/CorreoEducativo"))">
+								<Icon Type="mail" Theme="IconThemeType.Outline" />
+								Correo educativo
+							</Button>
+						</Authorized>
+					</AuthorizeView>
+				}
 				@*EMATP*@
 				<AuthorizeView Policy="@AppPolicies.GestionComputadoras">
 					<Authorized>
@@ -46,7 +59,10 @@
 							<Icon Type="schedule" Theme="IconThemeType.Fill" />
 							Gestión de Peticiones
 						</Button>
-						<QRAccountRequest />
+						@if (educationalEmailEnabled)
+						{
+							<QRAccountRequest />
+						}
 					</Authorized>
 				</AuthorizeView>
 				<AuthorizeView Roles="@AppRoles.Ematp">
@@ -80,6 +96,10 @@
 						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Administrador/Orientaciones"))">
 							<Icon Type="apartment" Theme="IconThemeType.Outline" />
 							Orientaciones
+						</Button>
+						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Administrador/Configuracion"))">
+							<Icon Type="setting" Theme="IconThemeType.Outline" />
+							Configuración
 						</Button>
 					</Authorized>
 				</AuthorizeView>
@@ -188,6 +208,7 @@
 
 @code {
 	private string? userName, userEmail, userSurname, userRole, userRoleName;
+	private bool educationalEmailEnabled;
 	private void NavigateTo(string route)
 	{
 		NavigationManager.NavigateTo(route, true);
@@ -197,6 +218,7 @@
 	{
 		var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
 		var user = authState.User;
+		educationalEmailEnabled = (await SchoolSettings.GetAsync()).EducationalEmailRequestsEnabled;
 
 		if (user != null && user.Identity != null && user.Identity.IsAuthenticated)
 		{
