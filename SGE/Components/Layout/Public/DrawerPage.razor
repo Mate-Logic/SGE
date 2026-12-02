@@ -1,6 +1,7 @@
 @inject NavigationManager NavigationManager
 @inject IConfiguration Configuration
 @inject IOptions<SchoolOptions> School
+@inject SGE.Services.ISchoolSettingsService SchoolSettings
 @using AntDesign
 
 <header>
@@ -8,11 +9,11 @@
         <Flex Align="FlexAlign.Center" Justify="FlexJustify.SpaceBetween" Style="margin: 10px; max-height: 250px; width: 100%">
             <div class="logo">
                 <a>
-                    <img src="@School.Value.LogoUrl" alt="Logo de @School.Value.ShortName" />
+                    <img src="@SchoolLogoUrl" alt="Logo de @School.Value.ShortName" />
                 </a>
             </div>
             <div class="btn-drawer">
-                <Button type="default" Style="color: #A2C1DD;" OnClick="() => _Visible = true">
+                <Button type="default" Style="color: var(--sge-navy-900) !important;" OnClick="() => _Visible = true">
                     <Icon type="menu" />
                 </Button>
             </div>
@@ -20,11 +21,11 @@
     </nav>
 </header>
 <Drawer @bind-Visible="_Visible" Placement="DrawerPlacement.Right"
-        BodyStyle="display: flex; flex-direction: column; min-height: 100vh; justify-content: flex-start; border-radius: 0.6vw; background: linear-gradient(135deg, #A2C1DD 0%, #096dd9 100%);"
+        BodyStyle="display: flex !important; flex-direction: column !important; min-height: 100vh !important; justify-content: flex-start !important; border-radius: 0.6vw !important; background: linear-gradient(135deg, var(--sge-navy-900) 0%, var(--sge-navy-950) 100%) !important;"
         HeaderStyle="display: none;">
     <div class="drawer-content">
         <div class="d-logo">
-            <img src="@School.Value.LogoUrl" alt="Logo de @School.Value.ShortName" />
+            <img src="@SchoolLogoUrl" alt="Logo de @School.Value.ShortName" />
             <h1><b>@School.Value.ShortName</b></h1>
         </div>
         <div>
@@ -51,6 +52,13 @@
 
 @code {
     private bool _Visible = false;
+    private string SchoolLogoUrl { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SchoolLogoUrl = (await SchoolSettings.GetAsync()).LogoUrl;
+    }
+
     
     // Manejo de Sesión
     private void Login()

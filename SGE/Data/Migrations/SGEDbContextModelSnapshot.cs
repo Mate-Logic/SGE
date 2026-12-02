@@ -847,6 +847,10 @@ namespace SGE.Data.Migrations
                     b.Property<bool>("EducationalEmailRequestsEnabled")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("varchar(2048)");
+
                     b.HasKey("Id");
 
                     b.ToTable("SchoolSettings");

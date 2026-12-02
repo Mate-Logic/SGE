@@ -1,7 +1,8 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IJSRuntime JS
+@inject SGE.Services.ISchoolSettingsService SchoolSettings
 
 <style>
     .logo-container {
@@ -137,7 +138,7 @@
 <Layout Class="sge-shell">
     <Sider Collapsible Theme="SiderTheme.Light" Width="250" @bind-Collapsed="collapsed">
         <div class="logo-container">
-            <img src="Images/System_Logo.webp" alt="Logo Sistema" class="logo-img" />
+            <img src="@SchoolLogoUrl" alt="Logo de la escuela" class="logo-img" />
         </div>
         <Menu Theme="MenuTheme.Light" DefaultSelectedKeys=@(new[] { "1" }) Mode="MenuMode.Inline">
             <MenuItem Key="1" RouterLink="/" RouterMatch="NavLinkMatch.All">
@@ -240,6 +241,13 @@
     private bool collapsed = true;
     // Modo oscuro: preferencia de cada usuario (ver AppTheme); el predeterminado es el claro
     private bool isDark;
+    private string SchoolLogoUrl { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SchoolLogoUrl = (await SchoolSettings.GetAsync()).LogoUrl;
+    }
+
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

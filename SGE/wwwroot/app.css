@@ -11,28 +11,28 @@
     --sge-text: #1b2533 !important;
     --sge-text-secondary: #5b6778 !important;
 
-    --ant-primary-1: #eef3f9 !important;
-    --ant-primary-2: #d5e1ef !important;
-    --ant-primary-3: #a9c0dd !important;
-    --ant-primary-4: #6f93c0 !important;
-    --ant-primary-5: #2f68a8 !important;
-    --ant-primary-6: #1e4f8a !important;
-    --ant-primary-7: #163d6b !important;
-    --ant-primary-color: #1e4f8a !important;
-    --ant-primary-color-hover: #2f68a8 !important;
-    --ant-primary-color-active: #163d6b !important;
-    --ant-primary-color-outline: rgba(30, 79, 138, 0.2) !important;
-    --ant-primary-color-deprecated-f-12: rgba(30, 79, 138, 0.12) !important;
-    --ant-primary-color-deprecated-l-20: #4a83c6 !important;
-    --ant-primary-color-deprecated-l-35: #8db0da !important;
-    --ant-primary-color-deprecated-t-20: #4b72a1 !important;
-    --ant-primary-color-deprecated-t-50: #8ea7c4 !important;
-    --ant-primary-color-active-deprecated-d-02: #e6edf6 !important;
-    --ant-primary-color-active-deprecated-f-30: rgba(238, 243, 249, 0.3) !important;
+    --ant-primary-1: #f1f2f4 !important;
+    --ant-primary-2: #e1e4e8 !important;
+    --ant-primary-3: #c4c9d0 !important;
+    --ant-primary-4: #858d98 !important;
+    --ant-primary-5: #2f4055 !important;
+    --ant-primary-6: #1e334c !important;
+    --ant-primary-7: #12243a !important;
+    --ant-primary-color: #1e334c !important;
+    --ant-primary-color-hover: #2f4055 !important;
+    --ant-primary-color-active: #12243a !important;
+    --ant-primary-color-outline: rgba(30, 51, 76, 0.2) !important;
+    --ant-primary-color-deprecated-f-12: rgba(30, 51, 76, 0.12) !important;
+    --ant-primary-color-deprecated-l-20: #435773 !important;
+    --ant-primary-color-deprecated-l-35: #6b7c93 !important;
+    --ant-primary-color-deprecated-t-20: #40536c !important;
+    --ant-primary-color-deprecated-t-50: #8190a3 !important;
+    --ant-primary-color-active-deprecated-d-02: #e8eaed !important;
+    --ant-primary-color-active-deprecated-f-30: rgba(241, 242, 244, 0.3) !important;
 
-    --ant-info-color: #1e4f8a !important;
-    --ant-info-color-deprecated-bg: #eef3f9 !important;
-    --ant-info-color-deprecated-border: #a9c0dd !important;
+    --ant-info-color: #1e334c !important;
+    --ant-info-color-deprecated-bg: #f1f2f4 !important;
+    --ant-info-color-deprecated-border: #c4c9d0 !important;
 
     --ant-success-color: #2e7d32 !important;
     --ant-success-color-hover: #43a047 !important;
@@ -61,23 +61,23 @@
 html[data-theme="dark"] {
     --sge-navy-950: #050b14 !important;
     --sge-navy-900: #0d1a2b !important;
-    --sge-navy-800: #a9c4e6 !important;
+    --sge-navy-800: #273344 !important;
     --sge-bg: #0a0a0a !important;
     --sge-surface: #141414 !important;
     --sge-border: #303030 !important;
     --sge-text: rgba(255, 255, 255, 0.85) !important;
     --sge-text-secondary: rgba(255, 255, 255, 0.55) !important;
 
-    --ant-primary-1: #111b26 !important;
-    --ant-primary-2: #112a45 !important;
-    --ant-primary-3: #15395b !important;
-    --ant-primary-4: #164c7e !important;
-    --ant-primary-5: #1765ad !important;
-    --ant-primary-6: #177ddc !important;
-    --ant-primary-7: #3c9be8 !important;
-    --ant-primary-color: #177ddc !important;
-    --ant-primary-color-hover: #095cb5 !important;
-    --ant-primary-color-active: #3c9be8 !important;
+    --ant-primary-1: #1b1d21 !important;
+    --ant-primary-2: #252a32 !important;
+    --ant-primary-3: #343c48 !important;
+    --ant-primary-4: #465264 !important;
+    --ant-primary-5: #68778d !important;
+    --ant-primary-6: #8794a6 !important;
+    --ant-primary-7: #aab3bf !important;
+    --ant-primary-color: #8794a6 !important;
+    --ant-primary-color-hover: #aab3bf !important;
+    --ant-primary-color-active: #68778d !important;
     --ant-error-color: #d32029 !important;
     --ant-error-color-deprecated-bg: #2a1215 !important;
     color-scheme: dark !important;
@@ -370,6 +370,64 @@ h1:focus {
     justify-content: flex-end !important;
     gap: 2px !important;
     white-space: nowrap !important;
+}
+
+.sge-settings-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 16px !important;
+    max-width: 900px !important;
+    margin: 0 auto !important;
+}
+
+.sge-school-logo-settings {
+    display: flex !important;
+    align-items: center !important;
+    gap: 24px !important;
+}
+
+.sge-school-logo-preview {
+    width: 144px !important;
+    height: 112px !important;
+    flex: 0 0 auto !important;
+    object-fit: contain !important;
+    padding: 12px !important;
+    border: 1px solid var(--sge-border) !important;
+    border-radius: 8px !important;
+    background: var(--sge-bg) !important;
+}
+
+.sge-school-logo-controls,
+.sge-school-setting-description {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    min-width: 0 !important;
+}
+
+.sge-school-logo-controls p,
+.sge-school-setting-description p {
+    margin: 0 !important;
+    color: var(--sge-text-secondary) !important;
+}
+
+.sge-school-logo-controls .ant-input {
+    max-width: 520px !important;
+}
+
+.sge-school-logo-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+}
+
+@media (max-width: 640px) {
+    .sge-school-logo-settings {
+        align-items: flex-start !important;
+        flex-direction: column !important;
+        gap: 16px !important;
+    }
 }
 
 .ant-btn.sge-row-action {

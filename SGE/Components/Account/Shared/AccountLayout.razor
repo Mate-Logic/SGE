@@ -1,147 +1,160 @@
 @inherits LayoutComponentBase
 @inject IOptions<SchoolOptions> School
+@inject SGE.Services.ISchoolSettingsService SchoolSettings
 
 <style>
     .account-page {
-        min-height: 100vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 24px;
-        background: linear-gradient(135deg, #A2C1DD 0%, #096dd9 100%);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        box-sizing: border-box !important;
+        height: 100vh !important;
+        min-height: 100vh !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow: auto !important;
+        padding: 16px !important;
+        background: linear-gradient(135deg, var(--sge-navy-900) 0%, var(--sge-navy-950) 100%) !important;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
     }
 
     .account-card {
-        width: 100%;
-        max-width: 420px;
-        background: #fff;
-        border-radius: 12px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-        padding: 32px;
+        width: 100% !important;
+        max-width: 420px !important;
+        background: var(--sge-surface) !important;
+        border-radius: 12px !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15) !important;
+        padding: 32px !important;
     }
 
     .account-brand {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 24px;
-        text-align: center;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        gap: 8px !important;
+        margin-bottom: 24px !important;
+        text-align: center !important;
     }
 
     .account-brand img {
-        width: 72px;
-        height: 72px;
-        object-fit: contain;
+        width: 72px !important;
+        height: 72px !important;
+        object-fit: contain !important;
     }
 
     .account-brand span {
-        color: #0c2c45;
-        font-weight: 600;
+        color: var(--sge-navy-900) !important;
+        font-weight: 600 !important;
     }
 
     .account-title {
-        font-size: 1.4rem;
-        color: #0c2c45;
-        margin: 0 0 16px;
-        text-align: center;
+        font-size: 1.4rem !important;
+        color: var(--sge-navy-900) !important;
+        margin: 0 0 16px !important;
+        text-align: center !important;
     }
 
     .account-form {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 6px !important;
     }
 
     .account-form label {
-        font-weight: 500;
-        color: #333;
-        margin-top: 8px;
+        font-weight: 500 !important;
+        color: var(--sge-text) !important;
+        margin-top: 8px !important;
     }
 
     .account-form input[type=text],
     .account-form input[type=password],
     .account-form input[type=email],
     .account-form select {
-        padding: 8px 12px;
-        border: 1px solid #d9d9d9;
-        border-radius: 6px;
-        font-size: 1rem;
+        padding: 8px 12px !important;
+        border: 1px solid #d9d9d9 !important;
+        border-radius: 6px !important;
+        font-size: 1rem !important;
     }
 
     .account-form input:focus,
     .account-form select:focus {
-        outline: none;
-        border-color: #1890ff;
-        box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+        outline: none !important;
+        border-color: var(--ant-primary-color) !important;
+        box-shadow: 0 0 0 2px var(--ant-primary-color-outline) !important;
     }
 
     .account-check {
-        display: flex;
-        align-items: center;
-        gap: 8px;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
         font-weight: 400 !important;
     }
 
     .account-button {
-        margin-top: 16px;
-        padding: 10px;
-        border: none;
-        border-radius: 6px;
-        background: #1890ff;
-        color: #fff;
-        font-size: 1rem;
-        font-weight: 600;
-        cursor: pointer;
+        margin-top: 16px !important;
+        padding: 10px !important;
+        border: none !important;
+        border-radius: 6px !important;
+        background: var(--ant-primary-color) !important;
+        color: #fff !important;
+        font-size: 1rem !important;
+        font-weight: 600 !important;
+        cursor: pointer !important;
     }
 
     .account-button:hover {
-        background: #096dd9;
+        background: var(--ant-primary-color-hover) !important;
     }
 
     .account-alert {
-        padding: 10px 12px;
-        border-radius: 6px;
-        margin-bottom: 12px;
-        background: #fff2f0;
-        border: 1px solid #ffccc7;
-        color: #a8071a;
+        padding: 10px 12px !important;
+        border-radius: 6px !important;
+        margin-bottom: 12px !important;
+        background: #fff2f0 !important;
+        border: 1px solid #ffccc7 !important;
+        color: #a8071a !important;
     }
 
     .account-info {
-        padding: 10px 12px;
-        border-radius: 6px;
-        margin-bottom: 12px;
-        background: #e6f4ff;
-        border: 1px solid #91caff;
-        color: #0c2c45;
+        padding: 10px 12px !important;
+        border-radius: 6px !important;
+        margin-bottom: 12px !important;
+        background: var(--sge-bg) !important;
+        border: 1px solid var(--sge-border) !important;
+        color: var(--sge-navy-900) !important;
     }
 
     .account-form .validation-message {
-        color: #cf1322;
-        font-size: 0.875rem;
+        color: #cf1322 !important;
+        font-size: 0.875rem !important;
     }
 
     .account-hint {
-        margin-top: 16px;
-        font-size: 0.875rem;
-        color: #666;
-        text-align: center;
+        margin-top: 16px !important;
+        font-size: 0.875rem !important;
+        color: #666 !important;
+        text-align: center !important;
     }
 
     .account-optional {
-        font-weight: 400;
-        color: #888;
+        font-weight: 400 !important;
+        color: #888 !important;
     }
 </style>
 
 <div class="account-page">
     <main class="account-card">
         <div class="account-brand">
-            <img src="@School.Value.LogoUrl" alt="Logo de @School.Value.ShortName" />
+            <img src="@SchoolLogoUrl" alt="Logo de @School.Value.ShortName" />
             <span>@School.Value.ShortName</span>
         </div>
         @Body
     </main>
 </div>
+
+@code {
+    private string SchoolLogoUrl { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SchoolLogoUrl = (await SchoolSettings.GetAsync()).LogoUrl;
+    }
+}

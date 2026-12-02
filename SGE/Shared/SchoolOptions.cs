@@ -39,7 +39,7 @@ namespace SGE.Shared
         /// <summary>Año desde el que el estudiante tiene orientación (antes es ciclo básico, sin orientación).</summary>
         public int OrientationStartYear { get; set; } = 4;
 
-        /// <summary>Ruta o URL del logo de la escuela (también se usa como favicon).</summary>
+        /// <summary>Logo predeterminado de la escuela; el administrador puede cargar uno desde Configuración.</summary>
         public string LogoUrl { get; set; } = "Images/System_Logo.webp";
 
         public bool HasContactInfo =>
