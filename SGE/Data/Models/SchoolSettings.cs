@@ -1,9 +1,8 @@
 namespace SGE.Data.Models
 {
     /// <summary>
-    /// Opciones del sistema que cada escuela activa o desactiva desde Administración → Configuración.
-    /// Hay una sola fila (si no existe, se usan los valores por defecto). Los datos fijos de la escuela
-    /// (nombre, logo, contacto) no van acá: están en la sección «School» de la configuración (SchoolOptions).
+    /// Opciones del sistema y personalización de la escuela que gestiona el administrador.
+    /// Hay una sola fila; si no existe, se usan los valores por defecto de la configuración.
     /// </summary>
     public class SchoolSettings
     {
@@ -14,5 +13,9 @@ namespace SGE.Data.Models
         /// escuelas tienen correos educativos.
         /// </summary>
         public bool EducationalEmailRequestsEnabled { get; set; }
+
+        /// <summary>Ruta del logo cargado por el administrador. Null usa SchoolOptions.LogoUrl.</summary>
+        [System.ComponentModel.DataAnnotations.MaxLength(2048)]
+        public string? LogoUrl { get; set; }
     }
 }

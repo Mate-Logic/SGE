@@ -93,7 +93,7 @@ else
         : asset.WasSwapped ? TagColor.Orange
         : asset.ReturnReason == LoanReturnReason.Failure ? TagColor.Red
         : asset.ReturnedAt != null ? TagColor.Green
-        : TagColor.Blue;
+        : TagColor.Default;
 
     private static string AssetTooltip(LoanAssetViewModel asset)
     {

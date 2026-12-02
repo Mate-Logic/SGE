@@ -7,39 +7,64 @@
 @inject ISchoolSettingsService SchoolSettings
 @inject IMessageService message
 @inject IMapper Mapper
+@inject ILogger<SettingsABM> Logger
+@inject NavigationManager NavigationManager
 
-<PageTitle>Configuración</PageTitle>
-
-<div style="width: 96%; max-width: 900px; margin: 16px auto;">
-    <Card Title="Configuración del sistema">
+<SgePage Title="Administración del sistema">
+    <Description>Configurá la identidad visual y las funciones disponibles para la escuela.</Description>
+    <ChildContent>
         @if (settings is null)
         {
             <Flex Justify="FlexJustify.Center"><Spin /></Flex>
         }
         else
         {
-            <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Style="gap: 16px;">
-                <div>
-                    <b>Solicitud de correo educativo</b>
-                    <p style="margin: 4px 0 0; color: var(--sge-text-secondary);">
-                        Permite que el personal y los estudiantes (todos salvo los tutores) pidan su correo
-                        educativo. El EMATP responsable de computadoras gestiona las solicitudes y carga el correo
-                        creado. Desactivala si la escuela no tiene correos educativos.
-                    </p>
-                </div>
-                <Switch Value="settings.EducationalEmailRequestsEnabled" OnChange="SetEducationalEmail" Loading="saving" />
-            </Flex>
+            <div class="sge-settings-grid">
+                <Card Title="Identidad de la escuela">
+                    <div class="sge-school-logo-settings">
+                        <img class="sge-school-logo-preview" src="@settings.LogoUrl" alt="Logo actual de la escuela" />
+                        <div class="sge-school-logo-controls">
+                            <p>Este logo aparece en el inicio de sesión, la navegación y el ícono de la pestaña.</p>
+                            <label for="school-logo-url">URL HTTPS directa a la imagen (por ejemplo, un avatar de GitHub o una imagen de Imgur).</label>
+                            <Input Id="school-logo-url" @bind-Value="logoUrl" Placeholder="https://..." />
+                            <small>El sistema guarda solo la URL. El navegador reutiliza la imagen según las cabeceras de caché del sitio que la aloja.</small>
+                            <div class="sge-school-logo-actions">
+                                <Button Type="ButtonType.Primary" OnClick="SaveLogoUrl" Loading="savingLogo" Disabled="resetting">
+                                    Guardar logo
+                                </Button>
+                                <Button OnClick="ResetLogo" Loading="resetting" Disabled="savingLogo">
+                                Usar logo predeterminado
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                </Card>
+
+                <Card Title="Funciones del sistema">
+                    <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 16px;">
+                        <div class="sge-school-setting-description">
+                            <b>Solicitud de correo educativo</b>
+                            <p>Permite que el personal y los estudiantes (todos salvo los tutores) pidan su correo educativo. El EMATP responsable de computadoras gestiona las solicitudes y carga el correo creado. Desactivala si la escuela no tiene correos educativos.</p>
+                        </div>
+                        <Switch Value="settings.EducationalEmailRequestsEnabled" OnChange="SetEducationalEmail" Loading="saving" />
+                    </Flex>
+                </Card>
+            </div>
         }
-    </Card>
-</div>
+    </ChildContent>
+</SgePage>
 
 @code {
     private SchoolSettingsViewModel? settings;
     private bool saving;
+    private bool savingLogo;
+    private bool resetting;
+    private string logoUrl = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
         settings = Mapper.Map<SchoolSettingsViewModel>(await SchoolSettings.GetAsync());
+        logoUrl = settings.LogoUrl;
     }
 
     private async Task SetEducationalEmail(bool enabled)
@@ -50,5 +75,52 @@
         await SchoolSettings.UpdateAsync(Mapper.Map<SchoolSettingsDto>(settings));
         saving = false;
         await message.SuccessAsync(enabled ? "Solicitud de correo educativo activada." : "Solicitud de correo educativo desactivada.");
+    }
+
+    private async Task SaveLogoUrl()
+    {
+        if (settings is null || savingLogo) return;
+        savingLogo = true;
+        try
+        {
+            settings.LogoUrl = await SchoolSettings.UpdateLogoUrlAsync(logoUrl);
+            await message.SuccessAsync("Logo de la escuela actualizado.");
+            NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: true);
+        }
+        catch (InvalidDataException exception)
+        {
+            await message.ErrorAsync(exception.Message);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "No se pudo actualizar el logo de la escuela.");
+            await message.ErrorAsync("No se pudo actualizar el logo de la escuela.");
+        }
+        finally
+        {
+            savingLogo = false;
+        }
+    }
+
+    private async Task ResetLogo()
+    {
+        if (settings is null) return;
+        if (resetting) return;
+        resetting = true;
+        try
+        {
+            settings.LogoUrl = await SchoolSettings.ResetLogoAsync();
+            await message.SuccessAsync("Se restauró el logo predeterminado.");
+            NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: true);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "No se pudo restaurar el logo predeterminado de la escuela.");
+            await message.ErrorAsync("No se pudo restaurar el logo predeterminado.");
+        }
+        finally
+        {
+            resetting = false;
+        }
     }
 }

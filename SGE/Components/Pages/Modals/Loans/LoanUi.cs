@@ -14,7 +14,7 @@ namespace SGE.Components.Pages.Modals.Loans
 
         public static TagColor StatusColor(LoanStatus status) => status switch
         {
-            LoanStatus.Pending => TagColor.Blue,
+            LoanStatus.Pending => TagColor.Default,
             LoanStatus.Busy => TagColor.Gold,
             LoanStatus.Returned => TagColor.Green,
             _ => TagColor.Default
@@ -27,7 +27,7 @@ namespace SGE.Components.Pages.Modals.Loans
             LoanEventType.Returned => e.RequestId != null ? "red" : "green",
             LoanEventType.Swapped => "orange",
             LoanEventType.Cancelled or LoanEventType.NotPickedUp => "gray",
-            _ => "blue"
+            _ => "gray"
         };
 
         public static string Time(TimeOnly time) => time.ToString("HH:mm");

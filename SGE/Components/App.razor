@@ -1,4 +1,4 @@
-﻿@inject IOptions<SchoolOptions> School
+@inject SGE.Services.ISchoolSettingsService SchoolSettings
 
 <!DOCTYPE html>
 <html lang="es" data-theme="@Theme">
@@ -18,7 +18,7 @@
     }
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="SGE.styles.css" />
-    <link rel="icon" href="@School.Value.LogoUrl" />
+    <link rel="icon" href="@SchoolLogoUrl" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
     <HeadOutlet @rendermode="PageRenderMode" />
 </head>
@@ -33,6 +33,13 @@
 </html>
 
 @code {
+    private string SchoolLogoUrl { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SchoolLogoUrl = (await SchoolSettings.GetAsync()).LogoUrl;
+    }
+
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 

@@ -36,11 +36,11 @@
             <Column Title="Rol" TData="string">
                 @if (context.FunctionalRole is not null)
                 {
-                    <Tag Color="TagColor.Blue">@RoleLabel(context)</Tag>
+                    <Tag>@RoleLabel(context)</Tag>
                 }
                 @if (context.ManagesComputers)
                 {
-                    <Tag Color="TagColor.Cyan">Responsable de computadoras</Tag>
+                    <Tag>Responsable de computadoras</Tag>
                 }
                 @if (context.IsAdmin)
                 {
