@@ -1,53 +1,110 @@
-<img align="right" width="100" height="100" src="https://i.imgur.com/3Rpkk1F.jpeg">
+<p align="center">
+  <img src="./SGE/wwwroot/Images/System_Logo.webp" alt="School Management System" width="120" />
+</p>
 
-### School Management System (SGE) 🏫
-###### Adaptable to technical secondary schools
+<h1 align="center">School Management System</h1>
 
----
+<p align="center"><strong>Loans, computers, storeroom and requests of a technical school, all in one place.</strong></p>
 
-[![es](https://img.shields.io/badge/lang-es-red)](README.md)
-[![en](https://img.shields.io/badge/lang-en-red.svg)](README-en.md)
+<p align="center">
+  <a href="https://github.com/Mate-Logic/SGE/actions/workflows/build.yml"><img src="https://github.com/Mate-Logic/SGE/actions/workflows/build.yml/badge.svg" alt="Build" /></a>
+  <img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white" alt=".NET 10" />
+  <img src="https://img.shields.io/badge/Blazor-Server-512BD4?logo=blazor&logoColor=white" alt="Blazor Server" />
+  <img src="https://img.shields.io/badge/MySQL-EF_Core_10-4479A1?logo=mysql&logoColor=white" alt="MySQL" />
+  <img src="https://img.shields.io/badge/Ant_Design_Blazor-1.6-1677FF?logo=antdesign&logoColor=white" alt="Ant Design Blazor" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" /></a>
+</p>
 
----
-
-> ***This project aims to modernize and automate school management in technical schools. It offers a comprehensive system for managing school information, including the management of tools, computers, and other resources. Additionally, it allows teachers to report issues with computers and request program installations. The solution facilitates better organization and efficiency in school management, thereby improving the educational environment.***
-
----
-
-### Project origin
-
-SGE is the continuation of the project that [Bernardo Gonzalez Erramuspe](https://github.com/Bernard2806) and [Ignacio Gómez](https://github.com/IgnGom06) developed in secondary school. This version extends it so that any technical school can use it.
-
-It is distributed under the [MIT license](LICENSE).
-
----
-
-### Acknowledgements
-
-- To professor [José Luis Orihuela Conde](https://github.com/OrihuelaConde), for supporting and guiding the development of the original project in secondary school.
-- To my classmate [Ignacio Gómez](https://github.com/IgnGom06), co-author of the original project.
+<p align="center">
+  <a href="README.md">Español</a> · <a href="README-en.md">English</a>
+</p>
 
 ---
 
-### Users and first run
+## 🏫 What is it?
 
-SGE does not rely on external services to sign in: users, passwords (stored hashed) and roles live in the application's own database, using [ASP.NET Core Identity](https://learn.microsoft.com/aspnet/core/security/authentication/identity). Schools don't need institutional e-mail accounts.
+**SGE** (*Sistema de Gestión Escolar*) is a web system that modernizes the day-to-day management of
+technical secondary schools: lending netbooks and storeroom items, the computer inventory, the depot of
+each orientation, repair and software installation requests, and the management of users, classrooms
+and enrollment.
 
-1. The first time the system is opened, if there are no users, the **`/setup`** page lets you create the first administrator. After that, the page is disabled.
-2. The administrator creates the remaining accounts in **Administración → Usuarios**: **DNI** (national ID number, digits only), first name, last name, optional e-mail and role.
-3. Everyone signs in with their **DNI as both user name and password**. On first sign-in the system forces them to choose a new password, which cannot be or contain the DNI. "Restablecer contraseña" sets it back to the DNI.
+It doesn't belong to any particular school: **any technical school can use it without touching the
+code**. The school's name, logo and contact details are set in the configuration, and each school turns
+on the features it wants from within the system.
 
-Roles: **Administrador** (manages users), **Equipo Directivo**, **EMATP**, **Profesor**, **Preceptor**, **Secretaría**, **Estudiante** (student) and **Tutor** (parent or guardian). A user can have one school role and also be an administrator. Students also have a **shift**, a **school year** and, from the configured year on, an **orientation**.
+> 🔐 **No external services to sign in:** users, passwords (hashed) and roles live in the system's own
+> database. The school doesn't need institutional e-mail accounts.
 
-The **EMATP** role also covers the storeroom (*pañol*). Each orientation has its own depot: an EMATP assigned to an orientation (for example, Electromecánica) manages that depot and its loans; without an orientation, they manage every depot. Items without an orientation are for general use and appear in every depot. Borrowers can pick items from any depot. If **Responsable de computadoras** (in charge of computers) is checked on their profile, they also manage computers, requests, school accounts and netbook loans.
+## 👥 Roles
 
-Chosen passwords must be at least 8 characters long and include a digit and a lowercase letter. After 5 failed attempts the account is locked for 10 minutes.
+The interface is in Spanish, so role and menu names are shown as they appear in the app.
 
----
+| Role | What it does |
+| --- | --- |
+| 🛠️ **Administrador** (administrator) | Creates and manages accounts, orientations and system settings. Can be combined with any other role. |
+| 🧭 **Equipo Directivo** (school management) | Manages the school's classrooms and spaces, and enrollment. |
+| 🔧 **EMATP** (workshop staff) | Runs the storeroom (*pañol*): manages the depot of their orientation (or all of them, if they have none), hands out and receives loans, and handles requests. If they are **in charge of computers**, they also manage computers, netbooks and school accounts. |
+| 👩‍🏫 **Profesor** (teacher) | Books netbooks and items for their classes, and requests repairs or software installations. |
+| 📋 **Preceptor** (supervisor), 🗂️ **Secretaría** (office staff) | Access the general features of the system. |
+| 🎓 **Estudiante** (student), 👪 **Tutor** (parent or guardian) | Have their own account; students also have a **shift**, a **school year** and, from the configured year on, an **orientation**. |
 
-### School configuration
+A user can have one school role and also be an administrator.
 
-The system is not tied to any particular school: its name, logo and contact details are set in the `School` section of `SGE/appsettings.json` (or through user secrets / environment variables, e.g. `School__Name`).
+## ✨ What does it do?
+
+### 💻 Loans
+
+- Booking of **netbooks** and **depot items** by day and time slot, with availability checks: nothing
+  already committed in that slot can be booked again.
+- The EMATP hands out bookings, lends on the spot without a booking, **swaps** a netbook or item during
+  the loan (with a reason) and records **returns**, partial or complete.
+- Every loan keeps its **history**: booked, handed out, swaps, returns, cancelled or not picked up. You
+  can also see which loans each netbook has gone through.
+
+### 🖥️ Computers and requests
+
+- Inventory of desktop computers and netbooks, with their status and specifications.
+- Each computer has a **QR code** that opens its public page.
+- Teachers request a **software installation** or **report a failure**, and track their requests from
+  «Mis peticiones» (my requests).
+- Completed requests are **archived automatically** after two weeks.
+
+### 📦 Depot
+
+- Each orientation has its own depot, with categories, images and stock.
+- Items without an orientation are for general use and appear in every depot.
+- Borrowers can pick items from any depot.
+
+### 🧭 School management
+
+- The school's classrooms and spaces.
+- Enrollment, with an opening and a closing date.
+- Each school's own orientations (Computing, Electromechanics, Electronics, Chemistry, etc.).
+- Optional **educational e-mail**: if the school turns it on, users request it from the system or by
+  scanning a QR code.
+
+### 🎨 Interface
+
+- Screens are designed to fit entirely in the window, with no page scrolling.
+- **Light mode** by default and an optional **dark mode**, which each user picks from the side menu.
+
+## 🚀 First run
+
+1. The first time the system is opened, if there are no users, the **`/setup`** page lets you create the
+   first administrator. After that, the page is disabled.
+2. The administrator creates the remaining accounts in **Administración → Usuarios**: **DNI** (national
+   ID number, digits only), first name, last name, optional e-mail and role.
+3. Everyone signs in with their **DNI as both user name and password**. On first sign-in the system
+   forces them to choose a new password, which cannot be or contain the DNI. «Restablecer contraseña»
+   (reset password) sets it back to the DNI.
+
+> 🔒 Passwords must be at least 8 characters long and include a digit and a lowercase letter. After 5
+> failed attempts, the account is locked for 10 minutes.
+
+## ⚙️ School configuration
+
+The school's details are set in the `School` section of `SGE/appsettings.json` (or through user
+secrets or environment variables, e.g. `School__Name`):
 
 ```json
 "School": {
@@ -65,39 +122,111 @@ The system is not tied to any particular school: its name, logo and contact deta
 }
 ```
 
-Empty fields are hidden. To use the school's own logo, copy it to `SGE/wwwroot/Images/` and change `LogoUrl`.
+| Field | What it is |
+| --- | --- |
+| `Name` / `ShortName` | Full and short name of the school. |
+| `Description`, `Location`, `Phone`, `Email` | Footer details. Empty fields are hidden. |
+| `FacebookUrl`, `InstagramUrl` | The school's social networks (optional). |
+| `SchoolYears` | Number of years of technical secondary school (for example, 6 or 7). |
+| `OrientationStartYear` | Year from which students have an orientation (earlier years are the basic cycle). |
+| `LogoUrl` | The school's logo: copy it to `SGE/wwwroot/Images/` and put its path here. |
 
-`SchoolYears` is the number of years of technical secondary school (for example 6 or 7) and `OrientationStartYear` is the year from which students have an orientation (earlier years are the basic cycle, without orientation).
+**Orientations** are added in **Administración → Orientaciones**: they can be renamed and deactivated,
+and can only be deleted if no classroom or student uses them. Optional features, such as the
+educational e-mail request, are turned on in **Administración → Configuración**.
 
-**Orientations:** each school adds its own (Computing, Electromechanics, Electronics, Chemistry, etc.) in **Administración → Orientaciones**. They can be renamed and deactivated; they can only be deleted if no classroom or student uses them.
+## 🧩 Technologies
 
----
+- [ASP.NET Core 10](https://learn.microsoft.com/aspnet/core) + [Blazor Server](https://learn.microsoft.com/aspnet/core/blazor) — the application and the interface.
+- [Ant Design Blazor](https://antblazor.com) — the interface components.
+- [Entity Framework Core 10](https://learn.microsoft.com/ef/core) + [MySQL](https://www.mysql.com) — the database.
+- [ASP.NET Core Identity](https://learn.microsoft.com/aspnet/core/security/authentication/identity) — users, passwords and roles.
+- [Mapster](https://github.com/MapsterMapper/Mapster) — mapping between entities, DTOs and ViewModels.
+- [QRCoder](https://github.com/codebude/QRCoder) — the QR codes.
 
-### Project Status
-![Issue Open](https://img.shields.io/github/issues/Mate-Logic/SGE.svg)
+## 🛠️ Local development
 
----
+Requirements: the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a
+[MySQL](https://www.mysql.com) server.
 
-### Project Team
+```bash
+dotnet user-secrets set "ConnectionString" "Server=localhost;Database=sge;User=root;Password=..." --project SGE
+dotnet run --project SGE      # http://localhost:5108
+```
+
+On startup, the system **applies pending migrations automatically** and creates any missing roles:
+nothing has to be run by hand. Then open `/setup` to create the first administrator.
+
+| Command | What it does |
+| --- | --- |
+| `dotnet build SGE.sln -c Release` | Builds the solution (must finish with 0 errors and 0 warnings). |
+| `dotnet run --project SGE` | Runs the system in development mode. |
+| `dotnet ef migrations add <Name> --project SGE` | Creates a new migration after changing the entities. |
+
+> ⚠️ Never commit the connection string or passwords to the repository: use user secrets or environment
+> variables.
+
+## 🗂️ Project structure
+
+```
+.
+├─ .github/
+│  ├─ workflows/            # «Compilar» (build) check on every pull request
+│  └─ dependabot.yml        # Package and action updates
+├─ SGE/
+│  ├─ Components/
+│  │  ├─ Account/           # Sign-in, first run and password change
+│  │  ├─ Layout/            # Management layout, SgePage and row actions
+│  │  └─ Pages/             # Management screens, modals and public QR page
+│  ├─ Controllers/          # Authentication and images
+│  ├─ Data/
+│  │  ├─ Models/            # Entities (EF Core)
+│  │  ├─ DTOs/              # What services receive and return
+│  │  ├─ ViewModels/        # What screens show and edit
+│  │  ├─ Mapping/           # Mapster rules, one class per entity
+│  │  └─ Migrations/        # Database migrations
+│  ├─ Services/             # Logic: loans, computers, depot, users...
+│  ├─ Shared/               # School configuration, roles and theme
+│  ├─ wwwroot/              # Styles (palette and dark mode), images and scripts
+│  └─ Program.cs
+├─ AGENTS.md                # Project rules (also for AI agents), in Spanish
+├─ LICENSE                  # MIT License
+└─ SGE.sln
+```
+
+## 🤝 How to contribute
+
+1. Read [`AGENTS.md`](AGENTS.md) (in Spanish): it holds the project rules (data layers, interface,
+   queries and branches).
+2. Work on a **new branch** created from `main`; nothing is ever committed directly to `main`.
+3. Write commits following **Conventional Commits in Spanish** (`feat(prestamos): ...`,
+   `fix(layout): ...`).
+4. Build with `dotnet build SGE.sln -c Release`: **0 errors and 0 warnings**.
+5. Open a pull request to `main`: the **Compilar** check must pass before it can be merged. 🎉
+
+## 🌱 Project origin
+
+SGE is the continuation of the project that [Bernardo Gonzalez Erramuspe](https://github.com/Bernard2806)
+and [Ignacio Gómez](https://github.com/IgnGom06) developed in secondary school. This version extends it
+so that any technical school can use it.
+
+### 🙏 Acknowledgements
+
+- To professor [José Luis Orihuela Conde](https://github.com/OrihuelaConde), for supporting and guiding
+  the development of the original project in secondary school.
+- To my classmate [Ignacio Gómez](https://github.com/IgnGom06), co-author of the original project.
+
+## 👨‍💻 Team
 
 <a href="https://github.com/Mate-Logic/SGE/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Mate-Logic/SGE" />
+  <img src="https://contrib.rocks/image?repo=Mate-Logic/SGE" alt="Contributors" />
 </a>
 
----
+## 📄 License
 
-***Technologies Used:*** 
-- ![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-%23006B75.svg?style=for-the-badge&logo=aspnetcore&logoColor=white)
-- ![MySQL](https://img.shields.io/badge/mysql-4479A1.svg?style=for-the-badge&logo=mysql&logoColor=white)
-
-***Frameworks Used:***
-- ![Blazor](https://img.shields.io/badge/blazor-%235C2D91.svg?style=for-the-badge&logo=blazor&logoColor=white) (Web Server)
-- ![Entity Framework](https://img.shields.io/badge/Entity%20Framework-%23076D57.svg?style=for-the-badge&logo=entity-framework&logoColor=white)
-- ![Ant-Design](https://img.shields.io/badge/-AntDesign-%230170FE?style=for-the-badge&logo=ant-design&logoColor=white)
-- ![Mapster](https://img.shields.io/badge/Mapster-%23512BD4.svg?style=for-the-badge&logo=dotnet&logoColor=white) (entity to view model mapping)
-
-***Code Editors and Database Visualization Tools***
-- ![Visual Studio](https://img.shields.io/badge/Visual_Studio-5C2D91?style=for-the-badge&logo=visual%20studio&logoColor=white)
-- ![DBeaver](https://img.shields.io/badge/DBeaver-1f425f?style=for-the-badge&logo=dbeaver&logoColor=white)
+Distributed under the [MIT License](LICENSE): it can be freely used, copied, modified and distributed,
+as long as the copyright notice is kept.
 
 ---
+
+<p align="center">Made with ❤️ for technical schools.</p>
