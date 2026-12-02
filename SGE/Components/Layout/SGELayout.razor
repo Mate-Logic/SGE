@@ -1,75 +1,140 @@
 ﻿@inherits LayoutComponentBase
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IJSRuntime JS
 
 <style>
     .logo-container {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        height: 80px;
-        padding: 16px;
-        background-color: #fff;
-        margin-bottom: 8px;
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        height: 80px !important;
+        padding: 12px !important;
+        margin-bottom: 8px !important;
+        border-bottom: 1px solid var(--sge-border) !important;
     }
 
     .logo-img {
-        height: 60px;
-        width: 60px;
-        object-fit: contain;
+        height: 56px !important;
+        width: 56px !important;
+        object-fit: contain !important;
     }
 
+    /* La tarjeta del contenido ocupa todo el alto: las pantallas se estiran dentro y solo scrollean sus componentes. */
     .site-layout .site-layout-background {
-        background: #fff;
-        padding: 24px;
-        min-height: 280px;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.1);
-        border-radius: 4px;
+        background: var(--sge-surface) !important;
+        padding: 20px 24px !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: auto !important;
+        border: 1px solid var(--sge-border) !important;
+        border-radius: 8px !important;
     }
 
-    .ant-layout-sider {
-        background: #fff !important;
+    /* Una pantalla con SgePage no scrollea la tarjeta: el scroll queda en la tabla. */
+    .site-layout .site-layout-background:has(> .sge-page) {
+        overflow: hidden !important;
     }
 
-    .ant-menu-light {
-        background: #fff;
-        border-right: none;
+    .sge-shell .site-layout {
+        background: var(--sge-bg) !important;
     }
 
-    .ant-layout-sider-trigger {
-        background: #1890ff !important;
+    /* La pestaña nunca hace scroll: el layout ocupa la ventana y solo scrollea el contenido (y tablas/componentes dentro). */
+    html:has(.sge-shell), body:has(.sge-shell) {
+        height: 100% !important;
+        overflow: hidden !important;
+    }
+
+    .sge-shell {
+        height: 100vh !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+    }
+
+    .sge-shell .site-layout {
+        min-height: 0 !important;
+        overflow: hidden !important;
+    }
+
+    .sge-shell .site-layout .ant-layout-content {
+        min-height: 0 !important;
+        overflow: auto !important;
+    }
+
+    .sge-shell .ant-layout-sider-children {
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+    }
+
+    /* Menú lateral claro (el sistema es solo en modo claro); el ítem activo se marca con el azul primario. */
+    .sge-shell .ant-layout-sider,
+    .sge-shell .ant-menu-light {
+        background: var(--sge-surface) !important;
+    }
+
+    .sge-shell .ant-layout-sider {
+        border-right: 1px solid var(--sge-border) !important;
+    }
+
+    .sge-shell .ant-menu-light,
+    .sge-shell .ant-menu-inline {
+        border-right: none !important;
+    }
+
+    .sge-shell .ant-menu-light .ant-menu-sub {
+        background: var(--sge-bg) !important;
+    }
+
+    .sge-shell .ant-menu-light .ant-menu-item-selected {
+        background: var(--ant-primary-1) !important;
+        color: var(--ant-primary-color) !important;
+        font-weight: 600 !important;
+    }
+
+    .sge-shell .ant-menu-light .ant-menu-item-selected::after {
+        border-right-color: var(--ant-primary-color) !important;
+    }
+
+    .sge-shell .ant-layout-sider-trigger {
+        background: var(--sge-surface) !important;
+        color: var(--sge-text-secondary) !important;
+        border-top: 1px solid var(--sge-border) !important;
+        border-right: 1px solid var(--sge-border) !important;
+    }
+
+    .sge-shell .ant-layout-sider-trigger:hover {
+        color: var(--ant-primary-color) !important;
     }
 
     #blazor-error-ui {
-        display: none;
-        position: fixed;
-        bottom: 0;
-        width: 100%;
-        background-color: #ffffe0;
-        border-top: 1px solid #ffd800;
-        padding: 0.6rem 1.25rem;
-        z-index: 1000;
+        display: none !important;
+        position: fixed !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        background-color: #ffffe0 !important;
+        border-top: 1px solid #ffd800 !important;
+        padding: 0.6rem 1.25rem !important;
+        z-index: 1000 !important;
     }
 
         #blazor-error-ui .dismiss {
-            cursor: pointer;
-            position: absolute;
-            right: 0.75rem;
-            top: 0.5rem;
+            cursor: pointer !important;
+            position: absolute !important;
+            right: 0.75rem !important;
+            top: 0.5rem !important;
         }
 
-    .logout-button {
-        background-color: #ff4d4f;
-        color: black;
-        border: none;
-        width: 100%;
-        text-align: left;
-        padding: 16px;
-        cursor: pointer;
+    /* Cerrar sesión: un ítem más del menú, que solo se tiñe de rojo al pasar el mouse. */
+    .sge-shell .ant-menu-light .logout-button:hover {
+        background: var(--ant-error-color) !important;
+        color: #fff !important;
     }
 </style>
 
-<Layout Style="min-height: 100vh;">
+<Layout Class="sge-shell">
     <Sider Collapsible Theme="SiderTheme.Light" Width="250" @bind-Collapsed="collapsed">
         <div class="logo-container">
             <img src="Images/System_Logo.webp" alt="Logo Sistema" class="logo-img" />
@@ -79,14 +144,18 @@
                 <Icon Type="user" Theme="IconThemeType.Outline" />
                 <span>Inicio</span>
             </MenuItem>
-            <MenuItem Key="2" RouterLink="/SGE/Prestamos" RouterMatch="NavLinkMatch.Prefix">
-                <Icon Type="account-book" Theme="IconThemeType.Outline" />
-                <span>Prestamos</span>
-            </MenuItem>
-            <MenuItem Key="3" RouterLink="/SGE/Mis_Peticiones" RouterMatch="NavLinkMatch.Prefix">
-                <Icon Type="form" Theme="IconThemeType.Outline" />
-                <span>Mis peticiones</span>
-            </MenuItem>
+            <AuthorizeView Roles="@AppRoles.PrestamosYPeticiones">
+                <Authorized>
+                    <MenuItem Key="2" RouterLink="/SGE/Prestamos" RouterMatch="NavLinkMatch.Prefix">
+                        <Icon Type="account-book" Theme="IconThemeType.Outline" />
+                        <span>Prestamos</span>
+                    </MenuItem>
+                    <MenuItem Key="3" RouterLink="/SGE/Mis_Peticiones" RouterMatch="NavLinkMatch.Prefix">
+                        <Icon Type="form" Theme="IconThemeType.Outline" />
+                        <span>Mis peticiones</span>
+                    </MenuItem>
+                </Authorized>
+            </AuthorizeView>
             <AuthorizeView Roles="@AppRoles.Ematp">
                 <Authorized>
                     <SubMenu Key="sub1">
@@ -124,11 +193,12 @@
                     <SubMenu Key="sub3">
                         <TitleTemplate>
                             <Icon Type="setting" Theme="IconThemeType.Outline" />
-                            <span>Administración</span>
+                            <span>Administración del sistema</span>
                         </TitleTemplate>
                         <ChildContent>
                             <MenuItem Key="9" RouterLink="/SGE/Administrador/Usuarios">Usuarios</MenuItem>
                             <MenuItem Key="11" RouterLink="/SGE/Administrador/Orientaciones">Orientaciones</MenuItem>
+                            <MenuItem Key="12" RouterLink="/SGE/Administrador/Configuracion">Configuración</MenuItem>
                         </ChildContent>
                     </SubMenu>
                 </Authorized>
@@ -138,6 +208,10 @@
                     <MenuItem Key="10" OnClick="ChangePassword" RouterMatch="NavLinkMatch.Prefix">
                         <Icon Type="lock" Theme="IconThemeType.Outline" />
                         <span>Cambiar contraseña</span>
+                    </MenuItem>
+                    <MenuItem Key="13" OnClick="ToggleTheme">
+                        <Icon Type="bulb" Theme="@(isDark ? IconThemeType.Fill : IconThemeType.Outline)" />
+                        <span>@(isDark ? "Modo claro" : "Modo oscuro")</span>
                     </MenuItem>
                     <MenuItem Key="8" OnClick="() => Logout()" RouterMatch="NavLinkMatch.Prefix" Class="logout-button">
                         <Icon Type="logout" Theme="IconThemeType.Outline" />
@@ -164,6 +238,25 @@
 
 @code {
     private bool collapsed = true;
+    // Modo oscuro: preferencia de cada usuario (ver AppTheme); el predeterminado es el claro
+    private bool isDark;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            isDark = await JS.InvokeAsync<string>("sgeTheme.get") == AppTheme.Dark;
+            if (isDark)
+            {
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task ToggleTheme()
+    {
+        await JS.InvokeVoidAsync("sgeTheme.set", isDark ? AppTheme.Light : AppTheme.Dark);
+    }
 
     private void Logout()
     {

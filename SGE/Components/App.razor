@@ -1,12 +1,21 @@
 ﻿@inject IOptions<SchoolOptions> School
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es" data-theme="@Theme">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
+    @if (Theme == AppTheme.Dark)
+    {
+        <link rel="stylesheet" href="_content/AntDesign/css/ant-design-blazor.dark.css" />
+    }
+    else
+    {
+        @* La versión con variables permite cambiar el color primario desde app.css *@
+        <link rel="stylesheet" href="_content/AntDesign/css/ant-design-blazor.variable.css" />
+    }
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="SGE.styles.css" />
     <link rel="icon" href="@School.Value.LogoUrl" />
@@ -31,4 +40,10 @@
     // de forma estática para poder escribir la cookie de sesión; el resto es interactivo.
     private IComponentRenderMode? PageRenderMode =>
         HttpContext.AcceptsInteractiveRouting() ? RenderMode.InteractiveServer : null;
+
+    // Tema elegido por el usuario (cookie); se resuelve en el servidor para que la página no parpadee al cargar.
+    private string Theme =>
+        HttpContext.Request.Cookies[AppTheme.CookieName] == AppTheme.Dark && AppTheme.AppliesTo(HttpContext.Request.Path)
+            ? AppTheme.Dark
+            : AppTheme.Light;
 }

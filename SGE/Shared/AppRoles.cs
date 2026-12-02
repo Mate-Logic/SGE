@@ -20,6 +20,9 @@ namespace SGE.Shared
         /// <summary>Todos los roles, separados por comas, para [Authorize(Roles = ...)].</summary>
         public const string Todos = Administrador + "," + Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Secretario + "," + Estudiante + "," + Tutor;
 
+        /// <summary>Roles que piden y gestionan préstamos y peticiones, para [Authorize(Roles = ...)].</summary>
+        public const string PrestamosYPeticiones = Profesor + "," + Ematp + "," + Directivo;
+
         /// <summary>Roles funcionales de la escuela (cada usuario tiene como máximo uno).</summary>
         public static readonly IReadOnlyList<string> Funcionales = [Directivo, Ematp, Profesor, Preceptor, Secretario, Estudiante, Tutor];
 

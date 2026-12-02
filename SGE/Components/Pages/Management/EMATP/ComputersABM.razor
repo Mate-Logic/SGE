@@ -7,10 +7,7 @@
 @layout SGELayout
 @attribute [Authorize(Policy = AppPolicies.GestionComputadoras)]
 
-<PageTitle>Gestión de Computadoras</PageTitle>
-
-<div style="width: 96%; margin: 16px auto;">
-    <h2>Gestión de Computadoras</h2>
+<SgePage Title="Gestión de computadoras">
     <Tabs DefaultActiveKey="netbooks" OnChange="_ => version++">
         <TabPane Key="desktops" Tab="Escritorio">
             <DesktopTable />
@@ -25,7 +22,7 @@
             <OutAssetsPanel Type="TypeLoan.NetbookLoan" Version="version" OnChanged="() => version++" />
         </TabPane>
     </Tabs>
-</div>
+</SgePage>
 
 @code {
     /// <summary>Cambia al moverse de pestaña o al entregar/devolver, para que cada pestaña se actualice</summary>

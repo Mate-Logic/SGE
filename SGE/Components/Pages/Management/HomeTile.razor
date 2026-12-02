@@ -1,0 +1,35 @@
+@* Acceso del inicio: ícono, nombre y una línea que explica para qué sirve.
+   Con Href es un enlace (se puede abrir en otra pestaña); sin Href es un botón que dispara OnClick. *@
+
+@if (Href is not null)
+{
+    <a class="sge-tile" href="@Href">
+        @Content
+    </a>
+}
+else
+{
+    <button type="button" class="sge-tile" @onclick="OnClick">
+        @Content
+    </button>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Icon { get; set; } = default!;
+    [Parameter, EditorRequired] public string Title { get; set; } = default!;
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private RenderFragment Content => @<text>
+        <span class="sge-tile__icon"><Icon Type="@Icon" Theme="IconThemeType.Outline" /></span>
+        <span class="sge-tile__text">
+            <span class="sge-tile__title">@Title</span>
+            @if (Description is not null)
+            {
+                <span class="sge-tile__description">@Description</span>
+            }
+        </span>
+        <span class="sge-tile__arrow"><Icon Type="right" Theme="IconThemeType.Outline" /></span>
+    </text>;
+}

@@ -11,208 +11,216 @@
 
 @attribute [Authorize(Roles = AppRoles.Todos)]
 
-<div class="sge-layout">
-	<div class="sge-layout__profile">
-		<div class="sge-profile-card">
-			<div class="sge-profile-card__avatar">
-				<Avatar Size="AvatarSize.Large" Icon="user" />
-			</div>
-			<div class="sge-profile-card__info">
-				<h3 class="sge-profile-card__name word-wrap">@userName, @userSurname</h3>
-				<p class="sge-profile-card__email word-wrap">@userEmail</p>
-				<Tag Color="TagColor.Blue" Class="sge-profile-card__role">@userRoleName</Tag>
-			</div>
+<div class="sge-home">
+	<header class="sge-home__header">
+		<Avatar Size="AvatarSize.Large" Icon="user" Class="sge-home__avatar" />
+		<div class="sge-home__who">
+			<span class="sge-home__greeting">Hola, @FirstName</span>
+			<span class="sge-home__fullname">@userName @userSurname · @userEmail</span>
 		</div>
-	</div>
-	<div class="sge-layout__content">
-		<div class="sge-actions-card">
-			<div class="sge-actions-card__row">
-				@*General*@
-				<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Prestamos"))">
-					<Icon Type="tags" Theme="IconThemeType.Fill" />
-					Prestamos
-				</Button>
-				<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Mis_Peticiones"))">
-					<Icon Type="contacts" Theme="IconThemeType.Outline" />
-					Mis Peticiones
-				</Button>
-				@*Correo educativo: todos los roles salvo los tutores, si la escuela lo activó*@
-				@if (educationalEmailEnabled)
-				{
-					<AuthorizeView Roles="@AppRoles.CorreoEducativo">
-						<Authorized>
-							<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/CorreoEducativo"))">
-								<Icon Type="mail" Theme="IconThemeType.Outline" />
-								Correo educativo
-							</Button>
-						</Authorized>
-					</AuthorizeView>
-				}
-				@*EMATP*@
-				<AuthorizeView Policy="@AppPolicies.GestionComputadoras">
-					<Authorized>
-						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/EMATP/Computadoras"))">
-							<Icon Type="desktop" Theme="IconThemeType.Outline" />
-							Gestión de Computadoras
-						</Button>
-						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/EMATP/GestionSolicitudes"))">
-							<Icon Type="schedule" Theme="IconThemeType.Fill" />
-							Gestión de Peticiones
-						</Button>
-						@if (educationalEmailEnabled)
-						{
-							<QRAccountRequest />
-						}
-					</Authorized>
-				</AuthorizeView>
-				<AuthorizeView Roles="@AppRoles.Ematp">
-					<Authorized>
-						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/EMATP/Deposito"))">
-							<Icon Type="dropbox-square" Theme="IconThemeType.Fill" />
-							Depósito
-						</Button>
-					</Authorized>
-				</AuthorizeView>
-				@*Directivo*@
-				<AuthorizeView Roles="@AppRoles.Directivo">
-					<Authorized>
-						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Directivo/GestionSalones"))">
-							<Icon Type="home" Theme="IconThemeType.Fill" />
-							Gestión de Salones
-						</Button>
-						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Directivo/GestionInscripciones"))">
-							<Icon Type="form" Theme="IconThemeType.Outline" />
-							Administrar Inscripción
-						</Button>
-					</Authorized>
-				</AuthorizeView>
-				@*Administrador*@
-				<AuthorizeView Roles="@AppRoles.Administrador">
-					<Authorized>
-						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Administrador/Usuarios"))">
-							<Icon Type="team" Theme="IconThemeType.Outline" />
-							Gestión de Usuarios
-						</Button>
-						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Administrador/Orientaciones"))">
-							<Icon Type="apartment" Theme="IconThemeType.Outline" />
-							Orientaciones
-						</Button>
-						<Button Type="ButtonType.Primary" Block OnClick="@(() => NavigateTo("/SGE/Administrador/Configuracion"))">
-							<Icon Type="setting" Theme="IconThemeType.Outline" />
-							Configuración
-						</Button>
-					</Authorized>
-				</AuthorizeView>
-			</div>
-		</div>
+		<span class="sge-home__role">@userRoleName</span>
+	</header>
+
+	<div class="sge-home__sections">
+		@*Préstamos y peticiones: solo los roles que pueden usarlos. Correo educativo: todos salvo los tutores, si la escuela lo activó*@
+		@if (canUseLoans || canRequestEmail)
+		{
+			<section class="sge-home__section">
+				<h2 class="sge-home__section-title">General</h2>
+				<div class="sge-home__grid">
+					@if (canUseLoans)
+					{
+						<HomeTile Icon="tags" Title="Préstamos" Description="Reservas, entregas y devoluciones" Href="/SGE/Prestamos" />
+						<HomeTile Icon="form" Title="Mis peticiones" Description="Pedidos de reparación o instalación" Href="/SGE/Mis_Peticiones" />
+					}
+					@if (canRequestEmail)
+					{
+						<HomeTile Icon="mail" Title="Correo educativo" Description="Solicitar la cuenta de la escuela" Href="/SGE/CorreoEducativo" />
+					}
+				</div>
+			</section>
+		}
+
+		@*EMATP*@
+		<AuthorizeView Roles="@AppRoles.Ematp">
+			<Authorized>
+				<section class="sge-home__section">
+					<h2 class="sge-home__section-title">EMATP</h2>
+					<div class="sge-home__grid">
+						<AuthorizeView Policy="@AppPolicies.GestionComputadoras" Context="computers">
+							<Authorized>
+								<HomeTile Icon="desktop" Title="Computadoras" Description="Inventario y estado de los equipos" Href="/SGE/EMATP/Computadoras" />
+								<HomeTile Icon="schedule" Title="Gestión de peticiones" Description="Atender los pedidos recibidos" Href="/SGE/EMATP/GestionSolicitudes" />
+								@if (educationalEmailEnabled)
+								{
+									<HomeTile Icon="qrcode" Title="QR del correo educativo" Description="Imprimir o descargar el código" OnClick="() => qrModal?.Open()" />
+								}
+							</Authorized>
+						</AuthorizeView>
+						<HomeTile Icon="inbox" Title="Depósito" Description="Elementos y stock disponible" Href="/SGE/EMATP/Deposito" />
+					</div>
+				</section>
+			</Authorized>
+		</AuthorizeView>
+
+		@*Directivo*@
+		<AuthorizeView Roles="@AppRoles.Directivo">
+			<Authorized>
+				<section class="sge-home__section">
+					<h2 class="sge-home__section-title">Dirección</h2>
+					<div class="sge-home__grid">
+						<HomeTile Icon="home" Title="Salones" Description="Aulas y espacios de la escuela" Href="/SGE/Directivo/GestionSalones" />
+						<HomeTile Icon="solution" Title="Inscripción" Description="Administrar las inscripciones" Href="/SGE/Directivo/GestionInscripciones" />
+					</div>
+				</section>
+			</Authorized>
+		</AuthorizeView>
+
+		@*Administrador*@
+		<AuthorizeView Roles="@AppRoles.Administrador">
+			<Authorized>
+				<section class="sge-home__section">
+					<h2 class="sge-home__section-title">Administración del sistema</h2>
+					<div class="sge-home__grid">
+						<HomeTile Icon="team" Title="Usuarios" Description="Cuentas, roles y accesos" Href="/SGE/Administrador/Usuarios" />
+						<HomeTile Icon="apartment" Title="Orientaciones" Description="Orientaciones que ofrece la escuela" Href="/SGE/Administrador/Orientaciones" />
+						<HomeTile Icon="setting" Title="Configuración" Description="Datos y funciones de la escuela" Href="/SGE/Administrador/Configuracion" />
+					</div>
+				</section>
+			</Authorized>
+		</AuthorizeView>
+
 		@if (isRendered && ShouldShowAttendanceCard())
 		{
-			<div class="sge-attendance-card">
-				<div class="sge-attendance-card__header">Asistencias</div>
-				<div class="sge-attendance-card__content">
+			<section class="sge-home__section">
+				<h2 class="sge-home__section-title">Asistencias</h2>
+				<div class="sge-home__attendance">
 					<Attendance></Attendance>
 				</div>
-			</div>
+			</section>
 		}
 	</div>
 </div>
 
+@if (educationalEmailEnabled)
+{
+	<AuthorizeView Policy="@AppPolicies.GestionComputadoras">
+		<Authorized>
+			<QRAccountRequest @ref="qrModal" />
+		</Authorized>
+	</AuthorizeView>
+}
+
 <style>
-	.page {
+	/* El inicio no va dentro de la tarjeta blanca de SGELayout: usa el fondo gris y arma sus propias superficies.
+	   Las reglas sobre clases del layout llevan !important porque Ant Design las pisaría. */
+	.site-layout-background:has(> .sge-home) {
+	background: transparent !important;
+	border: none !important;
+	padding: 0 !important;
+	min-height: 0 !important;
+	height: 100% !important;
+	}
+
+	/* Ocupa el alto del contenido: el encabezado queda fijo y solo las secciones hacen scroll si no entran. */
+	.sge-home {
+	display: flex !important;
+	flex-direction: column !important;
+	gap: 16px !important;
+	height: 100% !important;
+	min-height: 0 !important;
+	}
+
+	.sge-home__header {
+	flex: 0 0 auto !important;
+	display: flex !important;
+	align-items: center !important;
+	gap: 16px !important;
+	padding: 16px 20px !important;
+	background: var(--sge-surface) !important;
+	border: 1px solid var(--sge-border) !important;
+	border-radius: 8px !important;
+	}
+
+	.sge-home__avatar.ant-avatar {
+	background: var(--ant-primary-1) !important;
+	color: var(--ant-primary-color) !important;
+	}
+
+	.sge-home__who {
+	flex: 1 1 auto !important;
+	min-width: 0 !important;
+	display: flex !important;
 	flex-direction: column !important;
 	}
 
-	.sge-layout {
-	display: flex;
+	.sge-home__greeting {
+	font-size: 20px !important;
+	font-weight: 600 !important;
+	color: var(--sge-text) !important;
+	line-height: 1.3 !important;
+	}
+
+	.sge-home__fullname {
+	font-size: 13px !important;
+	color: var(--sge-text-secondary) !important;
+	overflow: hidden !important;
+	text-overflow: ellipsis !important;
+	white-space: nowrap !important;
+	}
+
+	.sge-home__role {
+	flex: 0 0 auto !important;
+	padding: 4px 12px !important;
+	border-radius: 999px !important;
+	background: var(--ant-primary-1) !important;
+	color: var(--ant-primary-color) !important;
+	font-size: 13px !important;
+	font-weight: 600 !important;
+	}
+
+	.sge-home__sections {
+	flex: 1 1 auto !important;
+	min-height: 0 !important;
+	overflow: auto !important;
+	display: flex !important;
 	flex-direction: column !important;
-	align-items: center;
-	justify-content: center;
-	min-height: 100vh;
-	padding: 2rem;
+	gap: 20px !important;
 	}
 
-	.sge-layout__profile {
-	width: 100%;
-	max-width: 400px;
-	margin-bottom: 2rem;
+	.sge-home__section-title {
+	margin: 0 0 10px 2px !important;
+	font-size: 12px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.06em !important;
+	text-transform: uppercase !important;
+	color: var(--sge-text-secondary) !important;
 	}
 
-	.sge-profile-card {
-	background-color: #fff;
-	border-radius: 8px;
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-	padding: 2rem;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
+	.sge-home__grid {
+	display: grid !important;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+	gap: 12px !important;
 	}
 
-	.sge-profile-card__avatar {
-	margin-bottom: 1rem;
-	}
-
-	.sge-profile-card__info {
-	text-align: center;
-	}
-
-	.sge-profile-card__name {
-	font-size: 1.5rem;
-	font-weight: 600;
-	margin-bottom: 0.5rem;
-	}
-
-	.sge-profile-card__email {
-	color: #666;
-	margin-bottom: 1rem;
-	}
-
-	.sge-profile-card__role {
-	font-size: 0.875rem;
-	}
-
-	.sge-layout__content {
-	width: 100%;
-	max-width: 800px;
-	}
-
-	.sge-actions-card {
-	background-color: #fff;
-	border-radius: 8px;
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-	padding: 2rem;
-	display: flex;
-	flex-direction: column;
-	gap: 1rem;
-	}
-
-	.sge-actions-card__row {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 1rem;
-	}
-
-	.sge-attendance-card {
-	background-color: #fff;
-	border-radius: 8px;
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-	padding: 2rem;
-	margin-top: 2rem;
-	}
-
-	.sge-attendance-card__header {
-	font-size: 1.25rem;
-	font-weight: 600;
-	margin-bottom: 1rem;
+	.sge-home__attendance {
+	padding: 16px !important;
+	background: var(--sge-surface) !important;
+	border: 1px solid var(--sge-border) !important;
+	border-radius: 8px !important;
+	overflow-x: auto !important;
 	}
 </style>
 
 @code {
 	private string? userName, userEmail, userSurname, userRole, userRoleName;
+	private bool hasSchoolRole;
 	private bool educationalEmailEnabled;
-	private void NavigateTo(string route)
-	{
-		NavigationManager.NavigateTo(route, true);
-	}
+	// Accesos de la sección «General» (las pantallas vuelven a comprobar los roles con [Authorize])
+	private bool canUseLoans, canRequestEmail;
+	private QRAccountRequest? qrModal;
+	// El saludo usa solo el primer nombre («Bernardo Andrés» → «Bernardo»)
+	private string? FirstName => userName?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
 
 	protected override async Task OnInitializedAsync()
 	{
@@ -231,6 +239,10 @@
 			var roles = user.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
 			userRole = roles.FirstOrDefault(r => AppRoles.Funcionales.Contains(r)) ?? roles.FirstOrDefault();
 			userRoleName = AppRoles.DisplayName(userRole);
+			// El administrador es solo del sistema: no tiene asistencia
+			hasSchoolRole = userRole != null && AppRoles.Funcionales.Contains(userRole);
+			canUseLoans = AppRoles.PrestamosYPeticiones.Split(',').Any(user.IsInRole);
+			canRequestEmail = educationalEmailEnabled && AppRoles.CorreoEducativo.Split(',').Any(user.IsInRole);
 		}
 	}
 
@@ -248,5 +260,5 @@
 		}
 	}
 
-	private bool ShouldShowAttendanceCard() => windowWidth >= 768;
+	private bool ShouldShowAttendanceCard() => hasSchoolRole && windowWidth >= 768;
 }

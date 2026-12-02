@@ -14,8 +14,8 @@
 }
 
     .device-option.selected {
-        border-color: #1890ff;
-        background-color: #e6f7ff;
+        border-color: var(--ant-primary-color);
+        background-color: var(--ant-primary-1);
     }
 
     .device-option img {

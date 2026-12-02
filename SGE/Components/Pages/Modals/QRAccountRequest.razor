@@ -26,11 +26,7 @@
     }
 </style>
 
-<Button Type="ButtonType.Primary" Block OnClick="@(() => _visible = true)">
-    <Icon Type="idcard" Theme="IconThemeType.Outline"/>
-    QR del Correo Educativo
-</Button>
-
+@* Solo el modal: lo abre quien lo usa (el acceso del inicio) llamando a Open(). *@
 <Modal Visible="_visible" OnCancel="() => _visible = false" Footer="null" Title="Acceso a la solicitud de correo educativo">
     <div class="qr-modal-content">
         <div class="qr-image-container">
@@ -48,6 +44,13 @@
     private bool _visible { get; set; }
     private string? QRCode { get; set; }
     private string? QRLink { get; set; }
+
+    /// <summary>Muestra el modal con el QR.</summary>
+    public void Open()
+    {
+        _visible = true;
+        StateHasChanged();
+    }
 
     // Funciones
     private async Task DownloadQRCode()

@@ -51,7 +51,7 @@ else
         {
             <TimelineItem Color="@LoanUi.EventColor(e)">
                 <b>@e.Type.GetDisplayName()</b>
-                <span style="color: #888;"> · @e.At.ToString("dd/MM HH:mm") · @e.PerformedByName</span>
+                <span style="color: var(--sge-text-secondary);"> · @e.At.ToString("dd/MM HH:mm") · @e.PerformedByName</span>
                 @if (!string.IsNullOrEmpty(e.Detail))
                 {
                     <div>@e.Detail</div>

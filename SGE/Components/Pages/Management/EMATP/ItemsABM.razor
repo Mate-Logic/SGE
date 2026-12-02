@@ -8,10 +8,7 @@
 @attribute [Authorize(Roles = AppRoles.Ematp)]
 @*Cada EMATP maneja el depósito de su orientación (más los ítems de uso general); sin orientación, todos*@
 
-<PageTitle>Depósito</PageTitle>
-
-<div style="width: 96%; margin: 16px auto;">
-    <h2>Depósito</h2>
+<SgePage Title="Depósito">
     @if (loaded)
     {
         <Tabs DefaultActiveKey="items" OnChange="_ => version++">
@@ -26,7 +23,7 @@
             </TabPane>
         </Tabs>
     }
-</div>
+</SgePage>
 
 @code {
     private int? depotOrientationId;

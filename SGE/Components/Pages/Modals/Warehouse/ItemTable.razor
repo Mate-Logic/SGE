@@ -9,52 +9,41 @@
 @inject IMapper Mapper
 @inject IMessageService message
 
-<style>
-    .template {
-        margin-top: 20px;
-        width: 100%;
-        padding: 20px;
-        background-color: #f8f8f8;
-        border-radius: 1vw;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    }
-</style>
-
-<div class="template">
     <Table @ref="_table"
            TItem="ItemViewModel"
+           Class="sge-table"
            DataSource="@FilteredItems"
            PageIndex="1"
-           PageSize="6"
+           PageSize="50"
            Responsive>
 
         <TitleTemplate>
-            <Space>
-                <SpaceItem>
-
-                    <Button Type="ButtonType.Primary" OnClick="() => {VisAdd = true;}">
-                        <Icon Type="plus" /> Agregar
-                    </Button>
-
-                    <Search Placeholder="Buscar objeto" WrapperStyle="width: 200px;" @bind-Value="searchString" OnSearch="()=>_table?.ReloadData()" />
-
+            <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
+                <Space>
+                    <SpaceItem>
+                        <Search Placeholder="Buscar objeto" WrapperStyle="width: 240px;" @bind-Value="searchString" OnSearch="()=>_table?.ReloadData()" />
+                    </SpaceItem>
                     @if (DepotOrientationId is null)
                     {
                         @* Sin orientación propia se ven todos los depósitos: se puede filtrar por uno *@
-                        <Select TItem="string" TItemValue="string" @bind-Value="depotFilter" Style="width: 220px;">
-                            <SelectOptions>
-                                <SelectOption TItem="string" TItemValue="string" Value="@AllDepots" Label="Todos los depósitos" />
-                                <SelectOption TItem="string" TItemValue="string" Value="@GeneralUse" Label="Solo uso general" />
-                                @foreach (var orientation in orientations)
-                                {
-                                    <SelectOption TItem="string" TItemValue="string" Value="@orientation.Id.ToString()" Label="@orientation.Name" />
-                                }
-                            </SelectOptions>
-                        </Select>
+                        <SpaceItem>
+                            <Select TItem="string" TItemValue="string" @bind-Value="depotFilter" Style="width: 220px;">
+                                <SelectOptions>
+                                    <SelectOption TItem="string" TItemValue="string" Value="@AllDepots" Label="Todos los depósitos" />
+                                    <SelectOption TItem="string" TItemValue="string" Value="@GeneralUse" Label="Solo uso general" />
+                                    @foreach (var orientation in orientations)
+                                    {
+                                        <SelectOption TItem="string" TItemValue="string" Value="@orientation.Id.ToString()" Label="@orientation.Name" />
+                                    }
+                                </SelectOptions>
+                            </Select>
+                        </SpaceItem>
                     }
-
-                </SpaceItem>
-            </Space>
+                </Space>
+                <Button Type="ButtonType.Primary" OnClick="() => {VisAdd = true;}">
+                    <Icon Type="plus" /> Agregar
+                </Button>
+            </Flex>
         </TitleTemplate>
 
         <ColumnDefinitions>
@@ -86,26 +75,15 @@
                             Property="@(i => i.Code)"
                             Sortable />
 
-            <ActionColumn Title="Acciones" Align="ColumnAlign.Center">
-                <Space>
-                    <SpaceItem>
-                        <Button Type="ButtonType.Primary" OnClick="() => OpenDetails(context.ID)">
-                            <Icon Type="info-circle" Theme="IconThemeType.Fill" /> Detalles
-                        </Button>
-                        <Popconfirm Title="¿Remover este Item?"
-                                    OnConfirm="() => DelItem(context.ID)"
-                                    OkText="Si"
-                                    CancelText="No">
-                            <Button Danger>
-                                <Icon Type="delete" /> Remover
-                            </Button>
-                        </Popconfirm>
-                    </SpaceItem>
-                </Space>
+            <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="100">
+                <div class="sge-row-actions">
+                    <RowAction Label="Ver detalle" Icon="file-search" OnClick="() => OpenDetails(context.ID)" />
+                    <RowAction Label="Eliminar" Icon="delete" Danger OnClick="() => DelItem(context.ID)"
+                               ConfirmTitle="¿Eliminar este objeto del depósito?" />
+                </div>
             </ActionColumn>
         </ColumnDefinitions>
     </Table>
-</div>
 
 @if (VisAdd == true)
 {
