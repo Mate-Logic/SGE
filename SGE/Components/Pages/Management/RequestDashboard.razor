@@ -8,49 +8,25 @@
 @inject IRequestService RequestService
 @inject IMapper Mapper
 @layout SGELayout
-@attribute [Authorize(Roles = $"{AppRoles.Profesor},{AppRoles.Ematp},{AppRoles.Directivo}")]
+@attribute [Authorize(Roles = AppRoles.PrestamosYPeticiones)]
 
-<Flex Justify="FlexJustify.Center" Align="FlexAlign.Center" Style="height: 100%; width:100%;">
-    <div class="template">
-        <Row>
-            <Col Span="6">
-            <div class="section">
-                <div class="section-title">Tipo de Petición</div>
-                <div class="@($"type-square {(selectedType == TypeRequest.ProgramInstallation ? "selected" : "")}")" @onclick="() => FilterLoans(TypeRequest.ProgramInstallation)">
-                    <img src="/Images/Logo_Desktop.png" alt="PC" />
-                    <h4> Instalación de un Programa</h4>
-                </div>
-                <div class="@($"type-square {(selectedType == TypeRequest.FailureReport ? "selected" : "")}")" @onclick="() => FilterLoans(TypeRequest.FailureReport)">
-                    <img src="/Images/Logo_Desktop.png" alt="PC" />
-                    <h4> Reporte de Fallos</h4>
-                </div>
-            </div>
-            </Col>
-            <Col Span="18">
-            <div class="section">
-                <div class="section-title">Peticiones</div>
-                <Table TItem="RequestViewModel"
-                       DataSource="@requests"
-                       PageIndex="1"
-                       PageSize="6"
-                       Responsive>
-                    <ColumnDefinitions>
-                        <PropertyColumn Title="Fecha reportado"
-                                        Property="@(i => i.RequestDate)"
-                                        Sortable />
-                        <PropertyColumn Title="Descripción"
-                                        Property="@(i => i.ShortDescription)"
-                                        Sortable />
-                        <PropertyColumn Title="Estado"
-                                        Property="@(i => i.Status.GetDisplayName())"
-                                        Sortable />
-                    </ColumnDefinitions>
-                </Table>
-            </div>
-            </Col>
-        </Row>
-    </div>
-</Flex>
+<SgePage Title="Mis peticiones">
+    <ChildContent>
+    <Table TItem="RequestViewModel" Class="sge-table" DataSource="@requests" PageSize="50" Responsive>
+        <TitleTemplate>
+            <RadioGroup TValue="TypeRequest" Value="selectedType" ValueChanged="FilterLoans" ButtonStyle="RadioButtonStyle.Solid">
+                <Radio RadioButton Value="TypeRequest.ProgramInstallation"><Icon Type="appstore-add" /> Instalación de un programa</Radio>
+                <Radio RadioButton Value="TypeRequest.FailureReport"><Icon Type="warning" /> Reporte de fallos</Radio>
+            </RadioGroup>
+        </TitleTemplate>
+        <ColumnDefinitions>
+            <PropertyColumn Title="Fecha reportado" Property="@(i => i.RequestDate)" Sortable />
+            <PropertyColumn Title="Descripción" Property="@(i => i.ShortDescription)" Sortable />
+            <PropertyColumn Title="Estado" Property="@(i => i.Status.GetDisplayName())" Sortable />
+        </ColumnDefinitions>
+    </Table>
+    </ChildContent>
+</SgePage>
 
 @code {
     // Variables

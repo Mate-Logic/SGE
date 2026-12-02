@@ -9,7 +9,7 @@
 <p>
     @LoanUi.Summary(Loan) · @Loan.RequiredDate.ToString("dd/MM") de @LoanUi.Time(Loan.StartTime) a @LoanUi.Time(Loan.FinishTime)
 </p>
-<p style="color: #666;">
+<p style="color: var(--sge-text-secondary);">
     @if (Loan.Type == TypeLoan.NetbookLoan)
     {
         <text>Se sugieren las primeras disponibles: cambialas si alguna no tiene batería o le falta algo.</text>

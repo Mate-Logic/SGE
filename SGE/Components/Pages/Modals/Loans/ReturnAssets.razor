@@ -9,7 +9,7 @@
 {
     <div style="padding: 8px 0; border-bottom: 1px solid #f0f0f0;">
         <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center">
-            <span><b>@row.Name</b> <span style="color: #888;">· @row.ProfessorName · @row.SchoolGrade</span></span>
+            <span><b>@row.Name</b> <span style="color: var(--sge-text-secondary);">· @row.ProfessorName · @row.SchoolGrade</span></span>
             <Checkbox @bind-Value="row.Return.HasProblem">Volvió con un problema</Checkbox>
         </Flex>
         @if (row.Return.HasProblem)

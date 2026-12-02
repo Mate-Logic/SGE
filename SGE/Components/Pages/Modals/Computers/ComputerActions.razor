@@ -2,20 +2,12 @@
 @inject IComputerService ComputerService
 @inject IMessageService message
 
-<Space Wrap>
-    <SpaceItem>
-        <Button Size="ButtonSize.Small" OnClick="() => visDetails = true"><Icon Type="desktop" /> Detalles</Button>
-    </SpaceItem>
-    <SpaceItem>
-        <Button Size="ButtonSize.Small" OnClick="() => visEdit = true"><Icon Type="edit" /> Editar</Button>
-    </SpaceItem>
+<div class="sge-row-actions">
+    <RowAction Label="Ver detalle" Icon="file-search" OnClick="() => visDetails = true" />
+    <RowAction Label="Editar" Icon="edit" OnClick="() => visEdit = true" />
     @ChildContent
-    <SpaceItem>
-        <Popconfirm Title="¿Eliminar esta computadora?" OnConfirm="Delete" OkText="Sí" CancelText="No">
-            <Button Size="ButtonSize.Small" Danger><Icon Type="delete" /></Button>
-        </Popconfirm>
-    </SpaceItem>
-</Space>
+    <RowAction Label="Eliminar" Icon="delete" Danger OnClick="Delete" ConfirmTitle="¿Eliminar esta computadora?" />
+</div>
 
 @if (visDetails)
 {

@@ -9,46 +9,18 @@
 @inject IMapper Mapper
 @inject IOptions<SchoolOptions> School
 
-<PageTitle>Orientaciones</PageTitle>
-
-<style>
-    .orientations-container {
-        width: 96%;
-        background-color: #ebf1f7;
-        border-radius: 1vw;
-        margin: 2vw auto;
-        padding: 20px;
-    }
-
-    .orientations-header {
-        width: 100%;
-        border-bottom: 0.3vw solid white;
-        margin-bottom: 20px;
-        padding-bottom: 10px;
-    }
-</style>
-
-<div class="orientations-container">
-    <div class="orientations-header">
-        <Flex Align="FlexAlign.Center" Justify="FlexJustify.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="FlexGap.Middle" Style="width: 100%;">
-            <h1 style="margin: 0; color: #0c2c45;"><b>Orientaciones</b></h1>
-            <Space>
-                <SpaceItem>
-                    <Input @bind-Value="newName" Placeholder="Nueva orientación (por ejemplo, Electrónica)" Style="width: 320px;" OnPressEnter="Create" />
-                </SpaceItem>
-                <SpaceItem>
-                    <Button Type="ButtonType.Primary" OnClick="Create" Loading="saving">
-                        <Icon Type="plus" /> Agregar
-                    </Button>
-                </SpaceItem>
-            </Space>
-        </Flex>
-        <p style="margin: 10px 0 0; color: #555;">
-            Los estudiantes eligen orientación desde @(School.Value.OrientationStartYear).º año. Cada orientación tiene su propio depósito, que maneja el EMATP de esa orientación. Una orientación desactivada no se ofrece para estudiantes, salones, EMATP ni ítems nuevos, pero se conserva en los que ya la tienen.
-        </p>
-    </div>
-
-    <Table TItem="OrientationViewModel" DataSource="@items" Loading="loading" PageSize="20" Responsive>
+<SgePage Title="Orientaciones">
+    <Description>
+        Los estudiantes eligen orientación desde @(School.Value.OrientationStartYear).º año. Cada orientación tiene su propio depósito, que maneja el EMATP de esa orientación. Una orientación desactivada no se ofrece para estudiantes, salones, EMATP ni ítems nuevos, pero se conserva en los que ya la tienen.
+    </Description>
+    <Actions>
+        <Input @bind-Value="newName" Placeholder="Nueva orientación (por ejemplo, Electrónica)" Style="width: 320px;" OnPressEnter="Create" />
+        <Button Type="ButtonType.Primary" OnClick="Create" Loading="saving">
+            <Icon Type="plus" /> Agregar
+        </Button>
+    </Actions>
+    <ChildContent>
+    <Table TItem="OrientationViewModel" Class="sge-table" DataSource="@items" Loading="loading" PageSize="50" Responsive>
         <ColumnDefinitions>
             <PropertyColumn Title="Nombre" Property="@(o => o.Name)" Sortable />
             <Column Title="Estado" TData="string">
@@ -65,33 +37,20 @@
             <PropertyColumn Title="Salones" Property="@(o => o.AreaCount)" />
             <PropertyColumn Title="EMATP" Property="@(o => o.EmatpCount)" />
             <PropertyColumn Title="Ítems" Property="@(o => o.ItemCount)" />
-            <ActionColumn Title="Acciones" Align="ColumnAlign.Center">
-                <Space Wrap>
-                    <SpaceItem>
-                        <Button Size="ButtonSize.Small" OnClick="() => OpenRename(context)">
-                            <Icon Type="edit" /> Renombrar
-                        </Button>
-                    </SpaceItem>
-                    <SpaceItem>
-                        <Button Size="ButtonSize.Small" OnClick="() => ToggleActive(context)">
-                            @(context.IsActive ? "Desactivar" : "Activar")
-                        </Button>
-                    </SpaceItem>
-                    <SpaceItem>
-                        <Popconfirm Title="@($"¿Eliminar la orientación «{context.Name}»?")"
-                                    OnConfirm="() => Delete(context)"
-                                    OkText="Sí"
-                                    CancelText="No">
-                            <Button Size="ButtonSize.Small" Danger Disabled="@context.InUse">
-                                <Icon Type="delete" /> Eliminar
-                            </Button>
-                        </Popconfirm>
-                    </SpaceItem>
-                </Space>
+            <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="150">
+                <div class="sge-row-actions">
+                    <RowAction Label="Renombrar" Icon="edit" OnClick="() => OpenRename(context)" />
+                    <RowAction Label="@(context.IsActive ? "Desactivar" : "Activar")" Icon="@(context.IsActive ? "stop" : "check-circle")"
+                               OnClick="() => ToggleActive(context)" />
+                    <RowAction Label="@(context.InUse ? "No se puede eliminar: está en uso" : "Eliminar")" Icon="delete" Danger
+                               Disabled="@context.InUse" OnClick="() => Delete(context)"
+                               ConfirmTitle="@($"¿Eliminar la orientación «{context.Name}»?")" />
+                </div>
             </ActionColumn>
         </ColumnDefinitions>
     </Table>
-</div>
+    </ChildContent>
+</SgePage>
 
 @if (renaming is not null)
 {

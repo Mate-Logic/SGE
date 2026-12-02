@@ -14,52 +14,25 @@
 @inject IMapper Mapper
 @inject IOptions<SchoolOptions> School
 
-<PageTitle>Usuarios</PageTitle>
-
-<style>
-    .users-container {
-        width: 96%;
-        background-color: #ebf1f7;
-        border-radius: 1vw;
-        margin: 2vw auto;
-        padding: 20px;
-    }
-
-    .users-header {
-        width: 100%;
-        border-bottom: 0.3vw solid white;
-        margin-bottom: 20px;
-        padding-bottom: 10px;
-    }
-
-</style>
-
-<div class="users-container">
-    <div class="users-header">
-        <Flex Align="FlexAlign.Center" Justify="FlexJustify.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="FlexGap.Middle" Style="width: 100%;">
-            <h1 style="margin: 0; color: #0c2c45;"><b>Usuarios</b></h1>
-            <Space>
-                <SpaceItem>
-                    <Search Placeholder="Buscar por nombre o DNI" WrapperStyle="width: 260px;" @bind-Value="searchString" AllowClear />
-                </SpaceItem>
-                <SpaceItem>
-                    <Button Type="ButtonType.Primary" OnClick="OpenCreate">
-                        <Icon Type="user-add" /> Nuevo usuario
-                    </Button>
-                </SpaceItem>
-            </Space>
-        </Flex>
-    </div>
-
+<SgePage Title="Usuarios">
+    <Actions>
+        <Button Type="ButtonType.Primary" OnClick="OpenCreate">
+            <Icon Type="user-add" /> Nuevo usuario
+        </Button>
+    </Actions>
+    <ChildContent>
     <Table TItem="UserViewModel"
+           Class="sge-table"
            DataSource="@FilteredUsers"
            Loading="loading"
-           PageSize="15"
+           PageSize="50"
            Responsive>
+        <TitleTemplate>
+            <Search Placeholder="Buscar por nombre o DNI" WrapperStyle="width: 280px;" @bind-Value="searchString" AllowClear />
+        </TitleTemplate>
         <ColumnDefinitions>
             <PropertyColumn Title="DNI" Property="@(u => u.UserName)" Sortable />
-            <PropertyColumn Title="Apellido" Property="@(u => u.Surname)" Sortable />
-            <PropertyColumn Title="Nombre" Property="@(u => u.Name)" Sortable />
+            <PropertyColumn Title="Apellido y nombre" Property="@(u => u.Surname + ", " + u.Name)" Sortable />
             <Column Title="Rol" TData="string">
                 @if (context.FunctionalRole is not null)
                 {
@@ -88,58 +61,25 @@
                     <Tag Color="TagColor.Green">Activo</Tag>
                 }
             </Column>
-            <ActionColumn Title="Acciones" Align="ColumnAlign.Center">
-                <Space Wrap>
-                    <SpaceItem>
-                        <Button Size="ButtonSize.Small" OnClick="() => OpenEdit(context)">
-                            <Icon Type="edit" /> Editar
-                        </Button>
-                    </SpaceItem>
-                    <SpaceItem>
-                        <Popconfirm Title="@($"¿Restablecer la contraseña de {context.Name} {context.Surname}? Volverá a ser su DNI.")"
-                                    OnConfirm="() => ResetPassword(context)"
-                                    OkText="Sí"
-                                    CancelText="No">
-                            <Button Size="ButtonSize.Small">
-                                <Icon Type="key" /> Restablecer contraseña
-                            </Button>
-                        </Popconfirm>
-                    </SpaceItem>
+            <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="180">
+                <div class="sge-row-actions">
+                    <RowAction Label="Editar" Icon="edit" OnClick="() => OpenEdit(context)" />
+                    <RowAction Label="Restablecer contraseña" Icon="key" OnClick="() => ResetPassword(context)"
+                               ConfirmTitle="@($"¿Restablecer la contraseña de {context.Name} {context.Surname}? Volverá a ser su DNI.")" />
                     @if (context.Id != currentUserId)
                     {
-                        <SpaceItem>
-                            <Popconfirm Title="@(context.IsLocked ? $"¿Desbloquear a {context.UserName}?" : $"¿Bloquear a {context.UserName}? No podrá iniciar sesión.")"
-                                        OnConfirm="() => ToggleLock(context)"
-                                        OkText="Sí"
-                                        CancelText="No">
-                                <Button Size="ButtonSize.Small">
-                                    @if (context.IsLocked)
-                                    {
-                                        <Icon Type="unlock" /> <span>Desbloquear</span>
-                                    }
-                                    else
-                                    {
-                                        <Icon Type="lock" /> <span>Bloquear</span>
-                                    }
-                                </Button>
-                            </Popconfirm>
-                        </SpaceItem>
-                        <SpaceItem>
-                            <Popconfirm Title="@($"¿Eliminar la cuenta de {context.UserName}? Sus préstamos y solicitudes se conservan.")"
-                                        OnConfirm="() => DeleteUser(context)"
-                                        OkText="Sí"
-                                        CancelText="No">
-                                <Button Size="ButtonSize.Small" Danger>
-                                    <Icon Type="delete" /> Eliminar
-                                </Button>
-                            </Popconfirm>
-                        </SpaceItem>
+                        <RowAction Label="@(context.IsLocked ? "Desbloquear" : "Bloquear")" Icon="@(context.IsLocked ? "unlock" : "lock")"
+                                   OnClick="() => ToggleLock(context)"
+                                   ConfirmTitle="@(context.IsLocked ? $"¿Desbloquear a {context.UserName}?" : $"¿Bloquear a {context.UserName}? No podrá iniciar sesión.")" />
+                        <RowAction Label="Eliminar" Icon="delete" Danger OnClick="() => DeleteUser(context)"
+                                   ConfirmTitle="@($"¿Eliminar la cuenta de {context.UserName}? Sus préstamos y solicitudes se conservan.")" />
                     }
-                </Space>
+                </div>
             </ActionColumn>
         </ColumnDefinitions>
     </Table>
-</div>
+    </ChildContent>
+</SgePage>
 
 @if (formVisible)
 {

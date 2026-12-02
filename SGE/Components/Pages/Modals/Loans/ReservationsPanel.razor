@@ -6,7 +6,7 @@
 @inject IMessageService message
 @inject IMapper Mapper
 
-<Table TItem="LoanViewModel" DataSource="@reservations" Loading="loading" PageSize="10" Responsive>
+<Table TItem="LoanViewModel" Class="sge-table" DataSource="@reservations" Loading="loading" PageSize="50" Responsive>
     <TitleTemplate>
         <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center">
             <span>Reservas sin entregar, por día y hora</span>
@@ -24,32 +24,18 @@
         <Column Title="Estado" TData="string">
             <Tag Color="@LoanUi.StatusColor(context)">@context.StatusLabel</Tag>
         </Column>
-        <ActionColumn Title="Acciones">
-            <Space Wrap>
-                <SpaceItem>
-                    <Button Type="ButtonType.Primary" Size="ButtonSize.Small" OnClick="() => deliverLoan = context">
-                        <Icon Type="export" /> Entregar
-                    </Button>
-                </SpaceItem>
-                <SpaceItem>
-                    <Button Size="ButtonSize.Small" OnClick="() => detailsId = context.Id">
-                        <Icon Type="history" /> Detalle
-                    </Button>
-                </SpaceItem>
+        <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="230">
+            <div class="sge-row-actions">
+                <RowAction Label="Entregar" Icon="export" ShowLabel OnClick="() => deliverLoan = context" />
+                <RowAction Label="Ver detalle" Icon="file-search" OnClick="() => detailsId = context.Id" />
                 @if (context.IsExpired)
                 {
-                    <SpaceItem>
-                        <Popconfirm Title="¿Marcar como no retirada?" OnConfirm="() => NotPickedUp(context.Id)" OkText="Sí" CancelText="No">
-                            <Button Size="ButtonSize.Small">No retirada</Button>
-                        </Popconfirm>
-                    </SpaceItem>
+                    <RowAction Label="Marcar como no retirada" Icon="user-delete" OnClick="() => NotPickedUp(context.Id)"
+                               ConfirmTitle="¿Marcar como no retirada?" />
                 }
-                <SpaceItem>
-                    <Popconfirm Title="¿Cancelar esta reserva?" OnConfirm="() => Cancel(context.Id)" OkText="Sí" CancelText="No">
-                        <Button Size="ButtonSize.Small" Danger>Cancelar</Button>
-                    </Popconfirm>
-                </SpaceItem>
-            </Space>
+                <RowAction Label="Cancelar reserva" Icon="close-circle" Danger OnClick="() => Cancel(context.Id)"
+                           ConfirmTitle="¿Cancelar esta reserva?" />
+            </div>
         </ActionColumn>
     </ColumnDefinitions>
 </Table>

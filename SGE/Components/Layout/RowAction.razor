@@ -1,0 +1,53 @@
+@* Acción de una fila de tabla. Por defecto es un botón de solo ícono con el nombre en un tooltip;
+   con ShowLabel muestra también el nombre (para la acción principal de la fila, como «Entregar»).
+   Con ConfirmTitle pide confirmación (Popconfirm) antes de ejecutar OnClick.
+   Varias acciones van juntas dentro de <div class="sge-row-actions"> (estilos en wwwroot/app.css). *@
+
+@if (ShowLabel)
+{
+    @Trigger
+}
+else
+{
+    <Tooltip Title="@Label" Placement="Placement.Top">
+        @Trigger
+    </Tooltip>
+}
+
+@code {
+    /// <summary>Nombre de la acción: se muestra al pasar el mouse (o al lado, con ShowLabel) y lo leen los lectores de pantalla.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = default!;
+    [Parameter, EditorRequired] public string Icon { get; set; } = default!;
+    [Parameter] public EventCallback OnClick { get; set; }
+    /// <summary>Si se indica, la acción pide confirmación con este texto.</summary>
+    [Parameter] public string? ConfirmTitle { get; set; }
+    /// <summary>Acción destructiva (eliminar, cancelar): se tiñe de rojo.</summary>
+    [Parameter] public bool Danger { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    /// <summary>Muestra el nombre junto al ícono: para la acción principal de la fila.</summary>
+    [Parameter] public bool ShowLabel { get; set; }
+
+    private string ButtonClass =>
+        "sge-row-action"
+        + (ShowLabel ? " sge-row-action--labeled" : "")
+        + (Danger ? " sge-row-action--danger" : "");
+
+    private RenderFragment Trigger => @<text>
+        @if (ConfirmTitle is null)
+        {
+            <Button Type="ButtonType.Text" Icon="@Icon" Class="@ButtonClass" Disabled="Disabled"
+                    OnClick="() => OnClick.InvokeAsync()" AriaLabel="@Label">
+                @if (ShowLabel) { @Label }
+            </Button>
+        }
+        else
+        {
+            <Popconfirm Title="@ConfirmTitle" OkText="Sí" CancelText="No" Disabled="Disabled"
+                        Placement="Placement.Left" OnConfirm="() => OnClick.InvokeAsync()">
+                <Button Type="ButtonType.Text" Icon="@Icon" Class="@ButtonClass" Disabled="Disabled" AriaLabel="@Label">
+                    @if (ShowLabel) { @Label }
+                </Button>
+            </Popconfirm>
+        }
+    </text>;
+}

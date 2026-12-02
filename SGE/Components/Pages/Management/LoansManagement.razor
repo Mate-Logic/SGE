@@ -5,36 +5,28 @@
 @using SGE.Services
 @using SGE.Components.Layout
 @layout SGELayout
-@attribute [Authorize(Roles = $"{AppRoles.Profesor},{AppRoles.Ematp},{AppRoles.Directivo}")]
+@attribute [Authorize(Roles = AppRoles.PrestamosYPeticiones)]
 @inject ILoanService LoanService
 @inject IMessageService message
 @inject IMapper Mapper
 @inject AuthenticationStateProvider AuthenticationStateProvider
 
-<PageTitle>Préstamos</PageTitle>
-
-<div style="width: 96%; margin: 16px auto;">
-    <h2>Préstamos</h2>
-    <Table TItem="LoanViewModel" DataSource="@Filtered" Loading="loading" PageSize="10" Responsive>
+<SgePage Title="Préstamos">
+    <Actions>
+        @if (isProfessor)
+        {
+            <Button Type="ButtonType.Primary" OnClick="() => reserve = TypeLoan.NetbookLoan"><Icon Type="laptop" /> Reservar netbooks</Button>
+            <Button OnClick="() => reserve = TypeLoan.ItemLoan"><Icon Type="tool" /> Reservar objetos</Button>
+        }
+    </Actions>
+    <ChildContent>
+    <Table TItem="LoanViewModel" Class="sge-table" DataSource="@Filtered" Loading="loading" PageSize="50" Responsive>
         <TitleTemplate>
-            <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
-                <RadioGroup @bind-Value="typeFilter" ButtonStyle="RadioButtonStyle.Solid">
-                    <Radio RadioButton Value="@((TypeLoan?)null)">Todos</Radio>
-                    <Radio RadioButton Value="@((TypeLoan?)TypeLoan.NetbookLoan)">Netbooks</Radio>
-                    <Radio RadioButton Value="@((TypeLoan?)TypeLoan.ItemLoan)">Objetos del depósito</Radio>
-                </RadioGroup>
-                @if (isProfessor)
-                {
-                    <Space>
-                        <SpaceItem>
-                            <Button Type="ButtonType.Primary" OnClick="() => reserve = TypeLoan.NetbookLoan"><Icon Type="laptop" /> Reservar netbooks</Button>
-                        </SpaceItem>
-                        <SpaceItem>
-                            <Button Type="ButtonType.Primary" OnClick="() => reserve = TypeLoan.ItemLoan"><Icon Type="tool" /> Reservar objetos</Button>
-                        </SpaceItem>
-                    </Space>
-                }
-            </Flex>
+            <RadioGroup @bind-Value="typeFilter" ButtonStyle="RadioButtonStyle.Solid">
+                <Radio RadioButton Value="@((TypeLoan?)null)">Todos</Radio>
+                <Radio RadioButton Value="@((TypeLoan?)TypeLoan.NetbookLoan)">Netbooks</Radio>
+                <Radio RadioButton Value="@((TypeLoan?)TypeLoan.ItemLoan)">Objetos del depósito</Radio>
+            </RadioGroup>
         </TitleTemplate>
         <ColumnDefinitions>
             <PropertyColumn Title="Día" Property="@(l => l.RequiredDate)" Format="dd/MM/yyyy" Sortable />
@@ -48,30 +40,26 @@
                 @LoanUi.Summary(context)
                 @if (LoanUi.ReturnProgress(context) is { } progress)
                 {
-                    <div style="color: #888;">@progress</div>
+                    <div style="color: var(--sge-text-secondary);">@progress</div>
                 }
             </Column>
             <Column Title="Estado" TData="string">
                 <Tag Color="@LoanUi.StatusColor(context)">@context.StatusLabel</Tag>
             </Column>
-            <ActionColumn Title="Acciones">
-                <Space>
-                    <SpaceItem>
-                        <Button Size="ButtonSize.Small" OnClick="() => detailsId = context.Id"><Icon Type="history" /> Detalle</Button>
-                    </SpaceItem>
+            <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="110">
+                <div class="sge-row-actions">
+                    <RowAction Label="Ver detalle" Icon="file-search" OnClick="() => detailsId = context.Id" />
                     @if (isProfessor && context.Status == LoanStatus.Pending && !context.IsExpired)
                     {
-                        <SpaceItem>
-                            <Popconfirm Title="¿Cancelar esta reserva?" OnConfirm="() => Cancel(context.Id)" OkText="Sí" CancelText="No">
-                                <Button Size="ButtonSize.Small" Danger>Cancelar</Button>
-                            </Popconfirm>
-                        </SpaceItem>
+                        <RowAction Label="Cancelar reserva" Icon="close-circle" Danger OnClick="() => Cancel(context.Id)"
+                                   ConfirmTitle="¿Cancelar esta reserva?" />
                     }
-                </Space>
+                </div>
             </ActionColumn>
         </ColumnDefinitions>
     </Table>
-</div>
+    </ChildContent>
+</SgePage>
 
 @if (reserve is { } type)
 {

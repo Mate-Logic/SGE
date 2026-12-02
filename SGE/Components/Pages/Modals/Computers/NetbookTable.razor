@@ -5,7 +5,7 @@
 @inject ILoanDeskService LoanDesk
 @inject IMapper Mapper
 
-<Table TItem="NetbookStatusViewModel" DataSource="@Filtered" Loading="loading" PageSize="15" Responsive>
+<Table TItem="NetbookStatusViewModel" Class="sge-table" DataSource="@Filtered" Loading="loading" PageSize="50" Responsive>
     <TitleTemplate>
         <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
             <Space>
@@ -39,16 +39,12 @@
                 }
             }
         </Column>
-        <ActionColumn Title="Acciones">
+        <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="200">
             <ComputerActions Id="context.Id" OnChanged="Load">
-                <SpaceItem>
-                    <Button Size="ButtonSize.Small" OnClick="() => historyNetbook = context"><Icon Type="history" /> Historial</Button>
-                </SpaceItem>
+                <RowAction Label="Historial" Icon="history" OnClick="() => historyNetbook = context" />
                 @if (context.OutLoanId is { } loanId)
                 {
-                    <SpaceItem>
-                        <Button Size="ButtonSize.Small" OnClick="() => detailsId = loanId">Préstamo</Button>
-                    </SpaceItem>
+                    <RowAction Label="Ver préstamo" Icon="file-search" OnClick="() => detailsId = loanId" />
                 }
             </ComputerActions>
         </ActionColumn>

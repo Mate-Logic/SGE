@@ -1,0 +1,31 @@
+@* Estructura común de las pantallas de gestión: encabezado (título, descripción y acciones)
+   y un cuerpo que ocupa todo el alto que queda en la ventana. Una tabla con Class="sge-table"
+   dentro del cuerpo se estira hasta abajo aunque no tenga datos (estilos en wwwroot/app.css). *@
+
+<PageTitle>@Title</PageTitle>
+
+<div class="sge-page">
+    <header class="sge-page__header">
+        <div class="sge-page__heading">
+            <h1 class="sge-page__title">@Title</h1>
+            @if (Description is not null)
+            {
+                <p class="sge-page__description">@Description</p>
+            }
+        </div>
+        @if (Actions is not null)
+        {
+            <div class="sge-page__actions">@Actions</div>
+        }
+    </header>
+    <div class="sge-page__body">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = default!;
+    [Parameter] public RenderFragment? Description { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

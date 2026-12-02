@@ -19,7 +19,7 @@ else
         {
             <TimelineItem Color="@Color(h)">
                 <b>@h.RequiredDate.ToString("dd/MM/yyyy")</b> · @h.ProfessorName · @h.SchoolGrade
-                <div style="color: #666;">
+                <div style="color: var(--sge-text-secondary);">
                     Entregada a las @h.DeliveredAt?.ToString("HH:mm")
                     @if (h.ReturnedAt is { } returned)
                     {

@@ -126,6 +126,47 @@ Igual que con Context7, antes de tocar el repositorio el agente comprueba que ti
 - Antes de usar o cambiar cualquier componente de Ant Design Blazor (`Table`, `Form`, `Modal`, `Layout`, `Sider`, `Flex`, etc.), consultar su API con `search_components` y los ejemplos con `search_component_demos` o `get_demo_source` (formato `Componente:Escenario`).
 - El MCP documenta la última versión de Ant Design Blazor. Comprobar la versión del paquete `AntDesign` en `SGE.csproj` y, si es distinta, tenerlo en cuenta (puede haber parámetros nuevos o marcados como obsoletos).
 
+## Interfaz: todo entra en la ventana, sin scroll de página
+
+SGE es un sistema de gestión: cada pantalla tiene que entrar completa en la ventana. **La pestaña (`html`/`body`) nunca hace scroll**; solo pueden hacer scroll los componentes de adentro (el contenido del layout, tablas, listas, tarjetas, el menú lateral, modales).
+
+- El layout de gestión (`SGE/Components/Layout/SGELayout.razor`, clase `sge-shell`) ocupa `100vh` y bloquea el scroll de `html` y `body`. No quitar ni pisar esas reglas.
+- Las pantallas se arman para ocupar el alto disponible: lo que pueda crecer (tablas, listados) lleva su propio scroll (`overflow: auto`, `Table` con `ScrollY`, etc.), nunca la página.
+- Nada de alturas fijas que superen la ventana ni de `min-height: 100vh` dentro del contenido (el layout ya ocupa la ventana).
+- Antes de dar por terminado un cambio de interfaz, comprobarlo en el navegador: `document.scrollingElement.scrollHeight <= window.innerHeight` y sin barra de scroll en la pestaña, también con la ventana más chica.
+
+## Interfaz: paleta de colores
+
+Los colores salen del azul marino del logo y están definidos una sola vez en `SGE/wwwroot/app.css`:
+
+- Ant Design se carga con `ant-design-blazor.variable.css` y sus colores se cambian con las variables `--ant-*` de `:root` (primario, éxito, advertencia, error). No volver a cargar `ant-design-blazor.css`, que trae el celeste por defecto fijo.
+- **El modo claro es el predeterminado.** Cada usuario puede elegir el modo oscuro desde el menú lateral: se guarda en la cookie `SGE.Theme` (`SGE/Shared/AppTheme.cs`) y `App.razor` carga entonces `ant-design-blazor.dark.css` y pone `data-theme="dark"` en `<html>`. Solo aplica a las pantallas de gestión; las de cuenta y las públicas son siempre claras.
+- Por eso los estilos propios no usan colores fijos de fondo ni de texto (`#fff`, `#333`, ...): usan las variables, que `app.css` redefine en `html[data-theme="dark"]`.
+- Los estilos propios usan las variables `--sge-*` (fondo, superficies, bordes, textos, azul marino del menú) o las `--ant-primary-*`. **No escribir colores sueltos** (`#1890ff`, `#096dd9`, etc.) en los componentes.
+- Un solo color de acción (el primario): los botones `Primary` se reservan para la acción principal de cada pantalla, no para todos los botones.
+
+## Interfaz: pantallas, tablas y acciones
+
+- Las pantallas de gestión se arman con `SgePage` (`SGE/Components/Layout/SgePage.razor`): título, descripción opcional y acciones principales arriba; el cuerpo ocupa el resto de la ventana.
+- Las tablas llevan `Class="sge-table"`: se estiran hasta abajo aunque no tengan datos, con el encabezado fijo, scroll propio y la paginación al pie. Los filtros y la búsqueda van en el `TitleTemplate` de la tabla.
+- Las acciones de cada fila se hacen con `RowAction` dentro de `<div class="sge-row-actions">`, en una `ActionColumn` alineada a la derecha: botón de solo ícono con el nombre en un tooltip, `ConfirmTitle` para pedir confirmación y `Danger` para lo destructivo. Solo la acción principal de la fila (por ejemplo, «Entregar» o «Devolver») usa `ShowLabel`.
+- Personas en tablas: una sola columna «Apellido y nombre» («Pérez, Juan»), no dos columnas separadas.
+
+## Interfaz: saludos con el primer nombre
+
+Cuando la interfaz se dirige a la persona (saludos, mensajes de bienvenida), usa **solo el primer nombre**: «Hola, Bernardo», no «Hola, Bernardo Andrés». El nombre completo se muestra solo donde se identifica a la persona (datos de la cuenta, listados).
+
+## Interfaz: CSS propio siempre con `!important`
+
+Ant Design Blazor carga sus estilos con prioridad y pisa los propios. Por eso **toda declaración de CSS propio lleva `!important`**: en `app.css`, en los `<style>` de los `.razor` y en los `.razor.css`, aunque la regla no toque una clase `ant-*`.
+
+```css
+.sge-tile {
+    padding: 14px 16px !important;
+    background: var(--sge-surface) !important;
+}
+```
+
 ## Capas de datos: entidades, DTOs y ViewModels
 
 Cada capa usa su propio tipo de clase y los datos se entregan **solo lo necesario**:

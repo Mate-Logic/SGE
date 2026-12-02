@@ -17,7 +17,7 @@
     .container {
         width: 96%;
         height: 96%;
-        background-color: #ebf1f7;
+        background-color: var(--sge-bg);
         border-radius: 1vw;
         margin: 4vw;
         padding: 20px;
@@ -32,7 +32,7 @@
         width: 270px;
         border-radius: 1vw;
         border: 1px solid #e0e0e0;
-        background-color: #ffffff;
+        background-color: var(--sge-surface);
         transition: transform 0.2s, box-shadow 0.2s;
     }
 
@@ -50,11 +50,11 @@
         width: 270px;
         align-items: center;
         justify-content: center;
-        color: #0c2c45;
+        color: var(--sge-navy-800);
         font-weight: bold;
         font-size: 18px;
         text-align: center;
-        background-color: #a9c8e0;
+        background-color: var(--ant-primary-3);
         border: 2px solid #081e30;
         border-radius: 1vw;
         backdrop-filter: blur(10px);
@@ -69,7 +69,7 @@
 
     .add-icon {
         font-size: 90px;
-        color: #0c2c45;
+        color: var(--sge-navy-800);
         margin-bottom: 15px;
     }
 
@@ -85,7 +85,7 @@
         text-align: center;
         font-size: 18px;
         font-weight: bold;
-        color: #333;
+        color: var(--sge-text);
     }
 
     .card-buttons {
@@ -96,14 +96,14 @@
     }
 
     .card-button {
-        color: #595959;
+        color: var(--sge-text-secondary);
         font-size: 22px;
         cursor: pointer;
         transition: color 0.2s, transform 0.2s;
     }
 
         .card-button:hover {
-            color: #1890ff;
+            color: var(--ant-primary-color);
             transform: scale(1.1);
         }
 
@@ -117,7 +117,7 @@
         font-size: 18px;
         font-weight: bold;
         margin-right: 10px;
-        color: #0c2c45;
+        color: var(--sge-navy-800);
     }
 
     .form-select {
@@ -125,8 +125,8 @@
         font-size: 1rem;
         font-weight: 400;
         line-height: 1.5;
-        color: #212529;
-        background-color: #fff;
+        color: var(--sge-text);
+        background-color: var(--sge-surface);
         border: 1px solid #ced4da;
         border-radius: 0.25rem;
         margin-left: 10px;
@@ -137,7 +137,7 @@
     <Flex Direction="FlexDirection.Vertical" Justify="FlexJustify.FlexStart" Align="FlexAlign.Center" Style="height: 100%; width:100%;">
         <div class="header">
             <Flex Align="FlexAlign.Center" Justify="FlexJustify.SpaceBetween" Style="width: 100%;">
-                <h1 style="margin: 0; color: #0c2c45;"><b>Salones</b></h1>
+                <h1 style="margin: 0; color: var(--sge-navy-800);"><b>Salones</b></h1>
                 <div style="display: flex; align-items: center;">
                     <p class="header-text">Filtrar por categoría:</p>
                     <Select TItem="string"

@@ -5,7 +5,7 @@
 @inject IMessageService message
 @inject IMapper Mapper
 
-<Table TItem="ComputerViewModel" DataSource="@Filtered" Loading="loading" PageSize="10" Responsive>
+<Table TItem="ComputerViewModel" Class="sge-table" DataSource="@Filtered" Loading="loading" PageSize="50" Responsive>
     <TitleTemplate>
         <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
             <Select TItem="string" TItemValue="string" @bind-Value="areaFilter" Style="width: 240px;">
@@ -27,7 +27,7 @@
         <Column Title="Estado" TData="string">
             <Tag Color="@(context.Status == ComputerStatus.Operativo ? TagColor.Green : TagColor.Red)">@context.Status.GetDisplayName()</Tag>
         </Column>
-        <ActionColumn Title="Acciones">
+        <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="130">
             <ComputerActions Id="context.ID" OnChanged="Load" />
         </ActionColumn>
     </ColumnDefinitions>

@@ -1,6 +1,6 @@
 .drop-zone {
     min-height: 200px;
-    background-color: #f0f0f0;
+    background-color: var(--sge-bg);
     border-radius: 1vw;
     padding: 10px;
 }
@@ -11,7 +11,7 @@
 }
 
 .status-zone{
-    background-color: #f0f0f0;
+    background-color: var(--sge-bg);
     border-radius: 1vw;
     padding: 1vw;
 }

@@ -4,7 +4,7 @@
 @inject ILoanDeskService LoanDesk
 @inject IMapper Mapper
 
-<Table TItem="OutAssetViewModel" DataSource="@assets" Loading="loading" PageSize="15"
+<Table TItem="OutAssetViewModel" Class="sge-table" DataSource="@assets" Loading="loading" PageSize="50"
        @bind-SelectedRows="selectedRows" RowKey="a => a.AssetId" Responsive>
     <TitleTemplate>
         <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
@@ -27,18 +27,12 @@
                 <Tag Color="TagColor.Red" Style="margin-left: 6px;">Atrasada</Tag>
             }
         </Column>
-        <ActionColumn Title="Acciones">
-            <Space Wrap>
-                <SpaceItem>
-                    <Button Size="ButtonSize.Small" Type="ButtonType.Primary" OnClick="() => returnAssets = new() { context }">Devolver</Button>
-                </SpaceItem>
-                <SpaceItem>
-                    <Button Size="ButtonSize.Small" OnClick="() => swapAsset = context"><Icon Type="swap" /> Cambiar</Button>
-                </SpaceItem>
-                <SpaceItem>
-                    <Button Size="ButtonSize.Small" OnClick="() => detailsId = context.LoanId"><Icon Type="history" /> Préstamo</Button>
-                </SpaceItem>
-            </Space>
+        <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="200">
+            <div class="sge-row-actions">
+                <RowAction Label="Devolver" Icon="import" ShowLabel OnClick="() => returnAssets = new() { context }" />
+                <RowAction Label="Cambiar por otro" Icon="swap" OnClick="() => swapAsset = context" />
+                <RowAction Label="Ver préstamo" Icon="file-search" OnClick="() => detailsId = context.LoanId" />
+            </div>
         </ActionColumn>
     </ColumnDefinitions>
 </Table>
