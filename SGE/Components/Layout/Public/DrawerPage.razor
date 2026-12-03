@@ -1,6 +1,5 @@
 @inject NavigationManager NavigationManager
 @inject IConfiguration Configuration
-@inject IOptions<SchoolOptions> School
 @inject SGE.Services.ISchoolSettingsService SchoolSettings
 @using AntDesign
 
@@ -9,7 +8,7 @@
         <Flex Align="FlexAlign.Center" Justify="FlexJustify.SpaceBetween" Style="margin: 10px; max-height: 250px; width: 100%">
             <div class="logo">
                 <a>
-                    <img src="@SchoolLogoUrl" alt="Logo de @School.Value.ShortName" />
+                    <img src="@SchoolLogoUrl" alt="Logo de @SchoolShortName" />
                 </a>
             </div>
             <div class="btn-drawer">
@@ -25,8 +24,8 @@
         HeaderStyle="display: none;">
     <div class="drawer-content">
         <div class="d-logo">
-            <img src="@SchoolLogoUrl" alt="Logo de @School.Value.ShortName" />
-            <h1><b>@School.Value.ShortName</b></h1>
+            <img src="@SchoolLogoUrl" alt="Logo de @SchoolShortName" />
+            <h1><b>@SchoolShortName</b></h1>
         </div>
         <div>
             <ul class="d-links">
@@ -53,10 +52,13 @@
 @code {
     private bool _Visible = false;
     private string SchoolLogoUrl { get; set; } = string.Empty;
+    private string SchoolShortName { get; set; } = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
-        SchoolLogoUrl = (await SchoolSettings.GetAsync()).LogoUrl;
+        var school = await SchoolSettings.GetAsync();
+        SchoolLogoUrl = school.LogoUrl;
+        SchoolShortName = school.ShortName;
     }
 
     

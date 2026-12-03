@@ -1,11 +1,13 @@
-﻿@inject IOptions<SchoolOptions> SchoolOptions
+﻿@using SGE.Data.ViewModels
+@inject SGE.Services.ISchoolSettingsService SchoolSettings
+@inject IMapper Mapper
 
 <footer class="footer">
     <div class="container">
         <div class="footer-content">
             <div class="footer-section" id="escuela">
                 <h5>@School.ShortName</h5>
-                <p>@(string.IsNullOrWhiteSpace(School.Description) ? School.Name : School.Description)</p>
+                <p>@School.FooterText</p>
             </div>
             @if (School.HasContactInfo)
             {
@@ -51,5 +53,10 @@
 </footer>
 
 @code {
-    private SchoolOptions School => SchoolOptions.Value;
+    private SchoolSettingsViewModel School { get; set; } = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        School = Mapper.Map<SchoolSettingsViewModel>(await SchoolSettings.GetAsync());
+    }
 }

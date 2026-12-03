@@ -1,9 +1,11 @@
 namespace SGE.Shared
 {
     /// <summary>
-    /// Datos de la escuela que usa el sistema. Se configuran en la sección "School"
-    /// de appsettings.json (o con variables de entorno / user secrets), para que el
-    /// mismo SGE sirva a cualquier escuela técnica sin cambiar el código.
+    /// Valores iniciales de los datos de la escuela, de la sección "School" de appsettings.json
+    /// (o de variables de entorno / user secrets). Se usan hasta que el administrador guarda los
+    /// datos desde Administración → Configuración (entidad SchoolSettings); a partir de ahí mandan
+    /// los de la base. Las pantallas y los servicios los leen con ISchoolSettingsService, no con
+    /// IOptions&lt;SchoolOptions&gt;.
     /// </summary>
     public class SchoolOptions
     {
@@ -41,11 +43,5 @@ namespace SGE.Shared
 
         /// <summary>Logo predeterminado de la escuela; el administrador puede cargar uno desde Configuración.</summary>
         public string LogoUrl { get; set; } = "Images/System_Logo.webp";
-
-        public bool HasContactInfo =>
-            !string.IsNullOrWhiteSpace(Location) || !string.IsNullOrWhiteSpace(Phone) || !string.IsNullOrWhiteSpace(Email);
-
-        public bool HasSocialLinks =>
-            !string.IsNullOrWhiteSpace(FacebookUrl) || !string.IsNullOrWhiteSpace(InstagramUrl);
     }
 }

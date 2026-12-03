@@ -7,11 +7,11 @@
 @inject IOrientationService Orientations
 @inject IMessageService message
 @inject IMapper Mapper
-@inject IOptions<SchoolOptions> School
+@inject ISchoolSettingsService SchoolSettings
 
 <SgePage Title="Orientaciones">
     <Description>
-        Los estudiantes eligen orientación desde @(School.Value.OrientationStartYear).º año. Cada orientación tiene su propio depósito, que maneja el EMATP de esa orientación. Una orientación desactivada no se ofrece para estudiantes, salones, EMATP ni ítems nuevos, pero se conserva en los que ya la tienen.
+        Los estudiantes eligen orientación desde @(orientationStartYear).º año. Cada orientación tiene su propio depósito, que maneja el EMATP de esa orientación. Una orientación desactivada no se ofrece para estudiantes, salones, EMATP ni ítems nuevos, pero se conserva en los que ya la tienen.
     </Description>
     <Actions>
         <Input @bind-Value="newName" Placeholder="Nueva orientación (por ejemplo, Electrónica)" Style="width: 320px;" OnPressEnter="Create" />
@@ -67,7 +67,13 @@
     private OrientationViewModel? renaming;
     private string? renameValue;
 
-    protected override async Task OnInitializedAsync() => await Load();
+    private int orientationStartYear;
+
+    protected override async Task OnInitializedAsync()
+    {
+        orientationStartYear = (await SchoolSettings.GetAsync()).OrientationStartYear;
+        await Load();
+    }
 
     private async Task Load()
     {

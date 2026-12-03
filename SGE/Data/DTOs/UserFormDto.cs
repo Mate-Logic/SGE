@@ -84,7 +84,7 @@ namespace SGE.Data.DTOs
         public int? SchoolYear { get; set; }
 
         /// <summary>
-        /// Estudiante: su orientación, obligatoria desde School:OrientationStartYear (antes, vacía).
+        /// Estudiante: su orientación, obligatoria desde el año de inicio de la orientación (antes, vacía).
         /// EMATP: la orientación de su depósito; vacía si maneja todos los depósitos.
         /// </summary>
         public int? OrientationId { get; set; }

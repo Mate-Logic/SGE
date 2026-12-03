@@ -12,7 +12,6 @@
 @inject IOrientationService OrientationService
 @inject ISchoolSettingsService SchoolSettings
 @inject IMapper Mapper
-@inject IOptions<SchoolOptions> School
 
 <SgePage Title="Usuarios">
     <Actions>
@@ -126,7 +125,7 @@
                 <FormItem Label="Año">
                     <Select TItem="string" TItemValue="string" @bind-Value="selectedYear" Placeholder="Elegí el año" Style="width: 100%;">
                         <SelectOptions>
-                            @for (var year = 1; year <= School.Value.SchoolYears; year++)
+                            @for (var year = 1; year <= schoolYears; year++)
                             {
                                 <SelectOption TItem="string" TItemValue="string" Value="@year.ToString()" Label="@($"{year}.º año")" />
                             }
@@ -214,10 +213,12 @@
     private string? selectedOrientation;
     private List<OrientationOptionViewModel> orientations = new();
     private bool educationalEmailEnabled;
+    private int schoolYears;
+    private int orientationStartYear;
 
     // Desde el año configurado (por defecto 4.º) el estudiante elige orientación
     private bool NeedsOrientation =>
-        int.TryParse(selectedYear, out var year) && year >= School.Value.OrientationStartYear;
+        int.TryParse(selectedYear, out var year) && year >= orientationStartYear;
 
     private static string RoleLabel(UserViewModel user)
     {
@@ -241,7 +242,10 @@
         var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         currentUserId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
         orientations = Mapper.Map<List<OrientationOptionViewModel>>(await OrientationService.GetActiveAsync());
-        educationalEmailEnabled = (await SchoolSettings.GetAsync()).EducationalEmailRequestsEnabled;
+        var school = await SchoolSettings.GetAsync();
+        educationalEmailEnabled = school.EducationalEmailRequestsEnabled;
+        schoolYears = school.SchoolYears;
+        orientationStartYear = school.OrientationStartYear;
         await LoadUsers();
     }
 

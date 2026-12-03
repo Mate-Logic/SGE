@@ -1,13 +1,12 @@
 @inject NavigationManager NavigationManager
 @inject IConfiguration Configuration
-@inject IOptions<SchoolOptions> School
 @inject SGE.Services.ISchoolSettingsService SchoolSettings
 
 <header>
 	<nav class="navbar">
 		<div class="logo">
 			<a>
-				<img src="@SchoolLogoUrl" alt="Logo de @School.Value.ShortName" />
+				<img src="@SchoolLogoUrl" alt="Logo de @SchoolShortName" />
 			</a>
 		</div>
 		<ul class="nav-links">
@@ -30,10 +29,13 @@
 
 @code {
 	private string SchoolLogoUrl { get; set; } = string.Empty;
+	private string SchoolShortName { get; set; } = string.Empty;
 
 	protected override async Task OnInitializedAsync()
 	{
-		SchoolLogoUrl = (await SchoolSettings.GetAsync()).LogoUrl;
+		var school = await SchoolSettings.GetAsync();
+		SchoolLogoUrl = school.LogoUrl;
+		SchoolShortName = school.ShortName;
 	}
 
 	private void Login()

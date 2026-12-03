@@ -1,5 +1,4 @@
 @inherits LayoutComponentBase
-@inject IOptions<SchoolOptions> School
 @inject SGE.Services.ISchoolSettingsService SchoolSettings
 
 <style>
@@ -143,8 +142,8 @@
 <div class="account-page">
     <main class="account-card">
         <div class="account-brand">
-            <img src="@SchoolLogoUrl" alt="Logo de @School.Value.ShortName" />
-            <span>@School.Value.ShortName</span>
+            <img src="@SchoolLogoUrl" alt="Logo de @SchoolShortName" />
+            <span>@SchoolShortName</span>
         </div>
         @Body
     </main>
@@ -152,9 +151,12 @@
 
 @code {
     private string SchoolLogoUrl { get; set; } = string.Empty;
+    private string SchoolShortName { get; set; } = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
-        SchoolLogoUrl = (await SchoolSettings.GetAsync()).LogoUrl;
+        var school = await SchoolSettings.GetAsync();
+        SchoolLogoUrl = school.LogoUrl;
+        SchoolShortName = school.ShortName;
     }
 }

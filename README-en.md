@@ -103,8 +103,13 @@ A user can have one school role and also be an administrator.
 
 ## ⚙️ School configuration
 
-The school's details are set in the `School` section of `SGE/appsettings.json` (or through user
-secrets or environment variables, e.g. `School__Name`):
+All of the school's details are edited from the system, in **Administración → Configuración**:
+name, short name, description, contact details, social networks, years of secondary school, the year
+orientations start and the logo. They are stored in the database, with no files to edit or restarts.
+
+The `School` section of `SGE/appsettings.json` (or user secrets or environment variables, e.g.
+`School__Name`) only provides the **initial values**: they are used until the administrator saves the
+details in Configuración, and again if they choose «Restablecer valores iniciales».
 
 ```json
 "School": {
@@ -129,7 +134,7 @@ secrets or environment variables, e.g. `School__Name`):
 | `FacebookUrl`, `InstagramUrl` | The school's social networks (optional). |
 | `SchoolYears` | Number of years of technical secondary school (for example, 6 or 7). |
 | `OrientationStartYear` | Year from which students have an orientation (earlier years are the basic cycle). |
-| `LogoUrl` | The school's logo: copy it to `SGE/wwwroot/Images/` and put its path here. |
+| `LogoUrl` | Default logo (a path inside `SGE/wwwroot/`). Configuración can switch it to an HTTPS URL. |
 
 **Orientations** are added in **Administración → Orientaciones**: they can be renamed and deactivated,
 and can only be deleted if no classroom or student uses them. Optional features, such as the

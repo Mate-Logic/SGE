@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using SGE.Data;
 using SGE.Data.DTOs;
 using SGE.Data.Enums;
@@ -37,7 +36,7 @@ namespace SGE.Services
     public class UserAccountService(
         SGEDbContext context,
         UserManager<ApplicationUser> userManager,
-        IOptions<SchoolOptions> school,
+        ISchoolSettingsService schoolSettings,
         ILogger<UserAccountService> logger) : IUserAccountService
     {
         private static readonly SemaphoreSlim SetupLock = new(1, 1);
@@ -337,8 +336,9 @@ namespace SGE.Services
                 return await ValidateOrientationAsync(model.OrientationId.Value, model.Id);
             }
 
-            var years = school.Value.SchoolYears;
-            var startYear = school.Value.OrientationStartYear;
+            var school = await schoolSettings.GetAsync();
+            var years = school.SchoolYears;
+            var startYear = school.OrientationStartYear;
 
             if (model.Shift is null)
                 return AccountResult.Fail("Elegí el turno del estudiante.");

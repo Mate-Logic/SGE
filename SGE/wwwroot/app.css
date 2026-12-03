@@ -372,6 +372,41 @@ h1:focus {
     white-space: nowrap !important;
 }
 
+/* Configuración: el contenido scrollea dentro del cuerpo de la pantalla, nunca la página. */
+.sge-settings-scroll {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow: auto !important;
+    padding-right: 4px !important;
+}
+
+.sge-settings-form {
+    display: grid !important;
+    gap: 16px !important;
+}
+
+.sge-settings-fields {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    column-gap: 16px !important;
+}
+
+.sge-settings-field--wide {
+    grid-column: 1 / -1 !important;
+}
+
+.sge-settings-hint {
+    margin: 0 0 12px !important;
+    color: var(--sge-text-secondary) !important;
+}
+
+.sge-settings-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-end !important;
+    gap: 8px !important;
+}
+
 .sge-settings-grid {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
@@ -423,6 +458,10 @@ h1:focus {
 }
 
 @media (max-width: 640px) {
+    .sge-settings-fields {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
     .sge-school-logo-settings {
         align-items: flex-start !important;
         flex-direction: column !important;
