@@ -10,8 +10,8 @@
 @inject ILogger<SettingsABM> Logger
 @inject NavigationManager NavigationManager
 
-<SgePage Title="Administración del sistema">
-    <Description>Configurá la identidad visual y las funciones disponibles para la escuela.</Description>
+<SgePage Title="Configuración">
+    <Description>Datos de la escuela, logo y funciones disponibles en el sistema.</Description>
     <ChildContent>
         @if (settings is null)
         {
@@ -19,36 +19,95 @@
         }
         else
         {
-            <div class="sge-settings-grid">
-                <Card Title="Identidad de la escuela">
-                    <div class="sge-school-logo-settings">
-                        <img class="sge-school-logo-preview" src="@settings.LogoUrl" alt="Logo actual de la escuela" />
-                        <div class="sge-school-logo-controls">
-                            <p>Este logo aparece en el inicio de sesión, la navegación y el ícono de la pestaña.</p>
-                            <label for="school-logo-url">URL HTTPS directa a la imagen (por ejemplo, un avatar de GitHub o una imagen de Imgur).</label>
-                            <Input Id="school-logo-url" @bind-Value="logoUrl" Placeholder="https://..." />
-                            <small>El sistema guarda solo la URL. El navegador reutiliza la imagen según las cabeceras de caché del sitio que la aloja.</small>
-                            <div class="sge-school-logo-actions">
-                                <Button Type="ButtonType.Primary" OnClick="SaveLogoUrl" Loading="savingLogo" Disabled="resetting">
-                                    Guardar logo
-                                </Button>
-                                <Button OnClick="ResetLogo" Loading="resetting" Disabled="savingLogo">
-                                Usar logo predeterminado
-                                </Button>
+            <div class="sge-settings-scroll">
+                <div class="sge-settings-grid">
+                    <Form Model="@profile" OnFinish="SaveProfile" Layout="@FormLayout.Vertical" Class="sge-settings-form">
+                        <Card Title="Datos de la escuela">
+                            <div class="sge-settings-fields">
+                                <FormItem Label="Nombre completo" Class="sge-settings-field--wide">
+                                    <Input @bind-Value="profile.Name" MaxLength="200" Placeholder="Ej.: Escuela de Educación Secundaria Técnica Nº 1" />
+                                </FormItem>
+                                <FormItem Label="Nombre corto o sigla" Help="Se muestra en la cabecera, el inicio de sesión y el pie de página.">
+                                    <Input @bind-Value="profile.ShortName" MaxLength="60" Placeholder="Ej.: EEST Nº 1" />
+                                </FormItem>
+                                <FormItem Label="Localidad (opcional)">
+                                    <Input @bind-Value="profile.Location" MaxLength="200" Placeholder="Ciudad, provincia" />
+                                </FormItem>
+                                <FormItem Label="Descripción (opcional)" Help="Texto breve del pie de página. Si queda vacío se muestra el nombre completo." Class="sge-settings-field--wide">
+                                    <TextArea @bind-Value="profile.Description" Rows="2" MaxLength="500" />
+                                </FormItem>
+                            </div>
+                        </Card>
+
+                        <Card Title="Contacto y redes sociales">
+                            <p class="sge-settings-hint">Aparecen en el pie de las páginas públicas. Los datos vacíos no se muestran.</p>
+                            <div class="sge-settings-fields">
+                                <FormItem Label="Teléfono (opcional)">
+                                    <Input @bind-Value="profile.Phone" Type="InputType.Tel" MaxLength="50" />
+                                </FormItem>
+                                <FormItem Label="Correo de contacto (opcional)">
+                                    <Input @bind-Value="profile.Email" Type="InputType.Email" MaxLength="255" />
+                                </FormItem>
+                                <FormItem Label="Facebook (opcional)">
+                                    <Input @bind-Value="profile.FacebookUrl" Type="InputType.Url" MaxLength="500" Placeholder="https://www.facebook.com/..." />
+                                </FormItem>
+                                <FormItem Label="Instagram (opcional)">
+                                    <Input @bind-Value="profile.InstagramUrl" Type="InputType.Url" MaxLength="500" Placeholder="https://www.instagram.com/..." />
+                                </FormItem>
+                            </div>
+                        </Card>
+
+                        <Card Title="Plan de estudios">
+                            <div class="sge-settings-fields">
+                                <FormItem Label="Años de la secundaria" Help="Por ejemplo, 6 o 7. Define los años que se pueden elegir para un estudiante.">
+                                    <AntDesign.InputNumber TValue="int" @bind-Value="profile.SchoolYears" Min="1" Max="SchoolSettingsService.MaxSchoolYears" Style="width: 100%;" />
+                                </FormItem>
+                                <FormItem Label="Año de inicio de la orientación" Help="Antes de ese año es ciclo básico y el estudiante no tiene orientación.">
+                                    <AntDesign.InputNumber TValue="int" @bind-Value="profile.OrientationStartYear" Min="1" Max="profile.SchoolYears" Style="width: 100%;" />
+                                </FormItem>
+                            </div>
+                        </Card>
+
+                        <div class="sge-settings-actions">
+                            <Popconfirm Title="¿Volver a los datos de la configuración inicial?" OkText="Sí" CancelText="No" OnConfirm="ResetProfile">
+                                <Button Loading="resettingProfile" Disabled="savingProfile">Restablecer valores iniciales</Button>
+                            </Popconfirm>
+                            <Button Type="ButtonType.Primary" HtmlType="submit" Loading="savingProfile" Disabled="resettingProfile">
+                                Guardar datos de la escuela
+                            </Button>
+                        </div>
+                    </Form>
+
+                    <Card Title="Logo">
+                        <div class="sge-school-logo-settings">
+                            <img class="sge-school-logo-preview" src="@settings.LogoUrl" alt="Logo actual de la escuela" />
+                            <div class="sge-school-logo-controls">
+                                <p>Este logo aparece en el inicio de sesión, la navegación y el ícono de la pestaña.</p>
+                                <label for="school-logo-url">URL HTTPS directa a la imagen (por ejemplo, un avatar de GitHub o una imagen de Imgur).</label>
+                                <Input Id="school-logo-url" @bind-Value="logoUrl" Placeholder="https://..." />
+                                <small>El sistema guarda solo la URL. El navegador reutiliza la imagen según las cabeceras de caché del sitio que la aloja.</small>
+                                <div class="sge-school-logo-actions">
+                                    <Button OnClick="SaveLogoUrl" Loading="savingLogo" Disabled="resettingLogo">
+                                        Guardar logo
+                                    </Button>
+                                    <Button OnClick="ResetLogo" Loading="resettingLogo" Disabled="savingLogo">
+                                        Usar logo predeterminado
+                                    </Button>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                </Card>
+                    </Card>
 
-                <Card Title="Funciones del sistema">
-                    <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 16px;">
-                        <div class="sge-school-setting-description">
-                            <b>Solicitud de correo educativo</b>
-                            <p>Permite que el personal y los estudiantes (todos salvo los tutores) pidan su correo educativo. El EMATP responsable de computadoras gestiona las solicitudes y carga el correo creado. Desactivala si la escuela no tiene correos educativos.</p>
-                        </div>
-                        <Switch Value="settings.EducationalEmailRequestsEnabled" OnChange="SetEducationalEmail" Loading="saving" />
-                    </Flex>
-                </Card>
+                    <Card Title="Funciones del sistema">
+                        <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 16px;">
+                            <div class="sge-school-setting-description">
+                                <b>Solicitud de correo educativo</b>
+                                <p>Permite que el personal y los estudiantes (todos salvo los tutores) pidan su correo educativo. El EMATP responsable de computadoras gestiona las solicitudes y carga el correo creado. Desactivala si la escuela no tiene correos educativos.</p>
+                            </div>
+                            <Switch Value="settings.EducationalEmailRequestsEnabled" OnChange="SetEducationalEmail" Loading="saving" />
+                        </Flex>
+                    </Card>
+                </div>
             </div>
         }
     </ChildContent>
@@ -56,15 +115,70 @@
 
 @code {
     private SchoolSettingsViewModel? settings;
+    private SchoolProfileFormViewModel profile = new();
     private bool saving;
+    private bool savingProfile;
+    private bool resettingProfile;
     private bool savingLogo;
-    private bool resetting;
+    private bool resettingLogo;
     private string logoUrl = string.Empty;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
     {
-        settings = Mapper.Map<SchoolSettingsViewModel>(await SchoolSettings.GetAsync());
+        var current = await SchoolSettings.GetAsync();
+        settings = Mapper.Map<SchoolSettingsViewModel>(current);
+        profile = Mapper.Map<SchoolProfileFormViewModel>(current);
         logoUrl = settings.LogoUrl;
+    }
+
+    // Los avisos de message terminan al cerrarse; no se esperan para que el botón deje de cargar enseguida.
+    private async Task SaveProfile()
+    {
+        if (savingProfile) return;
+        savingProfile = true;
+        try
+        {
+            var result = await SchoolSettings.UpdateProfileAsync(Mapper.Map<SchoolProfileFormDto>(profile));
+            if (!result.Succeeded)
+            {
+                _ = message.ErrorAsync(result.Error ?? "No se pudieron guardar los datos de la escuela.");
+                return;
+            }
+            await Load();
+            _ = message.SuccessAsync("Datos de la escuela guardados.");
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "No se pudieron guardar los datos de la escuela.");
+            _ = message.ErrorAsync("No se pudieron guardar los datos de la escuela.");
+        }
+        finally
+        {
+            savingProfile = false;
+        }
+    }
+
+    private async Task ResetProfile()
+    {
+        if (resettingProfile) return;
+        resettingProfile = true;
+        try
+        {
+            await SchoolSettings.ResetProfileAsync();
+            await Load();
+            _ = message.SuccessAsync("Se restauraron los datos de la configuración inicial.");
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "No se pudieron restaurar los datos de la escuela.");
+            _ = message.ErrorAsync("No se pudieron restaurar los datos de la escuela.");
+        }
+        finally
+        {
+            resettingProfile = false;
+        }
     }
 
     private async Task SetEducationalEmail(bool enabled)
@@ -104,9 +218,8 @@
 
     private async Task ResetLogo()
     {
-        if (settings is null) return;
-        if (resetting) return;
-        resetting = true;
+        if (settings is null || resettingLogo) return;
+        resettingLogo = true;
         try
         {
             settings.LogoUrl = await SchoolSettings.ResetLogoAsync();
@@ -120,7 +233,7 @@
         }
         finally
         {
-            resetting = false;
+            resettingLogo = false;
         }
     }
 }

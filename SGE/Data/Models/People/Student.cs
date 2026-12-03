@@ -8,11 +8,11 @@ namespace SGE.Data.Models.Personal
     {
         public TypeShifts Shift { get; set; }
 
-        /// <summary>Año que cursa (1.º, 2.º, ...). El máximo se configura en School:SchoolYears.</summary>
+        /// <summary>Año que cursa (1.º, 2.º, ...). El máximo se configura en Administración → Configuración.</summary>
         public int? SchoolYear { get; set; }
 
         /// <summary>
-        /// Orientación elegida. Solo desde el año configurado en School:OrientationStartYear (por defecto 4.º);
+        /// Orientación elegida. Solo desde el año de inicio de la orientación (Administración → Configuración, por defecto 4.º);
         /// en los años anteriores (ciclo básico) queda vacía.
         /// </summary>
         public int? OrientationId { get; set; }

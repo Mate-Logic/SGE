@@ -101,8 +101,13 @@ Un usuario puede tener un rol de la escuela y, además, ser administrador.
 
 ## ⚙️ Configuración de la escuela
 
-Los datos de la escuela se configuran en la sección `School` de `SGE/appsettings.json` (o con *user
-secrets* o variables de entorno, por ejemplo `School__Name`):
+Todos los datos de la escuela se editan desde el sistema, en **Administración → Configuración**:
+nombre, sigla, descripción, contacto, redes sociales, años de la secundaria, año de inicio de la
+orientación y logo. Se guardan en la base de datos y no hace falta tocar archivos ni reiniciar.
+
+La sección `School` de `SGE/appsettings.json` (o *user secrets* o variables de entorno, por ejemplo
+`School__Name`) solo da los **valores iniciales**: se usan hasta que el administrador guarda los datos
+desde Configuración, y vuelven a usarse si elige «Restablecer valores iniciales».
 
 ```json
 "School": {
@@ -127,11 +132,11 @@ secrets* o variables de entorno, por ejemplo `School__Name`):
 | `FacebookUrl`, `InstagramUrl` | Redes sociales de la escuela (opcionales). |
 | `SchoolYears` | Cantidad de años de la secundaria técnica (por ejemplo, 6 o 7). |
 | `OrientationStartYear` | Año desde el que los estudiantes tienen orientación (antes es ciclo básico). |
-| `LogoUrl` | Logo de la escuela: copiarlo a `SGE/wwwroot/Images/` y poner aquí su ruta. |
+| `LogoUrl` | Logo predeterminado (ruta dentro de `SGE/wwwroot/`). Desde Configuración se puede usar uno por URL HTTPS. |
 
 Las **orientaciones** se cargan en **Administración → Orientaciones**: se pueden renombrar y
 desactivar, y solo se pueden eliminar si ningún salón ni estudiante las usa. Las funciones opcionales,
-como la solicitud de correo educativo, se activan en **Administración → Configuración**.
+como la solicitud de correo educativo, también se activan en **Administración → Configuración**.
 
 ## 🧩 Tecnologías
 
