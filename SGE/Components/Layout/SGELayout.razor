@@ -1,4 +1,6 @@
 @inherits LayoutComponentBase
+@implements IAsyncDisposable
+@using AntDesign.Internal
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IJSRuntime JS
@@ -136,11 +138,17 @@
 </style>
 
 <Layout Class="sge-shell">
-    <Sider Collapsible Theme="SiderTheme.Light" Width="250" @bind-Collapsed="collapsed">
+    <Sider Collapsible Theme="SiderTheme.Light" Width="250" Collapsed="collapsed" CollapsedChanged="HandleCollapsedChanged">
         <div class="logo-container">
             <img src="@SchoolLogoUrl" alt="Logo de la escuela" class="logo-img" />
         </div>
-        <Menu Theme="MenuTheme.Light" DefaultSelectedKeys=@(new[] { "1" }) Mode="MenuMode.Inline">
+        <Menu Theme="MenuTheme.Light"
+              Mode="MenuMode.Inline"
+              Accordion="true"
+              SelectedKeys="@selectedKeys"
+              OpenKeys="@openKeys"
+              OpenKeysChanged="HandleOpenKeysChanged"
+              OnMenuItemClicked="HandleMenuItemClicked">
             <MenuItem Key="1" RouterLink="/" RouterMatch="NavLinkMatch.All">
                 <Icon Type="user" Theme="IconThemeType.Outline" />
                 <span>Inicio</span>
@@ -159,12 +167,18 @@
             </AuthorizeView>
             <AuthorizeView Roles="@AppRoles.Ematp">
                 <Authorized>
-                    <SubMenu Key="sub1">
+                    <SubMenu Key="sub1"
+                             Class="sge-submenu-sub1"
+                             PopupClassName="sge-submenu-popup-sub1"
+                             IsOpen="@IsSubMenuOpen("sub1")">
                         <TitleTemplate>
                             <Icon Type="desktop" Theme="IconThemeType.Outline" />
                             <span>EMATP</span>
                         </TitleTemplate>
                         <ChildContent>
+                            <SubMenuPopupTracker SubMenuKey="sub1"
+                                                 OnRegister="RegisterPopupTrigger"
+                                                 OnUnregister="UnregisterPopupTrigger" />
                             <AuthorizeView Policy="@AppPolicies.GestionComputadoras" Context="computers">
                                 <Authorized>
                                     <MenuItem Key="4" RouterLink="/SGE/EMATP/Computadoras">Gestión de Computadoras</MenuItem>
@@ -178,12 +192,18 @@
             </AuthorizeView>
             <AuthorizeView Roles="@AppRoles.Directivo">
                 <Authorized>
-                    <SubMenu Key="sub2">
+                    <SubMenu Key="sub2"
+                             Class="sge-submenu-sub2"
+                             PopupClassName="sge-submenu-popup-sub2"
+                             IsOpen="@IsSubMenuOpen("sub2")">
                         <TitleTemplate>
                             <Icon Type="team" Theme="IconThemeType.Outline" />
                             <span>Director</span>
                         </TitleTemplate>
                         <ChildContent>
+                            <SubMenuPopupTracker SubMenuKey="sub2"
+                                                 OnRegister="RegisterPopupTrigger"
+                                                 OnUnregister="UnregisterPopupTrigger" />
                             <MenuItem Key="7" RouterLink="/SGE/Directivo/GestionSalones">Gestión de Salones</MenuItem>
                         </ChildContent>
                     </SubMenu>
@@ -191,12 +211,18 @@
             </AuthorizeView>
             <AuthorizeView Roles="@AppRoles.Administrador">
                 <Authorized>
-                    <SubMenu Key="sub3">
+                    <SubMenu Key="sub3"
+                             Class="sge-submenu-sub3"
+                             PopupClassName="sge-submenu-popup-sub3"
+                             IsOpen="@IsSubMenuOpen("sub3")">
                         <TitleTemplate>
                             <Icon Type="setting" Theme="IconThemeType.Outline" />
                             <span>Administración del sistema</span>
                         </TitleTemplate>
                         <ChildContent>
+                            <SubMenuPopupTracker SubMenuKey="sub3"
+                                                 OnRegister="RegisterPopupTrigger"
+                                                 OnUnregister="UnregisterPopupTrigger" />
                             <MenuItem Key="9" RouterLink="/SGE/Administrador/Usuarios">Usuarios</MenuItem>
                             <MenuItem Key="11" RouterLink="/SGE/Administrador/Orientaciones">Orientaciones</MenuItem>
                             <MenuItem Key="12" RouterLink="/SGE/Administrador/Configuracion">Configuración</MenuItem>
@@ -238,27 +264,193 @@
 </div>
 
 @code {
+    private static readonly string[] SubMenuKeys = ["sub1", "sub2", "sub3"];
+
+    private static readonly (string Path, NavLinkMatch Match, string Key, string? SubMenuKey)[] MenuRoutes =
+    [
+        ("/", NavLinkMatch.All, "1", null),
+        ("/SGE/Prestamos", NavLinkMatch.Prefix, "2", null),
+        ("/SGE/Mis_Peticiones", NavLinkMatch.Prefix, "3", null),
+        ("/SGE/EMATP/Computadoras", NavLinkMatch.Prefix, "4", "sub1"),
+        ("/SGE/EMATP/GestionOrdenadores", NavLinkMatch.Prefix, "4", "sub1"),
+        ("/SGE/EMATP/GestionSolicitudes", NavLinkMatch.Prefix, "5", "sub1"),
+        ("/SGE/EMATP/Deposito", NavLinkMatch.Prefix, "6", "sub1"),
+        ("/SGE/Directivo/GestionSalones", NavLinkMatch.Prefix, "7", "sub2"),
+        ("/SGE/Administrador/Usuarios", NavLinkMatch.Prefix, "9", "sub3"),
+        ("/SGE/Administrador/Orientaciones", NavLinkMatch.Prefix, "11", "sub3"),
+        ("/SGE/Administrador/Configuracion", NavLinkMatch.Prefix, "12", "sub3"),
+    ];
+
     private bool collapsed = true;
     // Modo oscuro: preferencia de cada usuario (ver AppTheme); el predeterminado es el claro
     private bool isDark;
     private string SchoolLogoUrl { get; set; } = string.Empty;
+    private string[] selectedKeys = [];
+    private string[] openKeys = [];
+    private readonly Dictionary<string, OverlayTrigger> _popupTriggers = new(StringComparer.Ordinal);
+    private DotNetObjectReference<SGELayout>? _dotNetRef;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        NavigationManager.LocationChanged += HandleLocationChanged;
+        SyncMenuWithUri(NavigationManager.Uri);
+    }
 
     protected override async Task OnInitializedAsync()
     {
         SchoolLogoUrl = (await SchoolSettings.GetAsync()).LogoUrl;
     }
 
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             isDark = await JS.InvokeAsync<string>("sgeTheme.get") == AppTheme.Dark;
+            _dotNetRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("sgeSiderMenu.init", _dotNetRef, SubMenuKeys);
             if (isDark)
             {
                 StateHasChanged();
             }
         }
+    }
+
+    private bool IsSubMenuOpen(string key) => !collapsed && openKeys.Contains(key, StringComparer.Ordinal);
+
+    private void RegisterPopupTrigger(string key, OverlayTrigger trigger) => _popupTriggers[key] = trigger;
+
+    private void UnregisterPopupTrigger(string key, OverlayTrigger trigger)
+    {
+        if (_popupTriggers.TryGetValue(key, out var existing) && ReferenceEquals(existing, trigger))
+        {
+            _popupTriggers.Remove(key);
+        }
+    }
+
+    private async Task HandleCollapsedChanged(bool isCollapsed)
+    {
+        collapsed = isCollapsed;
+
+        if (collapsed)
+        {
+            openKeys = [];
+            await CloseAllCollapsedSubMenusAsync();
+        }
+        else
+        {
+            SyncMenuWithUri(NavigationManager.Uri);
+        }
+    }
+
+    private void HandleOpenKeysChanged(string[] keys)
+    {
+        openKeys = collapsed ? [] : keys;
+    }
+
+    private async Task HandleMenuItemClicked(MenuItem item)
+    {
+        if (collapsed)
+        {
+            await CloseAllCollapsedSubMenusAsync();
+            return;
+        }
+
+        var parentKey = GetSubMenuKeyForItem(item.Key);
+        openKeys = parentKey is not null ? [parentKey] : [];
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            SyncMenuWithUri(e.Location);
+            if (collapsed)
+            {
+                await CloseAllCollapsedSubMenusAsync();
+            }
+            StateHasChanged();
+        });
+    }
+
+    [JSInvokable]
+    public async Task CloseCollapsedSubMenu(string key)
+    {
+        if (!collapsed)
+            return;
+
+        if (_popupTriggers.TryGetValue(key, out var trigger))
+        {
+            await CloseTriggerSafelyAsync(trigger);
+        }
+    }
+
+    private async Task CloseAllCollapsedSubMenusAsync()
+    {
+        foreach (var trigger in _popupTriggers.Values.ToArray())
+        {
+            await CloseTriggerSafelyAsync(trigger);
+        }
+    }
+
+    private static async Task CloseTriggerSafelyAsync(OverlayTrigger trigger)
+    {
+        try
+        {
+            await trigger.Close();
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or JSDisconnectedException or TaskCanceledException)
+        {
+        }
+    }
+
+    private void SyncMenuWithUri(string uri)
+    {
+        var match = MatchRoute(uri);
+        selectedKeys = match is not null ? [match.Value.Key] : [];
+        openKeys = !collapsed && match?.SubMenuKey is string subKey ? [subKey] : [];
+    }
+
+    private (string Key, string? SubMenuKey)? MatchRoute(string uri)
+    {
+        var relative = NavigationManager.ToBaseRelativePath(uri);
+        var queryOrHash = relative.IndexOfAny(['?', '#']);
+        if (queryOrHash >= 0)
+        {
+            relative = relative[..queryOrHash];
+        }
+
+        var normalized = "/" + relative.Trim('/');
+
+        foreach (var route in MenuRoutes)
+        {
+            if (route.Match == NavLinkMatch.All)
+            {
+                if (normalized.Equals(route.Path, StringComparison.OrdinalIgnoreCase))
+                    return (route.Key, route.SubMenuKey);
+            }
+            else if (normalized.Equals(route.Path, StringComparison.OrdinalIgnoreCase)
+                || normalized.StartsWith(route.Path + "/", StringComparison.OrdinalIgnoreCase))
+            {
+                return (route.Key, route.SubMenuKey);
+            }
+        }
+
+        return null;
+    }
+
+    private static string? GetSubMenuKeyForItem(string? itemKey)
+    {
+        if (string.IsNullOrEmpty(itemKey))
+            return null;
+
+        foreach (var route in MenuRoutes)
+        {
+            if (route.Key == itemKey)
+                return route.SubMenuKey;
+        }
+
+        return null;
     }
 
     private async Task ToggleTheme()
@@ -277,8 +469,18 @@
         NavigationManager.NavigateTo("/Account/ChangePassword", true);
     }
 
-    protected override void OnInitialized()
+    public async ValueTask DisposeAsync()
     {
-        base.OnInitialized();
+        NavigationManager.LocationChanged -= HandleLocationChanged;
+
+        try
+        {
+            await JS.InvokeVoidAsync("sgeSiderMenu.dispose");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        {
+        }
+
+        _dotNetRef?.Dispose();
     }
 }
