@@ -13,7 +13,8 @@ namespace SGE.Services
 {
     /// <summary>
     /// Plano del edificio: plantas, salones ubicados en ellas y computadoras de escritorio dentro de los salones.
-    /// Las plantas no tienen medidas: el plano es el conjunto de salones, que se crean y acomodan desde el editor.
+    /// Las plantas no tienen medidas: el plano es el conjunto de salones. El editor trabaja en memoria y guarda
+    /// los cambios de a tandas con <see cref="SavePlan"/> (guardado automático).
     /// Lo ve todo el personal; solo el equipo directivo lo modifica (se comprueba en cada operación).
     /// Medidas y posiciones en metros; la posición es la esquina superior izquierda.
     /// </summary>
@@ -30,23 +31,11 @@ namespace SGE.Services
         /// <summary>Borra la planta; sus salones quedan sin ubicar.</summary>
         Task<OperationResult> DeleteFloor(int floorId);
 
-        /// <summary>Crea un salón ya ubicado en una planta. Devuelve su Id.</summary>
-        Task<(OperationResult Result, int? Id)> CreateArea(PlanAreaFormDto area);
-        Task<OperationResult> RenameArea(int areaId, string name);
-        /// <summary>Borra el salón (sus computadoras quedan sin salón).</summary>
-        Task<OperationResult> DeleteArea(int areaId);
-
         /// <summary>
-        /// Ubica o mueve un salón en una planta. Si no tenía medidas, toma unas por defecto.
+        /// Guarda juntos los cambios del editor (todo o nada). Devuelve, para cada salón nuevo, su Id
+        /// temporal (negativo) y el Id con que quedó guardado.
         /// </summary>
-        Task<OperationResult> PlaceArea(int areaId, int floorId, decimal x, decimal y);
-        /// <summary>Cambia la posición (opcional) y las medidas de un salón: redimensionar o girar.</summary>
-        Task<OperationResult> ReshapeArea(int areaId, decimal? x, decimal? y, decimal width, decimal length);
-        /// <summary>Saca un salón del plano (conserva sus medidas).</summary>
-        Task<OperationResult> UnplaceArea(int areaId);
-
-        /// <summary>Acomoda una computadora dentro de su salón. Null en las dos: vuelve a la posición automática.</summary>
-        Task<OperationResult> PlaceDesktop(int desktopId, decimal? x, decimal? y);
+        Task<(OperationResult Result, Dictionary<int, int> CreatedIds)> SavePlan(PlanChangesDto changes);
     }
 
     public class FloorPlanService(SGEDbContext context, IMapper mapper, AuthenticationStateProvider authenticationStateProvider)
@@ -56,11 +45,11 @@ namespace SGE.Services
         public const decimal MaxAreaMeters = 1000m;
         /// <summary>Hasta dónde puede ir un salón desde el origen del plano (en cualquier dirección).</summary>
         public const decimal MaxCoordinate = 5000m;
-        /// <summary>Medidas que toma un salón sin medidas al ubicarlo.</summary>
+        /// <summary>Medidas que toma un salón sin medidas al ubicarlo, o uno nuevo.</summary>
         public const decimal DefaultWidth = 6m, DefaultLength = 5m;
         /// <summary>Tamaño con que se dibuja una computadora en el plano (igual que PlanDesktopViewModel.Size).</summary>
         public const decimal PlanDesktopSize = 0.6m;
-        private const int MaxNameLength = 100;
+        public const int MaxNameLength = 100;
 
         public Task<List<FloorDto>> GetFloors() =>
             context.Floors.AsNoTracking()
@@ -131,158 +120,102 @@ namespace SGE.Services
             return deleted > 0 ? OperationResult.Ok() : OperationResult.Fail("No se encontró la planta.");
         }
 
-        // ===== Salones =====
+        // ===== Cambios del editor =====
 
-        public async Task<(OperationResult Result, int? Id)> CreateArea(PlanAreaFormDto dto)
+        public async Task<(OperationResult Result, Dictionary<int, int> CreatedIds)> SavePlan(PlanChangesDto changes)
         {
+            var created = new Dictionary<int, int>();
             if (await DenyIfNotDirectivo() is { } denied)
-                return (denied, null);
-            if (CheckName(dto.Name, "el salón") is { } invalid)
-                return (invalid, null);
-            if (CheckSize(dto.Width, dto.Length) is { } badSize)
-                return (badSize, null);
+                return (denied, created);
 
-            var floorName = await context.Floors.AsNoTracking()
-                .Where(f => f.Id == dto.FloorId)
-                .Select(f => f.Name)
-                .SingleOrDefaultAsync();
-            if (floorName is null)
-                return (OperationResult.Fail("No se encontró la planta."), null);
+            // Plantas que se usan, con su nombre (para la ubicación en texto de los salones nuevos)
+            var floorIds = changes.Areas.Where(a => a.FloorId != null).Select(a => a.FloorId!.Value).Distinct().ToList();
+            var floorNames = await context.Floors.AsNoTracking()
+                .Where(f => floorIds.Contains(f.Id))
+                .ToDictionaryAsync(f => f.Id, f => f.Name);
 
-            var area = mapper.Map<Area>(dto);
-            area.Name = dto.Name!.Trim();
-            // La ubicación (texto) es obligatoria: arranca con el nombre de la planta y se puede detallar en Salones
-            area.Location = floorName;
-            area.AreaType = TypeArea.Common;
-            area.PlanX = Coordinate(dto.PlanX);
-            area.PlanY = Coordinate(dto.PlanY);
+            foreach (var area in changes.Areas)
+            {
+                if (CheckArea(area, floorNames) is { } invalid)
+                    return (invalid, created);
+            }
 
-            context.Areas.Add(area);
-            await context.SaveChangesAsync();
-            return (OperationResult.Ok(), area.Id);
-        }
+            await using var transaction = await context.Database.BeginTransactionAsync();
 
-        public async Task<OperationResult> RenameArea(int areaId, string name)
-        {
-            if (await DenyIfNotDirectivo() is { } denied)
-                return denied;
-            if (CheckName(name, "el salón") is { } invalid)
-                return invalid;
+            // Salones nuevos (Id temporal negativo)
+            var newAreas = new List<(int TempId, Area Entity)>();
+            foreach (var dto in changes.Areas.Where(a => a.Id < 0))
+            {
+                var area = new Area
+                {
+                    // La ubicación (texto) es obligatoria: arranca con el nombre de la planta y se detalla en Salones
+                    Location = dto.FloorId is { } floorId ? floorNames[floorId] : "Sin especificar",
+                    AreaType = TypeArea.Common
+                };
+                Apply(area, dto);
+                context.Areas.Add(area);
+                newAreas.Add((dto.Id, area));
+            }
 
-            var trimmed = name.Trim();
-            var updated = await context.Areas
-                .Where(a => a.Id == areaId)
-                .ExecuteUpdateAsync(s => s.SetProperty(a => a.Name, trimmed));
-            return updated > 0 ? OperationResult.Ok() : OperationResult.Fail("No se encontró el salón.");
-        }
+            // Salones guardados que cambiaron. Si alguien los borró mientras tanto, se ignoran.
+            var changedIds = changes.Areas.Where(a => a.Id > 0).Select(a => a.Id).ToList();
+            var existing = await context.Areas
+                .Where(a => changedIds.Contains(a.Id))
+                .ToDictionaryAsync(a => a.Id);
+            foreach (var dto in changes.Areas.Where(a => a.Id > 0))
+            {
+                if (existing.TryGetValue(dto.Id, out var area))
+                    Apply(area, dto);
+            }
 
-        public async Task<OperationResult> DeleteArea(int areaId)
-        {
-            if (await DenyIfNotDirectivo() is { } denied)
-                return denied;
+            // Salones eliminados (las computadoras quedan sin salón y la foto se borra con él)
+            var deleted = await context.Areas
+                .Where(a => changes.DeletedAreaIds.Contains(a.Id))
+                .ToListAsync();
+            context.Areas.RemoveRange(deleted);
 
-            var area = await context.Areas.FindAsync(areaId);
-            if (area is null)
-                return OperationResult.Fail("No se encontró el salón.");
+            // Computadoras acomodadas dentro de su salón
+            var desktopIds = changes.Desktops.Select(d => d.Id).ToList();
+            var desktops = await context.Computers.OfType<Desktop>()
+                .Include(d => d.Location)
+                .Where(d => desktopIds.Contains(d.Id))
+                .ToDictionaryAsync(d => d.Id);
+            foreach (var dto in changes.Desktops)
+            {
+                if (!desktops.TryGetValue(dto.Id, out var desktop))
+                    continue;
+                if (dto.PlanX is { } x && dto.PlanY is { } y && desktop.Location is { Width: { } width, Length: { } length })
+                {
+                    desktop.PlanX = Math.Round(Math.Clamp(x, 0, Math.Max(0, width - PlanDesktopSize)), 2);
+                    desktop.PlanY = Math.Round(Math.Clamp(y, 0, Math.Max(0, length - PlanDesktopSize)), 2);
+                }
+                else
+                {
+                    desktop.PlanX = null;
+                    desktop.PlanY = null;
+                }
+            }
 
-            // Igual que en Salones: las computadoras quedan sin salón (SetNull) y la foto se borra con él
-            context.Areas.Remove(area);
             try
             {
                 await context.SaveChangesAsync();
+
+                // Si un salón se achicó, sus computadoras que quedaron afuera vuelven a la posición automática
+                foreach (var area in existing.Values.Where(a => a.Width != null && a.Length != null))
+                    await ResetDesktopsOutside(context, area.Id, area.Width!.Value, area.Length!.Value);
+
+                await transaction.CommitAsync();
             }
             catch (DbUpdateException)
             {
-                return OperationResult.Fail("No se pudo eliminar el salón: tiene datos asociados.");
+                await transaction.RollbackAsync();
+                context.ChangeTracker.Clear();
+                return (OperationResult.Fail("No se pudieron guardar los cambios del plano."), new());
             }
-            return OperationResult.Ok();
-        }
 
-        public async Task<OperationResult> PlaceArea(int areaId, int floorId, decimal x, decimal y)
-        {
-            if (await DenyIfNotDirectivo() is { } denied)
-                return denied;
-
-            var area = await context.Areas.FindAsync(areaId);
-            if (area is null)
-                return OperationResult.Fail("No se encontró el salón.");
-            if (!await context.Floors.AnyAsync(f => f.Id == floorId))
-                return OperationResult.Fail("No se encontró la planta.");
-
-            area.Width ??= DefaultWidth;
-            area.Length ??= DefaultLength;
-            area.FloorId = floorId;
-            area.PlanX = Coordinate(x);
-            area.PlanY = Coordinate(y);
-            await context.SaveChangesAsync();
-            return OperationResult.Ok();
-        }
-
-        public async Task<OperationResult> ReshapeArea(int areaId, decimal? x, decimal? y, decimal width, decimal length)
-        {
-            if (await DenyIfNotDirectivo() is { } denied)
-                return denied;
-            if (CheckSize(width, length) is { } badSize)
-                return badSize;
-
-            var area = await context.Areas.FindAsync(areaId);
-            if (area is null)
-                return OperationResult.Fail("No se encontró el salón.");
-
-            area.Width = Math.Round(width, 2);
-            area.Length = Math.Round(length, 2);
-            if (area.FloorId is not null)
-            {
-                if (x is { } newX) area.PlanX = Coordinate(newX);
-                if (y is { } newY) area.PlanY = Coordinate(newY);
-            }
-            await context.SaveChangesAsync();
-            await ResetDesktopsOutside(context, areaId, area.Width.Value, area.Length.Value);
-            return OperationResult.Ok();
-        }
-
-        public async Task<OperationResult> UnplaceArea(int areaId)
-        {
-            if (await DenyIfNotDirectivo() is { } denied)
-                return denied;
-
-            var updated = await context.Areas
-                .Where(a => a.Id == areaId)
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(a => a.FloorId, (int?)null)
-                    .SetProperty(a => a.PlanX, (decimal?)null)
-                    .SetProperty(a => a.PlanY, (decimal?)null));
-            return updated > 0 ? OperationResult.Ok() : OperationResult.Fail("No se encontró el salón.");
-        }
-
-        // ===== Computadoras =====
-
-        public async Task<OperationResult> PlaceDesktop(int desktopId, decimal? x, decimal? y)
-        {
-            if (await DenyIfNotDirectivo() is { } denied)
-                return denied;
-
-            var desktop = await context.Computers.OfType<Desktop>()
-                .Include(d => d.Location)
-                .SingleOrDefaultAsync(d => d.Id == desktopId);
-            if (desktop is null)
-                return OperationResult.Fail("No se encontró la computadora.");
-
-            if (x is null || y is null)
-            {
-                desktop.PlanX = null;
-                desktop.PlanY = null;
-            }
-            else
-            {
-                if (desktop.Location is not { Width: { } width, Length: { } length })
-                    return OperationResult.Fail("La computadora no está en un salón con medidas.");
-
-                desktop.PlanX = Math.Round(Math.Clamp(x.Value, 0, Math.Max(0, width - PlanDesktopSize)), 2);
-                desktop.PlanY = Math.Round(Math.Clamp(y.Value, 0, Math.Max(0, length - PlanDesktopSize)), 2);
-            }
-            await context.SaveChangesAsync();
-            return OperationResult.Ok();
+            foreach (var (tempId, entity) in newAreas)
+                created[tempId] = entity.Id;
+            return (OperationResult.Ok(), created);
         }
 
         /// <summary>
@@ -297,6 +230,28 @@ namespace SGE.Services
                     .SetProperty(d => d.PlanX, (decimal?)null)
                     .SetProperty(d => d.PlanY, (decimal?)null));
 
+        /// <summary>Copia el estado del editor sobre el salón (nombre, planta, posición y medidas).</summary>
+        private static void Apply(Area area, PlanAreaChangeDto dto)
+        {
+            area.Name = dto.Name.Trim();
+            area.Width = dto.Width is { } width ? Math.Round(width, 2) : null;
+            area.Length = dto.Length is { } length ? Math.Round(length, 2) : null;
+
+            // Sin planta (o sin posición) queda sin ubicar
+            if (dto.FloorId is { } floorId && dto.PlanX is { } x && dto.PlanY is { } y)
+            {
+                area.FloorId = floorId;
+                area.PlanX = Coordinate(x);
+                area.PlanY = Coordinate(y);
+            }
+            else
+            {
+                area.FloorId = null;
+                area.PlanX = null;
+                area.PlanY = null;
+            }
+        }
+
         // ===== Comprobaciones =====
 
         private async Task<OperationResult?> DenyIfNotDirectivo()
@@ -307,6 +262,25 @@ namespace SGE.Services
                 : OperationResult.Fail("Solo el equipo directivo puede modificar el plano.");
         }
 
+        private static OperationResult? CheckArea(PlanAreaChangeDto area, Dictionary<int, string> floors)
+        {
+            if (CheckName(area.Name, "cada salón") is { } invalid)
+                return invalid;
+            if (area.Width.HasValue != area.Length.HasValue)
+                return OperationResult.Fail($"«{area.Name}»: falta el ancho o el largo.");
+            if (area.Width is { } width && area.Length is { } length
+                && (width < MinAreaMeters || length < MinAreaMeters || width > MaxAreaMeters || length > MaxAreaMeters))
+                return OperationResult.Fail($"«{area.Name}»: las medidas tienen que estar entre {MinAreaMeters:0.0} y {MaxAreaMeters:0} metros.");
+            if (area.FloorId is { } floorId)
+            {
+                if (!floors.ContainsKey(floorId))
+                    return OperationResult.Fail($"«{area.Name}»: la planta ya no existe.");
+                if (area.Width is null)
+                    return OperationResult.Fail($"«{area.Name}»: para ubicarlo en el plano necesita ancho y largo.");
+            }
+            return null;
+        }
+
         private static OperationResult? CheckName(string? name, string what)
         {
             if (string.IsNullOrWhiteSpace(name))
@@ -315,11 +289,6 @@ namespace SGE.Services
                 return OperationResult.Fail($"El nombre no puede superar los {MaxNameLength} caracteres.");
             return null;
         }
-
-        private static OperationResult? CheckSize(decimal width, decimal length) =>
-            width < MinAreaMeters || length < MinAreaMeters || width > MaxAreaMeters || length > MaxAreaMeters
-                ? OperationResult.Fail($"Las medidas del salón tienen que estar entre {MinAreaMeters:0.0} y {MaxAreaMeters:0} metros.")
-                : null;
 
         /// <summary>Posición dentro del rango permitido, redondeada a centímetros.</summary>
         private static decimal Coordinate(decimal value) =>

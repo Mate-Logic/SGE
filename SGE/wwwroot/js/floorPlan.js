@@ -1,8 +1,9 @@
 // Editor del plano de la escuela (pantalla /SGE/Planos).
 // Blazor dibuja el SVG en metros (un metro = una unidad). Este módulo maneja en el navegador lo que tiene
 // que ser fluido: zoom, desplazamiento, pellizco táctil y, al editar, mover, redimensionar y dibujar salones
-// y mover computadoras. Mientras se arrastra no se habla con el servidor: se avisa a .NET al soltar y, si
-// rechaza el cambio, todo vuelve a como estaba.
+// y mover computadoras. Mientras se arrastra no se habla con el servidor: se avisa a .NET al soltar, que
+// actualiza el plano en memoria al instante (la base de datos se actualiza sola cada tanto, con el
+// guardado automático). Si .NET rechaza el cambio, todo vuelve a como estaba.
 //
 // Las plantas no tienen medidas: el plano crece con los salones. Al mover, dibujar o redimensionar, los bordes
 // se pegan a los de los salones vecinos (para formar el edificio) y, si no hay ninguno cerca, a la grilla.
@@ -15,6 +16,7 @@ const SNAP_PIXELS = 10;      // distancia en pantalla a la que un borde se pega 
 const CLICK_TOLERANCE = 4;   // píxeles que se puede mover el puntero y que siga siendo un clic
 const FIT_MARGIN = 2;        // metros de aire alrededor de los salones al encuadrar
 const EMPTY_VIEW = { x: -2, y: -2, w: 24, h: 14 };
+const RECENT_MS = 3000;      // tiempo que un salón recién dibujado cuenta como vecino aunque no se vea todavía
 
 /** Si este dispositivo sirve para editar: mouse (o similar) y pantalla grande. En celulares y tablets, solo se mira. */
 export function isEditingDevice() {
@@ -37,6 +39,8 @@ class FloorPlanEditor {
         this.drag = null;
         this.pinch = null;
         this.listItem = null;
+        // Salones recién dibujados que Blazor quizás todavía no mostró: cuentan como vecinos para pegarse
+        this.recent = [];
         this.cleanups = [];
 
         this.listen(svg, "pointerdown", (e) => this.onPointerDown(e));
@@ -45,7 +49,10 @@ class FloorPlanEditor {
         this.listen(svg, "pointercancel", (e) => this.onPointerCancel(e));
         this.listen(svg, "wheel", (e) => this.onWheel(e), { passive: false });
         this.listen(svg, "contextmenu", (e) => { if (this.editable) e.preventDefault(); });
-        this.listen(document, "keydown", (e) => { if (e.key === "Escape") this.cancelDrag(); });
+        this.listen(document, "keydown", (e) => this.onKeyDown(e));
+        // Aviso del navegador si se cierra la pestaña con cambios que todavía no se guardaron
+        this.unsaved = false;
+        this.listen(window, "beforeunload", (e) => { if (this.unsaved) { e.preventDefault(); e.returnValue = ""; } });
         // Salones sin ubicar: se arrastran desde la lista del panel (elementos con data-plan-area)
         this.listen(document, "dragstart", (e) => this.onListDragStart(e));
         this.listen(document, "dragend", () => { this.listItem = null; });
@@ -73,6 +80,20 @@ class FloorPlanEditor {
     setTool(tool) {
         this.tool = tool === "draw" ? "draw" : "select";
         this.cancelDrag();
+    }
+
+    /** Si hay cambios sin guardar (para avisar al cerrar la pestaña). */
+    setUnsaved(unsaved) {
+        this.unsaved = !!unsaved;
+    }
+
+    /** Pone el cursor en un campo (y selecciona su texto), por ejemplo el nombre de un salón recién creado. */
+    focusField(selector) {
+        const target = document.querySelector(selector);
+        // El selector puede apuntar al campo o a un contenedor que lo tiene adentro
+        const field = target?.matches("input, textarea") ? target : target?.querySelector("input, textarea");
+        field?.focus();
+        field?.select?.();
     }
 
     /** Borra el rectángulo del salón dibujado (cuando .NET lo creó o se canceló). */
@@ -149,6 +170,12 @@ class FloorPlanEditor {
         for (const el of this.svg.querySelectorAll("[data-area-id]")) {
             if (+el.dataset.areaId === excludeId) continue;
             const r = rectOf(el);
+            xs.push(r.x, r.x + r.w);
+            ys.push(r.y, r.y + r.l);
+        }
+        const now = performance.now();
+        this.recent = this.recent.filter((r) => now - r.at < RECENT_MS);
+        for (const r of this.recent) {
             xs.push(r.x, r.x + r.w);
             ys.push(r.y, r.y + r.l);
         }
@@ -297,6 +324,19 @@ class FloorPlanEditor {
         return { x: round(left), y: round(top), w: round(right - left), l: round(bottom - top) };
     }
 
+    onKeyDown(e) {
+        if (e.key === "Escape") {
+            this.cancelDrag();
+            return;
+        }
+        // Supr (o Retroceso) borra el salón seleccionado, salvo que se esté escribiendo en un campo
+        const typing = e.target.closest?.("input, textarea, select, [contenteditable]");
+        if (this.editable && !typing && (e.key === "Delete" || e.key === "Backspace") && this.dotNet) {
+            e.preventDefault();
+            this.dotNet.invokeMethodAsync("OnDeleteKey");
+        }
+    }
+
     async onPointerUp(e) {
         this.pointers.delete(e.pointerId);
         if (this.pinch) {
@@ -321,9 +361,13 @@ class FloorPlanEditor {
 
         switch (d.kind) {
             case "draw":
-                if (d.rect.w >= MIN_SIZE && d.rect.l >= MIN_SIZE) {
-                    await this.dotNet.invokeMethodAsync("OnAreaDrawn", d.rect.x, d.rect.y, d.rect.w, d.rect.l);
-                } else {
+                try {
+                    if (d.rect.w >= MIN_SIZE && d.rect.l >= MIN_SIZE) {
+                        this.recent.push({ ...d.rect, at: performance.now() });
+                        await this.dotNet.invokeMethodAsync("OnAreaDrawn", d.rect.x, d.rect.y, d.rect.w, d.rect.l);
+                    }
+                } finally {
+                    // .NET ya agregó el salón al plano: el borrador sobra
                     this.clearDraft();
                 }
                 return;

@@ -1,5 +1,6 @@
 using Mapster;
 using SGE.Data.DTOs;
+using SGE.Data.ViewModels;
 using SGE.Data.Models.PhysicalObjects;
 using SGE.Data.Models.SchoolArea;
 
@@ -23,13 +24,6 @@ namespace SGE.Data.Mapping
                 .Ignore(dest => dest.Order)
                 .Ignore(dest => dest.Areas);
 
-            // Salón nuevo desde el plano. La ubicación (texto) la completa el servicio con el nombre
-            // de la planta, y el resto de los datos (categoría, orientación, foto) se cargan en Salones.
-            config.NewConfig<PlanAreaFormDto, Area>()
-                .Ignore(dest => dest.Id)
-                .Ignore(dest => dest.Floor!)
-                .Ignore(dest => dest.Location);
-
             // Salón en el plano: de la categoría solo el nombre.
             config.NewConfig<Area, PlanAreaDto>()
                 .Map(dest => dest.CategoryName, src => src.Category != null ? src.Category.Name : null);
@@ -37,6 +31,11 @@ namespace SGE.Data.Mapping
             // Computadora en el plano: el salón es LocationId (FloorPlanService solo trae las que tienen salón).
             config.NewConfig<Desktop, PlanDesktopDto>()
                 .Map(dest => dest.AreaId, src => src.LocationId ?? 0);
+
+            // Cambios del editor (guardado automático): el estado del salón y de la computadora en la pantalla
+            // coincide por nombre con lo que se guarda.
+            config.NewConfig<PlanAreaViewModel, PlanAreaChangeDto>();
+            config.NewConfig<PlanDesktopViewModel, PlanDesktopChangeDto>();
         }
     }
 }

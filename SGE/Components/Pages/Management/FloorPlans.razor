@@ -12,12 +12,17 @@
 @inject IJSRuntime JS
 @inject IMessageService Message
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+@inject ModalService ModalService
+@inject ILogger<FloorPlans> Logger
 
 @attribute [Authorize(Roles = AppRoles.Personal)]
 
 @* Plano de la escuela. Las plantas son solo un nombre: el plano se arma con los salones, que se crean,
    dibujan, redimensionan y unen acá mismo. Lo ve todo el personal; solo el equipo directivo lo modifica,
-   y solo desde una computadora (en celulares y tablets se mira con zoom y desplazamiento táctil). *@
+   y solo desde una computadora (en celulares y tablets se mira con zoom y desplazamiento táctil).
+   Al editar, los cambios se ven al instante (se hacen en memoria) y se guardan solos en la base de datos
+   unos segundos después del último cambio; el botón de estado muestra si quedó algo sin guardar. *@
 <SgePage Title="Plano de la escuela">
     <Description>Salones y computadoras de cada planta. Arrastrá para moverte por el plano y usá la rueda o los botones para el zoom.</Description>
     <Actions>
@@ -35,6 +40,11 @@
         {
             @if (editing)
             {
+                <Tooltip Title="@SaveTooltip">
+                    <Button Type="ButtonType.Text" Class="@($"fp-save is-{SaveState}")" Icon="@SaveIcon" Loading="saving" OnClick="SaveNow">
+                        @SaveLabel
+                    </Button>
+                </Tooltip>
                 <Button Icon="plus" OnClick="NewFloor">Nueva planta</Button>
                 @if (SelectedFloor is { } current)
                 {
@@ -65,14 +75,15 @@
                         var grid = GridArea;
                         <rect class="fp-grid" x="@F(grid.X)" y="@F(grid.Y)" width="@F(grid.Size)" height="@F(grid.Size)" fill="url(#fp-grid)" />
 
-                        @foreach (var area in FloorAreas)
+                        @* El seleccionado va último, para que su borde quede encima del de los vecinos *@
+                        @foreach (var area in FloorAreas.OrderBy(a => a.Id == selectedAreaId))
                         {
                             var width = area.Width!.Value;
                             var length = area.Length!.Value;
                             var fontSize = Math.Clamp(Math.Min(width, length) * 0.12m, 0.25m, 0.7m);
                             var isSelected = area.Id == selectedAreaId;
                             <g @key="area.Id"
-                               class="fp-area @(isSelected ? "is-selected" : null) @(overlapping.Contains(area.Id) ? "is-overlapping" : null)"
+                               class="fp-area @(isSelected ? "is-selected" : null) @(overlapping.Contains(area.Id) ? "is-overlapping" : null) @(IsUnsaved(area) ? "is-unsaved" : null)"
                                data-area-id="@area.Id" data-w="@F(width)" data-l="@F(length)"
                                transform="translate(@F(area.PlanX) @F(area.PlanY))">
                                 <rect class="fp-area__rect" width="@F(width)" height="@F(length)" />
@@ -172,8 +183,9 @@
                         <div class="fp-panel__title">
                             @if (editing)
                             {
-                                <Input @bind-Value="editName" MaxLength="100" Size="InputSize.Small"
-                                       OnPressEnter="SaveName" OnBlur="SaveName" />
+                                <Input Value="editName" ValueChanged="(string? value) => OnNameChanged(value)" BindOnInput
+                                       Class="fp-name-input" MaxLength="100" Size="InputSize.Small" PlaceHolder="Nombre del salón"
+                                       OnBlur="RestoreName" />
                             }
                             else
                             {
@@ -181,6 +193,10 @@
                             }
                             <Button Type="ButtonType.Text" Icon="close" Size="ButtonSize.Small" OnClick="() => SelectArea(null)" />
                         </div>
+                        @if (editing && IsUnsaved(selected))
+                        {
+                            <p class="fp-hint">Cambios sin guardar: se guardan solos en unos segundos.</p>
+                        }
                         <dl class="fp-facts">
                             <dt>Medidas</dt>
                             <dd>@(selected.Dimensions is { } dims ? $"{dims} · {selected.Width * selected.Length:0.##} m²" : "Sin cargar")</dd>
@@ -193,13 +209,12 @@
                         @if (editing)
                         {
                             <div class="fp-dims">
-                                <AntDesign.InputNumber TValue="decimal?" @bind-Value="editWidth" Min="0.5m" Max="1000m" Step="0.25m" PlaceHolder="Ancho" Size="InputSize.Small" Style="width: 100%;" />
+                                <AntDesign.InputNumber TValue="decimal?" Value="editWidth" ValueChanged="OnWidthChanged" Min="0.5m" Max="1000m" Step="0.25m" PlaceHolder="Ancho" Size="InputSize.Small" Style="width: 100%;" />
                                 <span>×</span>
-                                <AntDesign.InputNumber TValue="decimal?" @bind-Value="editLength" Min="0.5m" Max="1000m" Step="0.25m" PlaceHolder="Largo" Size="InputSize.Small" Style="width: 100%;" />
+                                <AntDesign.InputNumber TValue="decimal?" Value="editLength" ValueChanged="OnLengthChanged" Min="0.5m" Max="1000m" Step="0.25m" PlaceHolder="Largo" Size="InputSize.Small" Style="width: 100%;" />
                                 <span>m</span>
                             </div>
                             <div class="fp-panel__actions">
-                                <Button Size="ButtonSize.Small" OnClick="ApplyDimensions">Aplicar medidas</Button>
                                 @if (selected.HasDimensions)
                                 {
                                     <Button Size="ButtonSize.Small" Icon="rotate-right" OnClick="RotateSelected">Girar</Button>
@@ -287,7 +302,8 @@
                             <li>Con «Mover», arrastrá un salón para acomodarlo; sus bordes se pegan a los de los salones vecinos.</li>
                             <li>Seleccioná un salón y arrastrá sus esquinas para cambiarle el tamaño.</li>
                             <li>Las computadoras se arrastran dentro de su salón; las transparentes están en su ubicación automática.</li>
-                            <li>Con el botón del medio del mouse te movés por el plano en cualquier herramienta. Esc cancela.</li>
+                            <li>Supr elimina el salón seleccionado. Con el botón del medio del mouse te movés por el plano en cualquier herramienta. Esc cancela.</li>
+                            <li>Todo se ve al instante y se guarda solo a los pocos segundos; arriba se ve si quedó algo sin guardar.</li>
                         </ul>
                     </section>
                 }
@@ -306,13 +322,6 @@
 {
     <Modal Visible Title="@(floorForm.Id == 0 ? "Nueva planta" : "Renombrar planta")" Footer="null" OnCancel="() => CloseFloorForm(null)">
         <FloorForm Floor="floorForm" OnClose="CloseFloorForm" />
-    </Modal>
-}
-
-@if (areaForm is not null)
-{
-    <Modal Visible Title="@("Nuevo salón")" Footer="null" OnCancel="() => CloseAreaForm(null)">
-        <PlanAreaForm Area="areaForm" OnClose="CloseAreaForm" />
     </Modal>
 }
 
@@ -379,19 +388,21 @@
         cursor: move !important;
     }
 
+    /* Pared opaca: donde dos salones se tocan, sus bordes caen uno encima del otro y se ven como una sola pared */
     .fp-area__rect {
         fill: var(--sge-surface) !important;
-        stroke: var(--sge-navy-800) !important;
+        stroke: var(--sge-plan-wall) !important;
         stroke-width: 0.12 !important;
     }
 
-    html[data-theme="dark"] .fp-area__rect {
-        stroke: var(--sge-text-secondary) !important;
+    .fp-area.is-unsaved:not(.is-selected) .fp-area__rect {
+        fill: color-mix(in srgb, var(--ant-warning-color) 10%, var(--sge-surface)) !important;
     }
 
+    /* Color propio del plano: el primario de la paleta se confunde con las paredes */
     .fp-area.is-selected .fp-area__rect {
-        fill: var(--ant-primary-1) !important;
-        stroke: var(--ant-primary-color) !important;
+        fill: color-mix(in srgb, var(--sge-plan-selected) 14%, var(--sge-surface)) !important;
+        stroke: var(--sge-plan-selected) !important;
         stroke-width: 0.16 !important;
     }
 
@@ -424,7 +435,7 @@
 
     .fp-handle {
         fill: var(--sge-surface) !important;
-        stroke: var(--ant-primary-color) !important;
+        stroke: var(--sge-plan-selected) !important;
         stroke-width: 0.06 !important;
     }
 
@@ -432,14 +443,14 @@
     .fp-handle[data-handle="ne"], .fp-handle[data-handle="sw"] { cursor: nesw-resize !important; }
 
     .fp-draft {
-        fill: var(--ant-primary-1) !important;
-        stroke: var(--ant-primary-color) !important;
+        fill: color-mix(in srgb, var(--sge-plan-selected) 14%, var(--sge-surface)) !important;
+        stroke: var(--sge-plan-selected) !important;
         stroke-width: 0.1 !important;
         stroke-dasharray: 0.3 0.2 !important;
     }
 
     .fp-draft__label {
-        fill: var(--ant-primary-color) !important;
+        fill: var(--sge-plan-selected) !important;
         font-weight: 600 !important;
         text-anchor: middle !important;
         dominant-baseline: middle !important;
@@ -479,6 +490,22 @@
     .fp-dot.status-Operativo { background: var(--ant-success-color) !important; }
     .fp-dot.status-Fallas { background: var(--ant-error-color) !important; }
     .fp-dot.status-Mantenimiento { background: var(--ant-warning-color) !important; }
+
+    .fp-save.is-saved {
+        color: var(--ant-success-color) !important;
+    }
+
+    .fp-save.is-dirty {
+        color: var(--ant-warning-color) !important;
+    }
+
+    .fp-save.is-error {
+        color: var(--ant-error-color) !important;
+    }
+
+    .fp-save.is-saving {
+        color: var(--sge-text-secondary) !important;
+    }
 
     .fp-tools {
         position: absolute !important;
@@ -699,6 +726,12 @@
 @code {
     private const string SelectTool = "select";
     private const string DrawTool = "draw";
+    /// <summary>Espera desde el último cambio hasta guardar solo.</summary>
+    private static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(1.5);
+    /// <summary>Si se sigue editando sin parar, igual se guarda cada tanto.</summary>
+    private static readonly TimeSpan MaxSaveDelay = TimeSpan.FromSeconds(8);
+    /// <summary>Si el guardado falló, se reintenta solo después de esta espera.</summary>
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
 
     private List<FloorViewModel> floors = new();
     private List<PlanAreaViewModel> areas = new();
@@ -711,7 +744,6 @@
     private string? editName;
     private decimal? editWidth, editLength;
     private FloorFormViewModel? floorForm;
-    private PlanAreaFormViewModel? areaForm;
     private string tool = SelectTool;
 
     private bool loading = true;
@@ -721,6 +753,56 @@
     /// <summary>Solo el equipo directivo, y solo desde una computadora.</summary>
     private bool canEdit => isDirectivo && editingDevice;
 
+    // ===== Guardado automático =====
+    // El editor cambia los view models al instante y anota qué cambió. Cada tanto se manda todo junto
+    // con SavePlan. Los salones nuevos tienen un Id temporal negativo hasta que se guardan.
+    private readonly HashSet<int> dirtyAreaIds = new();
+    private readonly HashSet<int> deletedAreaIds = new();
+    private readonly HashSet<int> dirtyDesktopIds = new();
+    /// <summary>Salones nuevos que van en el guardado en curso…</summary>
+    private readonly HashSet<int> savingTempIds = new();
+    /// <summary>…y los que se eliminaron mientras tanto (al terminar de guardarse, se borran).</summary>
+    private readonly HashSet<int> deletedWhileSaving = new();
+    /// <summary>Id temporal → Id guardado, por si llega un cambio del navegador con el Id viejo.</summary>
+    private readonly Dictionary<int, int> savedIds = new();
+    /// <summary>Un solo guardado a la vez (el contexto de la base no admite operaciones en paralelo).</summary>
+    private readonly SemaphoreSlim saveLock = new(1, 1);
+    private Timer? saveTimer;
+    private DateTime? dirtySince;
+    private DateTime? lastSaved;
+    private bool saving;
+    private string? saveError;
+    private int nextTempId = -1;
+    private bool focusName;
+    private bool disposed;
+    private IDisposable? navigationRegistration;
+
+    private bool HasChanges => dirtyAreaIds.Count > 0 || deletedAreaIds.Count > 0 || dirtyDesktopIds.Count > 0;
+    private bool IsUnsaved(PlanAreaViewModel area) => area.Id < 0 || dirtyAreaIds.Contains(area.Id);
+
+    private string SaveState => saving ? "saving" : saveError is not null ? "error" : HasChanges ? "dirty" : "saved";
+    private string SaveLabel => SaveState switch
+    {
+        "saving" => "Guardando…",
+        "error" => "Error al guardar · Reintentar",
+        "dirty" => "Cambios sin guardar",
+        _ => "Guardado"
+    };
+    private string? SaveIcon => SaveState switch
+    {
+        "saving" => null,
+        "error" => "warning",
+        "dirty" => "cloud-upload",
+        _ => "check-circle"
+    };
+    private string SaveTooltip => SaveState switch
+    {
+        "saving" => "Guardando los cambios en la base de datos.",
+        "error" => $"{saveError} Se vuelve a intentar solo; tocá para reintentar ahora.",
+        "dirty" => "Los cambios ya se ven en el plano y se guardan solos en unos segundos. Tocá para guardar ahora.",
+        _ => lastSaved is { } at ? $"Todo guardado (último guardado a las {at:HH:mm:ss})." : "No hay cambios sin guardar."
+    };
+
     private ElementReference svgRef;
     private IJSObjectReference? module;
     private IJSObjectReference? plan;
@@ -728,6 +810,7 @@
     /// <summary>Planta y rectángulo que tiene el módulo JS; si cambian, hay que avisarle.</summary>
     private int? shownFloorId;
     private string? shownBounds;
+    private bool? shownUnsaved;
 
     private FloorViewModel? SelectedFloor => floors.FirstOrDefault(f => f.Id == selectedFloorId);
     private PlanAreaViewModel? SelectedArea => areas.FirstOrDefault(a => a.Id == selectedAreaId);
@@ -772,6 +855,9 @@
     {
         if (firstRender)
         {
+            // Antes de ir a otra pantalla de la aplicación se guarda lo pendiente
+            navigationRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChanging);
+
             module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/floorPlan.js");
             dotNetRef = DotNetObjectReference.Create(this);
             plan = await module.InvokeAsync<IJSObjectReference>("create", svgRef, dotNetRef);
@@ -781,6 +867,21 @@
         }
         if (plan is null)
             return;
+
+        // Para que el navegador avise si se cierra la pestaña con cambios sin guardar
+        var unsaved = HasChanges || saving;
+        if (unsaved != shownUnsaved)
+        {
+            shownUnsaved = unsaved;
+            await plan.InvokeVoidAsync("setUnsaved", unsaved);
+        }
+
+        // Salón recién creado: el cursor va a su nombre, para escribirlo directamente
+        if (focusName)
+        {
+            focusName = false;
+            await plan.InvokeVoidAsync("focusField", ".fp-name-input");
+        }
 
         // El módulo usa el rectángulo de los salones para encuadrar (al cambiar de planta) y limitar el zoom
         var bounds = Bounds;
@@ -795,32 +896,34 @@
             refit);
     }
 
+    /// <summary>Lee las plantas y, si no hay nada pendiente de guardar, también los salones y las computadoras.</summary>
     private async Task LoadAll()
     {
         floors = Mapper.Map<List<FloorViewModel>>(await FloorPlanService.GetFloors());
         if (floors.All(f => f.Id != selectedFloorId))
             selectedFloorId = floors.FirstOrDefault()?.Id ?? 0;
-        await LoadAreas();
-        await LoadDesktops();
-    }
 
-    private async Task LoadAreas()
-    {
-        areas = Mapper.Map<List<PlanAreaViewModel>>(await FloorPlanService.GetPlanAreas());
-        var onFloor = FloorAreas.ToList();
-        overlapping = onFloor.Where(a => onFloor.Any(a.Overlaps)).Select(a => a.Id).ToHashSet();
+        if (!HasChanges && !saving)
+        {
+            areas = Mapper.Map<List<PlanAreaViewModel>>(await FloorPlanService.GetPlanAreas());
+            desktops = Mapper.Map<List<PlanDesktopViewModel>>(await FloorPlanService.GetPlanDesktops());
+        }
         if (selectedAreaId is { } id && areas.All(a => a.Id != id))
             SelectArea(null);
+        RecomputeOverlaps();
     }
 
-    private async Task LoadDesktops() =>
-        desktops = Mapper.Map<List<PlanDesktopViewModel>>(await FloorPlanService.GetPlanDesktops());
-
-    private async Task OnFloorChanged(int floorId)
+    private void OnFloorChanged(int floorId)
     {
         selectedFloorId = floorId;
         SelectArea(null);
-        await LoadAreas();
+        RecomputeOverlaps();
+    }
+
+    private void RecomputeOverlaps()
+    {
+        var onFloor = FloorAreas.ToList();
+        overlapping = onFloor.Where(a => onFloor.Any(a.Overlaps)).Select(a => a.Id).ToHashSet();
     }
 
     /// <summary>
@@ -850,12 +953,12 @@
         }
     }
 
-    // ===== Llamados desde el módulo JS =====
+    // ===== Llamados desde el módulo JS (todos cambian solo la memoria: se ven al instante) =====
 
     [JSInvokable]
     public Task OnAreaClicked(int areaId)
     {
-        SelectArea(areaId);
+        SelectArea(FindArea(areaId)?.Id);
         StateHasChanged();
         return Task.CompletedTask;
     }
@@ -877,47 +980,348 @@
     }
 
     [JSInvokable]
-    public async Task<bool> OnAreaMoved(int areaId, decimal x, decimal y)
+    public Task<bool> OnAreaMoved(int areaId, decimal x, decimal y)
     {
-        var ok = await Apply(FloorPlanService.PlaceArea(areaId, selectedFloorId, x, y));
-        if (ok)
-            SelectArea(areaId);
+        if (!editing || FindArea(areaId) is not { IsPlaced: true } area)
+            return Task.FromResult(false);
+
+        area.PlanX = Coordinate(x);
+        area.PlanY = Coordinate(y);
+        SelectArea(area.Id);
+        AreaChanged(area);
         StateHasChanged();
-        return ok;
+        return Task.FromResult(true);
     }
 
     [JSInvokable]
-    public async Task<bool> OnAreaResized(int areaId, decimal x, decimal y, decimal width, decimal length)
+    public Task<bool> OnAreaResized(int areaId, decimal x, decimal y, decimal width, decimal length)
     {
-        var ok = await Apply(FloorPlanService.ReshapeArea(areaId, x, y, width, length), reloadDesktops: true);
-        if (ok)
-            SelectArea(areaId);
+        if (!editing || FindArea(areaId) is not { IsPlaced: true } area || !ValidSize(width) || !ValidSize(length))
+            return Task.FromResult(false);
+
+        area.PlanX = Coordinate(x);
+        area.PlanY = Coordinate(y);
+        area.Width = Math.Round(width, 2);
+        area.Length = Math.Round(length, 2);
+        ResetDesktopsOutside(area);
+        SelectArea(area.Id);
+        AreaChanged(area);
         StateHasChanged();
-        return ok;
+        return Task.FromResult(true);
     }
 
     [JSInvokable]
-    public async Task OnAreaDropped(int areaId, decimal x, decimal y)
+    public Task OnAreaDropped(int areaId, decimal x, decimal y)
     {
-        if (await Apply(FloorPlanService.PlaceArea(areaId, selectedFloorId, x, y)))
-            SelectArea(areaId);
-        StateHasChanged();
-    }
+        if (!editing || SelectedFloor is null || FindArea(areaId) is not { } area)
+            return Task.CompletedTask;
 
-    [JSInvokable]
-    public Task OnAreaDrawn(decimal x, decimal y, decimal width, decimal length)
-    {
-        areaForm = new PlanAreaFormViewModel { FloorId = selectedFloorId, PlanX = x, PlanY = y, Width = width, Length = length };
+        // Un salón cargado sin medidas toma las de por defecto al ubicarlo
+        if (!area.HasDimensions)
+        {
+            area.Width = SGE.Services.FloorPlanService.DefaultWidth;
+            area.Length = SGE.Services.FloorPlanService.DefaultLength;
+        }
+        area.FloorId = selectedFloorId;
+        area.PlanX = Coordinate(x);
+        area.PlanY = Coordinate(y);
+        SelectArea(area.Id);
+        AreaChanged(area);
         StateHasChanged();
         return Task.CompletedTask;
     }
 
     [JSInvokable]
-    public async Task<bool> OnDesktopMoved(int desktopId, decimal x, decimal y)
+    public Task OnAreaDrawn(decimal x, decimal y, decimal width, decimal length)
     {
-        var ok = await Apply(FloorPlanService.PlaceDesktop(desktopId, x, y), reloadDesktops: true);
+        if (editing && SelectedFloor is not null && ValidSize(width) && ValidSize(length))
+        {
+            CreateArea(x, y, width, length);
+            StateHasChanged();
+        }
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task<bool> OnDesktopMoved(int desktopId, decimal x, decimal y)
+    {
+        if (!editing
+            || desktops.FirstOrDefault(d => d.Id == desktopId) is not { } desktop
+            || FindArea(desktop.AreaId) is not { Width: { } width, Length: { } length })
+            return Task.FromResult(false);
+
+        // Siempre adentro de su salón
+        var size = PlanDesktopViewModel.Size;
+        desktop.PlanX = Math.Round(Math.Clamp(x, 0, Math.Max(0, width - size)), 2);
+        desktop.PlanY = Math.Round(Math.Clamp(y, 0, Math.Max(0, length - size)), 2);
+        DesktopChanged(desktop);
         StateHasChanged();
-        return ok;
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Supr (fuera de un campo de texto): eliminar el salón seleccionado, con confirmación.</summary>
+    [JSInvokable]
+    public async Task OnDeleteKey()
+    {
+        if (!editing || SelectedArea is not { } area)
+            return;
+
+        var confirmed = await ModalService.ConfirmAsync(new ConfirmOptions
+        {
+            Title = $"¿Eliminar el salón «{area.Name}»?",
+            Content = "Sus computadoras quedan sin salón.",
+            OkText = "Eliminar",
+            CancelText = "Cancelar",
+            OkButtonProps = new ButtonProps { Danger = true }
+        });
+        if (confirmed && areas.Contains(area))
+        {
+            DeleteArea(area);
+            StateHasChanged();
+        }
+    }
+
+    // ===== Cambios en memoria =====
+
+    /// <summary>Busca un salón también por su Id temporal, si ya se guardó con otro.</summary>
+    private PlanAreaViewModel? FindArea(int areaId)
+    {
+        if (savedIds.TryGetValue(areaId, out var savedId))
+            areaId = savedId;
+        return areas.FirstOrDefault(a => a.Id == areaId);
+    }
+
+    private void AreaChanged(PlanAreaViewModel area)
+    {
+        dirtyAreaIds.Add(area.Id);
+        RecomputeOverlaps();
+        ScheduleSave();
+    }
+
+    private void DesktopChanged(PlanDesktopViewModel desktop)
+    {
+        dirtyDesktopIds.Add(desktop.Id);
+        ScheduleSave();
+    }
+
+    /// <summary>Salón nuevo con un nombre provisorio, seleccionado y con el cursor en su nombre.</summary>
+    private void CreateArea(decimal x, decimal y, decimal width, decimal length)
+    {
+        var area = new PlanAreaViewModel
+        {
+            Id = nextTempId--,
+            Name = NextAreaName(),
+            FloorId = selectedFloorId,
+            PlanX = Coordinate(x),
+            PlanY = Coordinate(y),
+            Width = Math.Round(width, 2),
+            Length = Math.Round(length, 2)
+        };
+        areas.Add(area);
+        SelectArea(area.Id);
+        focusName = true;
+        AreaChanged(area);
+    }
+
+    private string NextAreaName()
+    {
+        var names = areas.Select(a => a.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var number = areas.Count + 1;
+        while (names.Contains($"Salón {number}"))
+            number++;
+        return $"Salón {number}";
+    }
+
+    private void DeleteArea(PlanAreaViewModel area)
+    {
+        areas.Remove(area);
+        dirtyAreaIds.Remove(area.Id);
+        if (area.Id > 0)
+            deletedAreaIds.Add(area.Id);
+        else if (savingTempIds.Contains(area.Id))
+            deletedWhileSaving.Add(area.Id);
+
+        // Sus computadoras quedan sin salón: salen del plano
+        foreach (var desktop in desktops.Where(d => d.AreaId == area.Id).ToList())
+        {
+            desktops.Remove(desktop);
+            dirtyDesktopIds.Remove(desktop.Id);
+        }
+        if (selectedAreaId == area.Id)
+            SelectArea(null);
+        RecomputeOverlaps();
+        ScheduleSave();
+    }
+
+    /// <summary>Las computadoras que quedan fuera del salón después de achicarlo vuelven a la posición automática.</summary>
+    private void ResetDesktopsOutside(PlanAreaViewModel area)
+    {
+        if (area is not { Width: { } width, Length: { } length })
+            return;
+        var size = PlanDesktopViewModel.Size;
+        foreach (var desktop in desktops.Where(d => d.AreaId == area.Id && d.IsPlaced
+                     && (d.PlanX + size > width || d.PlanY + size > length)))
+        {
+            desktop.PlanX = null;
+            desktop.PlanY = null;
+            DesktopChanged(desktop);
+        }
+    }
+
+    // ===== Guardado =====
+
+    /// <summary>Programa el guardado: unos segundos después del último cambio, o ya si hace rato que hay cambios.</summary>
+    private void ScheduleSave()
+    {
+        if (disposed)
+            return;
+        var now = DateTime.UtcNow;
+        dirtySince ??= now;
+        var delay = now - dirtySince.Value >= MaxSaveDelay ? TimeSpan.Zero : SaveDelay;
+        saveTimer ??= new Timer(_ => _ = InvokeAsync(AutoSave));
+        saveTimer.Change(delay, Timeout.InfiniteTimeSpan);
+    }
+
+    private async Task AutoSave()
+    {
+        if (disposed)
+            return;
+        if (!HasChanges)
+        {
+            dirtySince = null;
+            return;
+        }
+        // Con el formulario de planta abierto se espera: no se usa la base desde dos lugares a la vez
+        if (floorForm is not null)
+        {
+            saveTimer?.Change(SaveDelay, Timeout.InfiniteTimeSpan);
+            return;
+        }
+        await FlushAsync();
+        StateHasChanged();
+    }
+
+    private async Task SaveNow()
+    {
+        await FlushAsync();
+    }
+
+    /// <summary>
+    /// Guarda en la base todo lo pendiente. Mientras tanto se puede seguir editando: lo que cambie queda
+    /// para el próximo guardado. Si falla, los cambios siguen pendientes y se reintenta solo.
+    /// </summary>
+    private async Task<bool> FlushAsync(bool render = true)
+    {
+        await saveLock.WaitAsync();
+        try
+        {
+            if (!HasChanges)
+                return true;
+
+            var areaIds = dirtyAreaIds.ToHashSet();
+            var deleted = deletedAreaIds.ToList();
+            var desktopIds = dirtyDesktopIds.ToHashSet();
+            dirtyAreaIds.Clear();
+            deletedAreaIds.Clear();
+            dirtyDesktopIds.Clear();
+            dirtySince = null;
+            savingTempIds.UnionWith(areaIds.Where(id => id < 0));
+
+            var changes = new PlanChangesDto
+            {
+                Areas = areas.Where(a => areaIds.Contains(a.Id)).Select(a => Mapper.Map<PlanAreaChangeDto>(a)).ToList(),
+                DeletedAreaIds = deleted,
+                Desktops = desktops.Where(d => desktopIds.Contains(d.Id)).Select(d => Mapper.Map<PlanDesktopChangeDto>(d)).ToList()
+            };
+
+            saving = true;
+            if (render)
+                StateHasChanged();
+
+            OperationResult result;
+            Dictionary<int, int> created;
+            try
+            {
+                (result, created) = await FloorPlanService.SavePlan(changes);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "No se pudo guardar el plano de la escuela.");
+                (result, created) = (OperationResult.Fail("No se pudieron guardar los cambios del plano."), new());
+            }
+
+            // Los salones nuevos pasan a tener su Id guardado (o se borran si se eliminaron mientras tanto)
+            foreach (var (tempId, savedId) in created)
+            {
+                savedIds[tempId] = savedId;
+                if (deletedWhileSaving.Remove(tempId))
+                    deletedAreaIds.Add(savedId);
+                else
+                    ReplaceAreaId(tempId, savedId);
+            }
+            savingTempIds.Clear();
+            deletedWhileSaving.Clear();
+
+            if (!result.Succeeded)
+            {
+                // Lo que no se guardó vuelve a quedar pendiente (salvo lo que se eliminó mientras tanto)
+                dirtyAreaIds.UnionWith(areaIds.Where(id => areas.Any(a => a.Id == id)));
+                deletedAreaIds.UnionWith(deleted);
+                dirtyDesktopIds.UnionWith(desktopIds.Where(id => desktops.Any(d => d.Id == id)));
+                dirtySince ??= DateTime.UtcNow;
+
+                var firstError = saveError is null;
+                saveError = result.Error ?? "No se pudieron guardar los cambios del plano.";
+                if (firstError && render)
+                    _ = Message.ErrorAsync(saveError);
+                if (!disposed)
+                    saveTimer?.Change(RetryDelay, Timeout.InfiniteTimeSpan);
+                return false;
+            }
+
+            saveError = null;
+            lastSaved = DateTime.Now;
+            // Cambios que llegaron mientras se guardaba
+            if (HasChanges)
+                ScheduleSave();
+            return true;
+        }
+        finally
+        {
+            saving = false;
+            saveLock.Release();
+        }
+    }
+
+    private void ReplaceAreaId(int tempId, int savedId)
+    {
+        if (areas.FirstOrDefault(a => a.Id == tempId) is { } area)
+            area.Id = savedId;
+        if (dirtyAreaIds.Remove(tempId))
+            dirtyAreaIds.Add(savedId);
+        if (overlapping.Remove(tempId))
+            overlapping.Add(savedId);
+        if (selectedAreaId == tempId)
+            selectedAreaId = savedId;
+    }
+
+    /// <summary>Guarda lo pendiente antes de una acción que usa la base directamente; avisa si no se pudo.</summary>
+    private async Task<bool> EnsureSaved()
+    {
+        if (await FlushAsync())
+            return true;
+        await Message.WarningAsync("Primero hay que guardar los cambios del plano. Probá de nuevo en unos segundos.");
+        return false;
+    }
+
+    private async ValueTask OnLocationChanging(LocationChangingContext context)
+    {
+        if (!HasChanges && !saving)
+            return;
+        var saved = false;
+        await InvokeAsync(async () => saved = await FlushAsync());
+        if (!saved)
+            context.PreventNavigation();
     }
 
     // ===== Acciones de la pantalla =====
@@ -934,6 +1338,10 @@
 
     private async Task ToggleEditing()
     {
+        // Al terminar, lo pendiente se guarda antes de salir de la edición
+        if (editing && !await EnsureSaved())
+            return;
+
         editing = !editing && canEdit;
         if (plan is not null)
             editing = await plan.InvokeAsync<bool>("setEditable", editing);
@@ -953,95 +1361,123 @@
             await plan.InvokeVoidAsync(method);
     }
 
-    /// <summary>Salón nuevo de medidas por defecto, pegado a la derecha de los que ya hay.</summary>
+    /// <summary>
+    /// Salón nuevo de medidas por defecto: pegado a la derecha del seleccionado (para cargar varios
+    /// seguidos) o, si ahí se pisa con otro, a la derecha de todos.
+    /// </summary>
     private void NewAreaBesideOthers()
     {
-        var b = Bounds;
-        areaForm = new PlanAreaFormViewModel
+        var width = SGE.Services.FloorPlanService.DefaultWidth;
+        var length = SGE.Services.FloorPlanService.DefaultLength;
+        var bounds = Bounds;
+        var (x, y) = bounds is { } b ? (b.MaxX, b.MinY) : (0m, 0m);
+
+        if (SelectedArea is { IsPlaced: true } selected && selected.FloorId == selectedFloorId)
         {
-            FloorId = selectedFloorId,
-            PlanX = b?.MaxX ?? 0,
-            PlanY = b?.MinY ?? 0,
-            Width = SGE.Services.FloorPlanService.DefaultWidth,
-            Length = SGE.Services.FloorPlanService.DefaultLength
-        };
-    }
-
-    private async Task CloseAreaForm(int? createdId)
-    {
-        areaForm = null;
-        if (plan is not null)
-            await plan.InvokeVoidAsync("clearDraft");
-        if (createdId is not { } id)
-            return;
-
-        await LoadAreas();
-        SelectArea(id);
-        await Message.SuccessAsync("Salón creado.");
-    }
-
-    private async Task SaveName()
-    {
-        if (SelectedArea is not { } area || string.IsNullOrWhiteSpace(editName) || editName.Trim() == area.Name)
-            return;
-        if (await Apply(FloorPlanService.RenameArea(area.Id, editName)))
-            SelectArea(area.Id);
-    }
-
-    private async Task ApplyDimensions()
-    {
-        if (selectedAreaId is not { } areaId)
-            return;
-        if (editWidth is not { } width || editLength is not { } length)
-        {
-            await Message.WarningAsync("Cargá el ancho y el largo del salón.");
-            return;
+            var beside = new PlanAreaViewModel
+            {
+                FloorId = selectedFloorId,
+                PlanX = selected.PlanX + selected.Width,
+                PlanY = selected.PlanY,
+                Width = width,
+                Length = length
+            };
+            if (!FloorAreas.Any(beside.Overlaps))
+                (x, y) = (beside.PlanX!.Value, beside.PlanY!.Value);
         }
-        if (await Apply(FloorPlanService.ReshapeArea(areaId, null, null, width, length), reloadDesktops: true))
-            SelectArea(areaId);
+        CreateArea(x, y, width, length);
     }
 
-    private async Task RotateSelected()
+    private void OnNameChanged(string? value)
     {
-        if (SelectedArea is { Width: { } width, Length: { } length } area
-            && await Apply(FloorPlanService.ReshapeArea(area.Id, null, null, length, width), reloadDesktops: true))
-            SelectArea(area.Id);
+        editName = value;
+        if (SelectedArea is not { } area || string.IsNullOrWhiteSpace(value))
+            return;
+        var name = value.Trim();
+        if (name == area.Name || name.Length > SGE.Services.FloorPlanService.MaxNameLength)
+            return;
+        area.Name = name;
+        AreaChanged(area);
     }
 
-    private async Task UnplaceSelected()
+    /// <summary>Si el campo quedó vacío, vuelve a mostrar el nombre que tiene el salón.</summary>
+    private void RestoreName() => editName = SelectedArea?.Name;
+
+    private void OnWidthChanged(decimal? value)
     {
-        if (selectedAreaId is { } areaId && await Apply(FloorPlanService.UnplaceArea(areaId)))
-            SelectArea(areaId);
+        editWidth = value;
+        ApplyDimensions();
     }
 
-    private async Task DeleteSelected()
+    private void OnLengthChanged(decimal? value)
     {
-        if (selectedAreaId is { } areaId && await Apply(FloorPlanService.DeleteArea(areaId), reloadDesktops: true))
-        {
-            SelectArea(null);
-            await Message.SuccessAsync("Salón eliminado.");
-        }
+        editLength = value;
+        ApplyDimensions();
     }
 
-    private async Task ResetDesktops()
+    /// <summary>Medidas del panel: se aplican apenas están las dos y son válidas.</summary>
+    private void ApplyDimensions()
+    {
+        if (SelectedArea is not { } area || editWidth is not { } width || editLength is not { } length
+            || !ValidSize(width) || !ValidSize(length))
+            return;
+        width = Math.Round(width, 2);
+        length = Math.Round(length, 2);
+        if (area.Width == width && area.Length == length)
+            return;
+
+        area.Width = width;
+        area.Length = length;
+        ResetDesktopsOutside(area);
+        AreaChanged(area);
+    }
+
+    private void RotateSelected()
+    {
+        if (SelectedArea is not { Width: { } width, Length: { } length } area)
+            return;
+        area.Width = length;
+        area.Length = width;
+        ResetDesktopsOutside(area);
+        AreaChanged(area);
+        SelectArea(area.Id);
+    }
+
+    private void UnplaceSelected()
+    {
+        if (SelectedArea is not { } area)
+            return;
+        area.FloorId = null;
+        area.PlanX = null;
+        area.PlanY = null;
+        AreaChanged(area);
+    }
+
+    private void DeleteSelected()
+    {
+        if (SelectedArea is { } area)
+            DeleteArea(area);
+    }
+
+    private void ResetDesktops()
     {
         foreach (var desktop in SelectedDesktops.Where(d => d.IsPlaced))
         {
-            var result = await FloorPlanService.PlaceDesktop(desktop.Id, null, null);
-            if (!result.Succeeded)
-            {
-                await Message.ErrorAsync(result.Error ?? "No se pudo acomodar la computadora.");
-                break;
-            }
+            desktop.PlanX = null;
+            desktop.PlanY = null;
+            DesktopChanged(desktop);
         }
-        await LoadDesktops();
     }
 
-    private void NewFloor() => floorForm = new FloorFormViewModel();
-
-    private void RenameFloor()
+    private async Task NewFloor()
     {
-        if (SelectedFloor is { } floor)
+        if (await EnsureSaved())
+            floorForm = new FloorFormViewModel();
+    }
+
+    private async Task RenameFloor()
+    {
+        if (SelectedFloor is { } floor && await EnsureSaved())
             floorForm = new FloorFormViewModel { Id = floor.Id, Name = floor.Name };
     }
 
@@ -1053,39 +1489,64 @@
 
         await LoadAll();
         // La planta nueva (o renombrada) queda seleccionada
-        await OnFloorChanged(id);
+        OnFloorChanged(id);
     }
 
     private async Task DeleteFloor()
     {
-        if (await Apply(FloorPlanService.DeleteFloor(selectedFloorId)))
-        {
-            SelectArea(null);
-            await LoadAll();
-            await Message.SuccessAsync("Planta eliminada. Sus salones quedaron sin ubicar.");
-        }
-    }
+        if (!await EnsureSaved())
+            return;
 
-    /// <summary>Ejecuta una operación del plano, avisa si falló y recarga lo que haga falta.</summary>
-    private async Task<bool> Apply(Task<OperationResult> operation, bool reloadDesktops = false)
-    {
-        var result = await operation;
+        OperationResult result;
+        await saveLock.WaitAsync();
+        try
+        {
+            result = await FloorPlanService.DeleteFloor(selectedFloorId);
+        }
+        finally
+        {
+            saveLock.Release();
+        }
         if (!result.Succeeded)
         {
-            await Message.ErrorAsync(result.Error ?? "No se pudo guardar el cambio.");
-            return false;
+            await Message.ErrorAsync(result.Error ?? "No se pudo eliminar la planta.");
+            return;
         }
-        await LoadAreas();
-        if (reloadDesktops)
-            await LoadDesktops();
-        return true;
+        SelectArea(null);
+        await LoadAll();
+        _ = Message.SuccessAsync("Planta eliminada. Sus salones quedaron sin ubicar.");
     }
+
+    private static bool ValidSize(decimal meters) =>
+        meters >= SGE.Services.FloorPlanService.MinAreaMeters && meters <= SGE.Services.FloorPlanService.MaxAreaMeters;
+
+    /// <summary>Posición dentro del rango permitido, redondeada a centímetros.</summary>
+    private static decimal Coordinate(decimal value) =>
+        Math.Round(Math.Clamp(value, -SGE.Services.FloorPlanService.MaxCoordinate, SGE.Services.FloorPlanService.MaxCoordinate), 2);
 
     /// <summary>Números para el SVG: siempre con punto decimal, sin importar la cultura (es-AR usa coma).</summary>
     private static string F(decimal? value) => (value ?? 0).ToString("0.###", CultureInfo.InvariantCulture);
 
     public async ValueTask DisposeAsync()
     {
+        disposed = true;
+        navigationRegistration?.Dispose();
+        if (saveTimer is not null)
+            await saveTimer.DisposeAsync();
+
+        // Último intento con lo que haya quedado pendiente (por ejemplo, si se cerró la pestaña)
+        if (HasChanges)
+        {
+            try
+            {
+                await FlushAsync(render: false);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "No se pudieron guardar los últimos cambios del plano al cerrar la pantalla.");
+            }
+        }
+
         try
         {
             if (plan is not null)
