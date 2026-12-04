@@ -1,78 +1,114 @@
-﻿@using AntDesign
-@inject IJSRuntime JS
+﻿@using SGE.Data.ViewModels
 
-@using SGE.Data.ViewModels
-
-<div>
-    <div class="contribuciones">
-        <div class="meses">
-            <div class="mes-label"></div> <!-- Espacio para las etiquetas de los días de la semana -->
-            @foreach (var mes in Meses)
+@* Asistencias del último año, una celda por día (semanas en columnas, de lunes a domingo).
+   El color indica cuántos registros (entradas + salidas) hubo ese día. *@
+<div class="att">
+    <div class="att__calendar">
+        <div class="att__grid">
+            @foreach (var (column, label) in monthLabels)
             {
-                <div class="mes" style="grid-column: span 4;">@mes</div> <!-- Ajuste para que cada mes ocupe 4 columnas -->
+                <span class="att__month" style="grid-column: @(column + 2) / span 4 !important;">@label</span>
+            }
+            @for (int row = 0; row < 7; row++)
+            {
+                <span class="att__weekday" style="grid-row: @(row + 2) !important;">@(row is 0 or 2 or 4 ? WeekDays[row] : "")</span>
+            }
+            @for (int week = 0; week < Weeks; week++)
+            {
+                @for (int row = 0; row < 7; row++)
+                {
+                    var date = start.AddDays(week * 7 + row);
+                    if (date > today)
+                        continue;
+
+                    var day = byDate.GetValueOrDefault(date);
+                    var level = day is null ? 0 : Math.Min(day.Entries + day.Exits, 4);
+                    <span class="att__day level-@level @(date == today ? "is-today" : null)"
+                          style="grid-column: @(week + 2) !important; grid-row: @(row + 2) !important;"
+                          title="@Describe(date, day)"></span>
+                }
             }
         </div>
-        @for (int i = 0; i < 7; i++)
-        {
-            <div class="semana">
-                <div class="semana-label">@Semanas[i]</div>
-                @for (int j = 0; j < 52; j++)
-                {
-                    var asistencia = Asistencias.FirstOrDefault(a => a.Date.DayOfWeek == (DayOfWeek)i && GetWeekOfYear(a.Date) == j + 1);
-                    if (asistencia != null)
-                    {
-                        // Calculamos la intensidad basándonos en el número de entradas y salidas
-                        var entradas = asistencia.Entries;
-                        var salidas = asistencia.Exits;
-                        var intensidad = Math.Min(entradas + salidas, 4);
-
-                        <div class="contribucion" style="background-color: @GetColor(intensidad)" @onclick="() => MostrarDetalles(asistencia)">
-                            <span class="tooltip">@asistencia.Date.ToString("dd/MM/yyyy")<br />Entradas: @entradas<br />Salidas: @salidas</span>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="contribucion" style="background-color: #ebedf0"></div>
-                    }
-                }
-            </div>
-        }
+        <div class="att__legend">
+            <span>Menos</span>
+            @for (int level = 0; level <= 4; level++)
+            {
+                <span class="att__day level-@level"></span>
+            }
+            <span>Más</span>
+        </div>
     </div>
+
+    <dl class="att__summary">
+        <div>
+            <dt>Días con registros</dt>
+            <dd>@byDate.Count</dd>
+        </div>
+        <div>
+            <dt>Entradas</dt>
+            <dd>@byDate.Values.Sum(d => d.Entries)</dd>
+        </div>
+        <div>
+            <dt>Salidas</dt>
+            <dd>@byDate.Values.Sum(d => d.Exits)</dd>
+        </div>
+        <p class="att__note">Datos de ejemplo: todavía no se leen las asistencias registradas.</p>
+    </dl>
 </div>
 
 @code {
-    private List<string> Meses = new List<string> { "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic" };
-    private List<string> Semanas = new List<string> { "Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb" };
+    /// <summary>Semanas que se muestran: un año, terminando en la semana actual.</summary>
+    private const int Weeks = 53;
+
+    private static readonly string[] WeekDays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+    private static readonly string[] Months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
     // Datos de ejemplo hasta que la asistencia se lea de un servicio
-    private List<AttendanceDayViewModel> Asistencias = new List<AttendanceDayViewModel>
-    {
-        new AttendanceDayViewModel { Date = DateTime.Now.AddDays(-1), Entries = 2, Exits = 1 },
-        new AttendanceDayViewModel { Date = DateTime.Now.AddDays(-2), Entries = 1, Exits = 1 },
-        // Agrega más datos aquí
-    };
+    private readonly List<AttendanceDayViewModel> attendance =
+    [
+        new() { Date = DateTime.Today.AddDays(-1), Entries = 2, Exits = 1 },
+        new() { Date = DateTime.Today.AddDays(-2), Entries = 1, Exits = 1 },
+    ];
 
-    private string GetColor(int intensidad)
+    private DateTime today;
+    private DateTime start;
+    private Dictionary<DateTime, AttendanceDayViewModel> byDate = new();
+    private List<(int Column, string Label)> monthLabels = new();
+
+    protected override void OnInitialized()
     {
-        return intensidad switch
+        today = DateTime.Today;
+        // Lunes de la semana actual y, desde ahí, 52 semanas para atrás
+        var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        start = monday.AddDays(-7 * (Weeks - 1));
+
+        byDate = attendance
+            .Where(a => a.Date.Date >= start && a.Date.Date <= today)
+            .GroupBy(a => a.Date.Date)
+            .ToDictionary(g => g.Key, g => new AttendanceDayViewModel
+            {
+                Date = g.Key,
+                Entries = g.Sum(a => a.Entries),
+                Exits = g.Sum(a => a.Exits)
+            });
+
+        // Cada mes se rotula en la primera semana que empieza en él (si queda lugar antes del siguiente)
+        monthLabels.Clear();
+        var lastColumn = -4;
+        for (int week = 0; week < Weeks; week++)
         {
-            1 => "#ebedf0",
-            2 => "#c6e48b",
-            3 => "#7bc96f",
-            4 => "#239a3b",
-            _ => "#196127",
-        };
+            var first = start.AddDays(week * 7);
+            var isNewMonth = week == 0 ? first.Day <= 7 : first.Month != first.AddDays(-7).Month;
+            if (isNewMonth && week - lastColumn >= 3)
+            {
+                monthLabels.Add((week, Months[first.Month - 1]));
+                lastColumn = week;
+            }
+        }
     }
 
-    private async Task MostrarDetalles(AttendanceDayViewModel asistencia)
-    {
-        await JS.InvokeVoidAsync("alert", $"Fecha: {asistencia.Date}\nEntradas: {asistencia.Entries}\nSalidas: {asistencia.Exits}");
-    }
-
-    private int GetWeekOfYear(DateTime date)
-    {
-        var dfi = System.Globalization.DateTimeFormatInfo.CurrentInfo;
-        var calendar = dfi.Calendar;
-        return calendar.GetWeekOfYear(date, dfi.CalendarWeekRule, dfi.FirstDayOfWeek);
-    }
+    private static string Describe(DateTime date, AttendanceDayViewModel? day) =>
+        day is null
+            ? $"{date:dd/MM/yyyy}: sin registros"
+            : $"{date:dd/MM/yyyy}: {day.Entries} entrada(s), {day.Exits} salida(s)";
 }

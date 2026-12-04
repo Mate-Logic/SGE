@@ -1,81 +1,102 @@
-﻿.contribuciones {
-	display: grid;
-	grid-template-columns: auto repeat(52, 16px); /* Espacio para etiquetas de días + 52 semanas */
-	grid-template-rows: auto repeat(7, 16px); /* Espacio para etiquetas de meses + 7 días */
-	grid-gap: 5px;
-	margin-top: 20px;
-	overflow-x: auto; /* Permite desplazamiento horizontal si es necesario */
+﻿/* Calendario de asistencias de la portada. Los colores salen del tema (claro u oscuro). */
+
+.att {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+    gap: 16px 32px !important;
 }
 
-.meses {
-	display: contents; /* Permite que los elementos hijos se comporten como si fueran hijos directos del grid */
+.att__calendar {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
 }
 
-.mes-label {
-	grid-column: 1 / 2; /* Espacio para las etiquetas de los días de la semana */
-	grid-row: 1 / 2; /* Espacio para las etiquetas de los días de la semana */
+.att__grid {
+    display: grid !important;
+    grid-template-columns: 28px repeat(53, 12px) !important;
+    grid-template-rows: 14px repeat(7, 12px) !important;
+    gap: 3px !important;
 }
 
-.mes {
-	text-align: center;
-	font-size: 10px;
-	width: 100%;
-	grid-column: span 4; /* Ajuste para que cada mes ocupe 4 columnas */
-	grid-row: 1 / 2; /* Coloca los meses en la primera fila */
+.att__month {
+    grid-row: 1 !important;
+    font-size: 11px !important;
+    line-height: 14px !important;
+    white-space: nowrap !important;
+    color: var(--sge-text-secondary) !important;
 }
 
-.semanas {
-	display: contents; /* Permite que los elementos hijos se comporten como si fueran hijos directos del grid */
+.att__weekday {
+    grid-column: 1 !important;
+    font-size: 10px !important;
+    line-height: 12px !important;
+    color: var(--sge-text-secondary) !important;
 }
 
-.semana {
-	display: contents; /* Permite que los elementos hijos se comporten como si fueran hijos directos del grid */
+.att__day {
+    display: block !important;
+    width: 12px !important;
+    height: 12px !important;
+    border-radius: 2px !important;
+    background: var(--sge-border) !important;
 }
 
-.semana-label {
-	text-align: center;
-	font-size: 10px;
-	margin-bottom: 5px;
-	grid-column: 1 / 2; /* Coloca las etiquetas de los días en la primera columna */
+.att__day.level-1 { background: color-mix(in srgb, var(--ant-success-color) 35%, var(--sge-border)) !important; }
+.att__day.level-2 { background: color-mix(in srgb, var(--ant-success-color) 60%, var(--sge-border)) !important; }
+.att__day.level-3 { background: color-mix(in srgb, var(--ant-success-color) 80%, var(--sge-border)) !important; }
+.att__day.level-4 { background: var(--ant-success-color) !important; }
+
+.att__day.is-today {
+    outline: 1px solid var(--sge-text-secondary) !important;
+    outline-offset: 1px !important;
 }
 
-.contribucion {
-	width: 16px;
-	height: 16px;
-	border: 1px solid #dcdcdc;
-	position: relative;
-	cursor: pointer;
+.att__legend {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 3px !important;
+    font-size: 11px !important;
+    color: var(--sge-text-secondary) !important;
 }
 
-	.contribucion:hover .tooltip {
-		visibility: visible;
-		opacity: 1;
-	}
-
-.tooltip {
-	visibility: hidden;
-	width: 120px;
-	background-color: black;
-	color: #fff;
-	text-align: center;
-	border-radius: 6px;
-	padding: 5px;
-	position: absolute;
-	z-index: 1;
-	bottom: 125%; /* Posición de la tooltip */
-	left: 50%;
-	margin-left: -60px;
-	opacity: 0;
-	transition: opacity 0.3s;
+.att__legend > span:first-child {
+    margin-right: 4px !important;
 }
 
-	.tooltip::after {
-		content: "";
-		position: absolute;
-		top: 100%; /* En la parte inferior de la tooltip */
-		left: 50%;
-		margin-left: -5px;
-		border-width: 5px;
-		border-style: solid;
-		border-color: black transparent transparent transparent;
-	}
+.att__legend > span:last-child {
+    margin-left: 4px !important;
+}
+
+.att__summary {
+    flex: 1 1 200px !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, max-content) !important;
+    gap: 12px 40px !important;
+    margin: 0 !important;
+}
+
+.att__summary dt {
+    font-size: 12px !important;
+    color: var(--sge-text-secondary) !important;
+}
+
+.att__summary dd {
+    margin: 2px 0 0 !important;
+    font-size: 22px !important;
+    font-weight: 600 !important;
+    color: var(--sge-text) !important;
+}
+
+.att__note {
+    grid-column: 1 / -1 !important;
+    margin: 0 !important;
+    font-size: 12px !important;
+    color: var(--sge-text-secondary) !important;
+}
