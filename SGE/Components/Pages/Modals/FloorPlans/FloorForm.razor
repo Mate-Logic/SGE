@@ -1,0 +1,72 @@
+@using SGE.Data.ViewModels
+@using SGE.Services
+@inject IFloorPlanService FloorPlanService
+@inject IMessageService Message
+@inject IMapper Mapper
+
+@* Alta o edición de una planta del edificio (lienzo del plano). *@
+<Form Model="@Floor" OnFinish="OnFinish" Layout="FormLayout.Vertical">
+    <FormItem Label="Nombre" Help="Por ejemplo, «Planta baja» o «Primer piso».">
+        <Input @bind-Value="@Floor.Name" MaxLength="100" />
+    </FormItem>
+    <div class="fp-form-row">
+        <FormItem Label="Ancho (m)">
+            <AntDesign.InputNumber TValue="decimal" @bind-Value="@Floor.Width" Min="1m" Max="1000m" Step="1m" Style="width: 100%;" />
+        </FormItem>
+        <FormItem Label="Largo (m)">
+            <AntDesign.InputNumber TValue="decimal" @bind-Value="@Floor.Length" Min="1m" Max="1000m" Step="1m" Style="width: 100%;" />
+        </FormItem>
+        <FormItem Label="Orden" Help="Las de menor orden van primero.">
+            <AntDesign.InputNumber TValue="int" @bind-Value="@Floor.Order" Min="0" Max="999" Style="width: 100%;" />
+        </FormItem>
+    </div>
+    <div class="fp-form-actions">
+        <Button OnClick="() => OnClose.InvokeAsync(false)">Cancelar</Button>
+        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="saving">Guardar</Button>
+    </div>
+</Form>
+
+<style>
+    .fp-form-row {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 0 12px !important;
+    }
+
+    .fp-form-actions {
+        display: flex !important;
+        justify-content: flex-end !important;
+        gap: 8px !important;
+    }
+
+    @@media (max-width: 600px) {
+        .fp-form-row {
+            grid-template-columns: minmax(0, 1fr) !important;
+        }
+    }
+</style>
+
+@code {
+    /// <summary>Planta a guardar (Id 0: nueva).</summary>
+    [Parameter, EditorRequired] public FloorFormViewModel Floor { get; set; } = new();
+
+    /// <summary>Se llama con true si se guardó.</summary>
+    [Parameter] public EventCallback<bool> OnClose { get; set; }
+
+    private bool saving;
+
+    private async Task OnFinish()
+    {
+        saving = true;
+        var result = await FloorPlanService.SaveFloor(Mapper.Map<FloorFormDto>(Floor));
+        saving = false;
+
+        if (!result.Succeeded)
+        {
+            await Message.ErrorAsync(result.Error ?? "No se pudo guardar la planta.");
+            return;
+        }
+        await Message.SuccessAsync("Planta guardada.");
+        await OnClose.InvokeAsync(true);
+    }
+}

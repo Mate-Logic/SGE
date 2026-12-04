@@ -48,6 +48,22 @@ namespace SGE.Data.Models.SchoolArea
         public decimal? Length { get; set; }
 
         /// <summary>
+        /// Planta del plano donde está el salón. Null: todavía no se ubicó en el plano.
+        /// Solo se puede ubicar si tiene ancho y largo.
+        /// </summary>
+        public int? FloorId { get; set; }
+
+        public Floor? Floor { get; set; }
+
+        /// <summary>Posición en la planta: metros desde el borde izquierdo hasta la esquina del salón.</summary>
+        [Precision(6, 2)]
+        public decimal? PlanX { get; set; }
+
+        /// <summary>Posición en la planta: metros desde el borde superior hasta la esquina del salón.</summary>
+        [Precision(6, 2)]
+        public decimal? PlanY { get; set; }
+
+        /// <summary>
         /// Representa la categoría del área.
         /// </summary>
         public AreaCategory? Category  { get; set; }

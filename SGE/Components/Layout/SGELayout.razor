@@ -165,6 +165,14 @@
                     </MenuItem>
                 </Authorized>
             </AuthorizeView>
+            <AuthorizeView Roles="@AppRoles.Personal">
+                <Authorized>
+                    <MenuItem Key="14" RouterLink="/SGE/Planos" RouterMatch="NavLinkMatch.Prefix">
+                        <Icon Type="environment" Theme="IconThemeType.Outline" />
+                        <span>Plano de la escuela</span>
+                    </MenuItem>
+                </Authorized>
+            </AuthorizeView>
             <AuthorizeView Roles="@AppRoles.Ematp">
                 <Authorized>
                     <SubMenu Key="sub1"
@@ -271,6 +279,7 @@
         ("/", NavLinkMatch.All, "1", null),
         ("/SGE/Prestamos", NavLinkMatch.Prefix, "2", null),
         ("/SGE/Mis_Peticiones", NavLinkMatch.Prefix, "3", null),
+        ("/SGE/Planos", NavLinkMatch.Prefix, "14", null),
         ("/SGE/EMATP/Computadoras", NavLinkMatch.Prefix, "4", "sub1"),
         ("/SGE/EMATP/GestionOrdenadores", NavLinkMatch.Prefix, "4", "sub1"),
         ("/SGE/EMATP/GestionSolicitudes", NavLinkMatch.Prefix, "5", "sub1"),

@@ -81,7 +81,11 @@ namespace SGE.Services
                 if (await GetOrCreateCategory(newArea.Category) is { } category)
                     area.Category = category;
 
+                await KeepInsideFloor(area);
                 await _context.SaveChangesAsync();
+
+                if (area.Width is { } width && area.Length is { } length)
+                    await FloorPlanService.ResetDesktopsOutside(_context, area.Id, width, length);
             }
             catch (DbUpdateException ex)
             {
@@ -115,6 +119,34 @@ namespace SGE.Services
             return await _context.Areas.AsNoTracking()
                 .ProjectToType<AreaDto>(_mapper.Config)
                 .ToListAsync();
+        }
+
+        /// <summary>
+        /// Después de cambiar las medidas, el salón tiene que seguir entrando en su planta del plano:
+        /// si se sale por el borde se corre hacia adentro, y si ya no entra (o se borraron las medidas)
+        /// queda sin ubicar.
+        /// </summary>
+        private async Task KeepInsideFloor(Area area)
+        {
+            if (area.FloorId is not { } floorId)
+                return;
+
+            var floor = await _context.Floors.AsNoTracking()
+                .Where(f => f.Id == floorId)
+                .Select(f => new { f.Width, f.Length })
+                .SingleOrDefaultAsync();
+
+            if (floor is null || area.Width is not { } width || area.Length is not { } length
+                || width > floor.Width || length > floor.Length)
+            {
+                area.FloorId = null;
+                area.PlanX = null;
+                area.PlanY = null;
+                return;
+            }
+
+            area.PlanX = Math.Clamp(area.PlanX ?? 0, 0, floor.Width - width);
+            area.PlanY = Math.Clamp(area.PlanY ?? 0, 0, floor.Length - length);
         }
 
         /// <summary>

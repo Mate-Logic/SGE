@@ -94,7 +94,14 @@ namespace SGE.Services
                 switch (computer)
                 {
                     case Desktop desktop:
+                        var previousLocation = desktop.LocationId;
                         _mapper.Map(newpc, desktop);
+                        // En otro salón, la posición del plano vieja no sirve: vuelve a la automática
+                        if (desktop.LocationId != previousLocation)
+                        {
+                            desktop.PlanX = null;
+                            desktop.PlanY = null;
+                        }
                         break;
                     case Netbook netbook:
                         _mapper.Map(newpc, netbook);
