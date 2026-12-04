@@ -81,7 +81,7 @@ namespace SGE.Services
                 if (await GetOrCreateCategory(newArea.Category) is { } category)
                     area.Category = category;
 
-                await KeepInsideFloor(area);
+                KeepDrawable(area);
                 await _context.SaveChangesAsync();
 
                 if (area.Width is { } width && area.Length is { } length)
@@ -122,31 +122,15 @@ namespace SGE.Services
         }
 
         /// <summary>
-        /// Después de cambiar las medidas, el salón tiene que seguir entrando en su planta del plano:
-        /// si se sale por el borde se corre hacia adentro, y si ya no entra (o se borraron las medidas)
-        /// queda sin ubicar.
+        /// Sin medidas el salón no se puede dibujar: si se borran, queda sin ubicar en el plano.
         /// </summary>
-        private async Task KeepInsideFloor(Area area)
+        private static void KeepDrawable(Area area)
         {
-            if (area.FloorId is not { } floorId)
+            if (area.Width is not null && area.Length is not null)
                 return;
-
-            var floor = await _context.Floors.AsNoTracking()
-                .Where(f => f.Id == floorId)
-                .Select(f => new { f.Width, f.Length })
-                .SingleOrDefaultAsync();
-
-            if (floor is null || area.Width is not { } width || area.Length is not { } length
-                || width > floor.Width || length > floor.Length)
-            {
-                area.FloorId = null;
-                area.PlanX = null;
-                area.PlanY = null;
-                return;
-            }
-
-            area.PlanX = Math.Clamp(area.PlanX ?? 0, 0, floor.Width - width);
-            area.PlanY = Math.Clamp(area.PlanY ?? 0, 0, floor.Length - length);
+            area.FloorId = null;
+            area.PlanX = null;
+            area.PlanY = null;
         }
 
         /// <summary>

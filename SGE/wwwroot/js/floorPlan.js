@@ -1,14 +1,20 @@
-// Plano del edificio (pantalla /SGE/Planos).
+// Editor del plano de la escuela (pantalla /SGE/Planos).
 // Blazor dibuja el SVG en metros (un metro = una unidad). Este módulo maneja en el navegador lo que tiene
-// que ser fluido: zoom, desplazamiento, pellizco en pantallas táctiles y arrastre de salones y computadoras.
-// Mientras se arrastra no se habla con el servidor: solo se avisa a .NET al soltar, y si .NET rechaza el
-// cambio, el elemento vuelve a donde estaba.
+// que ser fluido: zoom, desplazamiento, pellizco táctil y, al editar, mover, redimensionar y dibujar salones
+// y mover computadoras. Mientras se arrastra no se habla con el servidor: se avisa a .NET al soltar y, si
+// rechaza el cambio, todo vuelve a como estaba.
+//
+// Las plantas no tienen medidas: el plano crece con los salones. Al mover, dibujar o redimensionar, los bordes
+// se pegan a los de los salones vecinos (para formar el edificio) y, si no hay ninguno cerca, a la grilla.
 
-const AREA_SNAP = 0.25;      // los salones se ajustan a cuartos de metro
-const DESKTOP_SNAP = 0.05;   // las computadoras, a 5 cm
+const GRID = 0.25;           // grilla de los salones: cuartos de metro
+const DESKTOP_GRID = 0.05;   // las computadoras se acomodan cada 5 cm
 const DESKTOP_SIZE = 0.6;    // igual que PlanDesktopViewModel.Size
+const MIN_SIZE = 0.5;        // salón más chico posible (igual que FloorPlanService.MinAreaMeters)
+const SNAP_PIXELS = 10;      // distancia en pantalla a la que un borde se pega al de un salón vecino
 const CLICK_TOLERANCE = 4;   // píxeles que se puede mover el puntero y que siga siendo un clic
-const FLOOR_MARGIN = 1;      // metros de aire alrededor de la planta al encuadrarla
+const FIT_MARGIN = 2;        // metros de aire alrededor de los salones al encuadrar
+const EMPTY_VIEW = { x: -2, y: -2, w: 24, h: 14 };
 
 /** Si este dispositivo sirve para editar: mouse (o similar) y pantalla grande. En celulares y tablets, solo se mira. */
 export function isEditingDevice() {
@@ -16,16 +22,17 @@ export function isEditingDevice() {
 }
 
 export function create(svg, dotNet) {
-    return new FloorPlanView(svg, dotNet);
+    return new FloorPlanEditor(svg, dotNet);
 }
 
-class FloorPlanView {
+class FloorPlanEditor {
     constructor(svg, dotNet) {
         this.svg = svg;
         this.dotNet = dotNet;
         this.editable = false;
-        this.floor = { w: 10, l: 10 };
-        this.view = { x: 0, y: 0, w: 10, h: 10 };
+        this.tool = "select";
+        this.bounds = null;
+        this.view = { ...EMPTY_VIEW };
         this.pointers = new Map();
         this.drag = null;
         this.pinch = null;
@@ -37,6 +44,8 @@ class FloorPlanView {
         this.listen(svg, "pointerup", (e) => this.onPointerUp(e));
         this.listen(svg, "pointercancel", (e) => this.onPointerCancel(e));
         this.listen(svg, "wheel", (e) => this.onWheel(e), { passive: false });
+        this.listen(svg, "contextmenu", (e) => { if (this.editable) e.preventDefault(); });
+        this.listen(document, "keydown", (e) => { if (e.key === "Escape") this.cancelDrag(); });
         // Salones sin ubicar: se arrastran desde la lista del panel (elementos con data-plan-area)
         this.listen(document, "dragstart", (e) => this.onListDragStart(e));
         this.listen(document, "dragend", () => { this.listItem = null; });
@@ -48,11 +57,10 @@ class FloorPlanView {
 
     // ===== API para .NET =====
 
-    /** Planta que se muestra (en metros). Encuadra la vista si cambió. */
-    setFloor(width, length) {
-        const changed = width !== this.floor.w || length !== this.floor.l;
-        this.floor = { w: width, l: length };
-        if (changed) this.fit();
+    /** Rectángulo que ocupan los salones de la planta (null si no hay). Con refit, encuadra la vista. */
+    setBounds(bounds, refit) {
+        this.bounds = bounds;
+        if (refit) this.fit();
     }
 
     setEditable(editable) {
@@ -61,13 +69,22 @@ class FloorPlanView {
         return this.editable;
     }
 
+    /** "select": mover salones y la vista. "draw": arrastrar dibuja un salón nuevo. */
+    setTool(tool) {
+        this.tool = tool === "draw" ? "draw" : "select";
+        this.cancelDrag();
+    }
+
+    /** Borra el rectángulo del salón dibujado (cuando .NET lo creó o se canceló). */
+    clearDraft() {
+        this.draftLayer()?.replaceChildren();
+    }
+
     fit() {
-        this.view = {
-            x: -FLOOR_MARGIN,
-            y: -FLOOR_MARGIN,
-            w: this.floor.w + FLOOR_MARGIN * 2,
-            h: this.floor.l + FLOOR_MARGIN * 2
-        };
+        const b = this.bounds;
+        this.view = b
+            ? { x: b.minX - FIT_MARGIN, y: b.minY - FIT_MARGIN, w: b.maxX - b.minX + FIT_MARGIN * 2, h: b.maxY - b.minY + FIT_MARGIN * 2 }
+            : { ...EMPTY_VIEW };
         this.apply();
     }
 
@@ -93,9 +110,10 @@ class FloorPlanView {
 
     /** Zoom manteniendo fijo el punto p (en metros). factor > 1 acerca. */
     zoomAt(p, factor) {
-        const maxSize = Math.max(this.floor.w, this.floor.l) * 4 + FLOOR_MARGIN * 2;
-        const minSize = 2;
-        const newW = Math.min(Math.max(this.view.w / factor, minSize), maxSize);
+        const b = this.bounds;
+        const extent = b ? Math.max(b.maxX - b.minX, b.maxY - b.minY) : 0;
+        const maxSize = Math.max(extent * 4, 80);
+        const newW = Math.min(Math.max(this.view.w / factor, 2), maxSize);
         const real = this.view.w / newW;
         this.view = {
             x: p.x - (p.x - this.view.x) / real,
@@ -119,10 +137,46 @@ class FloorPlanView {
         return this.svg.getScreenCTM()?.a || 1;
     }
 
-    // ===== Puntero: clic, desplazamiento, arrastre y pellizco =====
+    draftLayer() {
+        return this.svg.querySelector(".fp-draft-layer");
+    }
+
+    // ===== Pegado a la grilla y a los salones vecinos =====
+
+    /** Bordes de los demás salones de la planta: verticales (xs) y horizontales (ys). */
+    edges(excludeId) {
+        const xs = [], ys = [];
+        for (const el of this.svg.querySelectorAll("[data-area-id]")) {
+            if (+el.dataset.areaId === excludeId) continue;
+            const r = rectOf(el);
+            xs.push(r.x, r.x + r.w);
+            ys.push(r.y, r.y + r.l);
+        }
+        return { xs, ys };
+    }
+
+    /** Un borde suelto: al de un vecino si está cerca, si no a la grilla. */
+    snapLine(value, lines) {
+        const near = nearest(value, lines, SNAP_PIXELS / this.scale());
+        return near ?? snap(value, GRID);
+    }
+
+    /** Un rectángulo que se mueve entero: se corre para que alguno de sus bordes toque el de un vecino. */
+    snapRect(x, y, w, l, edges) {
+        const tolerance = SNAP_PIXELS / this.scale();
+        const dx = bestShift([x, x + w], edges.xs, tolerance);
+        const dy = bestShift([y, y + l], edges.ys, tolerance);
+        return {
+            x: dx === null ? snap(x, GRID) : round(x + dx),
+            y: dy === null ? snap(y, GRID) : round(y + dy)
+        };
+    }
+
+    // ===== Puntero =====
 
     onPointerDown(e) {
-        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const isMouse = e.pointerType === "mouse";
+        if (isMouse && e.button !== 0 && e.button !== 1) return;
         this.svg.setPointerCapture(e.pointerId);
         this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -135,23 +189,34 @@ class FloorPlanView {
         }
         if (this.pointers.size > 2) return;
 
+        const handle = e.target.closest("[data-handle]");
         const desktop = e.target.closest("[data-pc-id]");
         const area = e.target.closest("[data-area-id]");
-        const base = { startX: e.clientX, startY: e.clientY, start: this.toPlan(e.clientX, e.clientY), moved: false };
+        const start = this.toPlan(e.clientX, e.clientY);
+        const base = { startX: e.clientX, startY: e.clientY, start, moved: false };
+        const middle = isMouse && e.button === 1;
 
-        if (this.editable && desktop && area) {
+        if (!this.editable || middle) {
+            // Mirar (o botón del medio): desplazar la vista; si no se mueve, es un clic
+            this.drag = { ...base, kind: "pan", view: { ...this.view }, desktop: middle ? null : desktop, area: middle ? null : area };
+        } else if (this.tool === "draw") {
+            const edges = this.edges(-1);
+            const p = { x: this.snapLine(start.x, edges.xs), y: this.snapLine(start.y, edges.ys) };
+            this.drag = { ...base, kind: "draw", edges, anchor: p, rect: { x: p.x, y: p.y, w: 0, l: 0 } };
+        } else if (handle && area) {
+            this.drag = {
+                ...base, kind: "resize", el: area, id: +area.dataset.areaId, corner: handle.dataset.handle,
+                origin: rectOf(area), edges: this.edges(+area.dataset.areaId)
+            };
+        } else if (desktop && area) {
             this.drag = {
                 ...base, kind: "desktop", el: desktop, id: +desktop.dataset.pcId, origin: readTranslate(desktop),
-                maxX: +area.dataset.w - DESKTOP_SIZE, maxY: +area.dataset.l - DESKTOP_SIZE, snap: DESKTOP_SNAP
+                maxX: +area.dataset.w - DESKTOP_SIZE, maxY: +area.dataset.l - DESKTOP_SIZE
             };
-        } else if (this.editable && area) {
-            this.drag = {
-                ...base, kind: "area", el: area, id: +area.dataset.areaId, origin: readTranslate(area),
-                maxX: this.floor.w - +area.dataset.w, maxY: this.floor.l - +area.dataset.l, snap: AREA_SNAP
-            };
+        } else if (area) {
+            this.drag = { ...base, kind: "area", el: area, id: +area.dataset.areaId, origin: rectOf(area), edges: this.edges(+area.dataset.areaId) };
         } else {
-            // Sin edición (o sobre el fondo) se desplaza la vista; si no se mueve, es un clic
-            this.drag = { ...base, kind: "pan", view: { ...this.view }, desktop, area };
+            this.drag = { ...base, kind: "pan", view: { ...this.view } };
         }
     }
 
@@ -164,7 +229,6 @@ class FloorPlanView {
             const dist = Math.hypot(a.x - b.x, a.y - b.y);
             const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
             const k = this.scale();
-            // Mover con los dos dedos y después acercar o alejar alrededor del punto medio
             this.view.x -= (mid.x - this.pinch.mid.x) / k;
             this.view.y -= (mid.y - this.pinch.mid.y) / k;
             if (this.pinch.dist > 0) this.zoomAt(this.toPlan(mid.x, mid.y), dist / this.pinch.dist);
@@ -178,22 +242,59 @@ class FloorPlanView {
         if (!d.moved) {
             if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < CLICK_TOLERANCE) return;
             d.moved = true;
-            if (d.el) d.el.classList.add("is-dragging");
+            d.el?.classList.add(d.kind === "resize" ? "is-resizing" : "is-dragging");
         }
 
-        if (d.kind === "pan") {
-            const k = this.scale();
-            this.view.x = d.view.x - (e.clientX - d.startX) / k;
-            this.view.y = d.view.y - (e.clientY - d.startY) / k;
-            this.apply();
-            return;
-        }
-
-        // Salón o computadora: misma traslación que el puntero, ajustada a la grilla y sin salirse
         const p = this.toPlan(e.clientX, e.clientY);
-        d.x = clamp(snap(d.origin.x + p.x - d.start.x, d.snap), d.maxX);
-        d.y = clamp(snap(d.origin.y + p.y - d.start.y, d.snap), d.maxY);
-        writeTranslate(d.el, d.x, d.y);
+        switch (d.kind) {
+            case "pan": {
+                const k = this.scale();
+                this.view.x = d.view.x - (e.clientX - d.startX) / k;
+                this.view.y = d.view.y - (e.clientY - d.startY) / k;
+                this.apply();
+                break;
+            }
+            case "area": {
+                const o = d.origin;
+                const s = this.snapRect(o.x + p.x - d.start.x, o.y + p.y - d.start.y, o.w, o.l, d.edges);
+                d.rect = { ...o, x: s.x, y: s.y };
+                writeTranslate(d.el, s.x, s.y);
+                break;
+            }
+            case "resize": {
+                d.rect = this.resized(d, p);
+                writeRect(d.el, d.rect);
+                break;
+            }
+            case "desktop": {
+                d.x = Math.min(Math.max(snap(d.origin.x + p.x - d.start.x, DESKTOP_GRID), 0), Math.max(d.maxX, 0));
+                d.y = Math.min(Math.max(snap(d.origin.y + p.y - d.start.y, DESKTOP_GRID), 0), Math.max(d.maxY, 0));
+                writeTranslate(d.el, d.x, d.y);
+                break;
+            }
+            case "draw": {
+                const x2 = this.snapLine(p.x, d.edges.xs);
+                const y2 = this.snapLine(p.y, d.edges.ys);
+                d.rect = {
+                    x: Math.min(d.anchor.x, x2), y: Math.min(d.anchor.y, y2),
+                    w: Math.abs(x2 - d.anchor.x), l: Math.abs(y2 - d.anchor.y)
+                };
+                this.drawDraft(d.rect);
+                break;
+            }
+        }
+    }
+
+    /** Nuevo rectángulo al arrastrar una esquina: la opuesta queda fija. */
+    resized(d, p) {
+        const o = d.origin;
+        let left = o.x, top = o.y, right = o.x + o.w, bottom = o.y + o.l;
+        const c = d.corner;
+        if (c.includes("w")) left = Math.min(this.snapLine(o.x + p.x - d.start.x, d.edges.xs), right - MIN_SIZE);
+        if (c.includes("e")) right = Math.max(this.snapLine(o.x + o.w + p.x - d.start.x, d.edges.xs), left + MIN_SIZE);
+        if (c.includes("n")) top = Math.min(this.snapLine(o.y + p.y - d.start.y, d.edges.ys), bottom - MIN_SIZE);
+        if (c.includes("s")) bottom = Math.max(this.snapLine(o.y + o.l + p.y - d.start.y, d.edges.ys), top + MIN_SIZE);
+        return { x: round(left), y: round(top), w: round(right - left), l: round(bottom - top) };
     }
 
     async onPointerUp(e) {
@@ -207,24 +308,47 @@ class FloorPlanView {
         const d = this.drag;
         this.drag = null;
         if (!d || !this.dotNet) return;
-        if (d.el) d.el.classList.remove("is-dragging");
+        d.el?.classList.remove("is-dragging", "is-resizing");
 
         if (!d.moved) {
+            if (d.kind === "draw") return this.dotNet.invokeMethodAsync("OnBackgroundClicked");
             const desktop = d.kind === "desktop" ? d.el : d.desktop;
-            const area = d.kind === "area" ? d.el : d.area;
-            if (desktop) await this.dotNet.invokeMethodAsync("OnDesktopClicked", +desktop.dataset.pcId);
-            else if (area) await this.dotNet.invokeMethodAsync("OnAreaClicked", +area.dataset.areaId);
-            else await this.dotNet.invokeMethodAsync("OnBackgroundClicked");
-            return;
+            const area = ["area", "resize", "desktop"].includes(d.kind) ? d.el.closest("[data-area-id]") : d.area;
+            if (desktop) return this.dotNet.invokeMethodAsync("OnDesktopClicked", +desktop.dataset.pcId);
+            if (area) return this.dotNet.invokeMethodAsync("OnAreaClicked", +area.dataset.areaId);
+            return this.dotNet.invokeMethodAsync("OnBackgroundClicked");
         }
-        if (d.kind === "pan") return;
 
-        const method = d.kind === "area" ? "OnAreaMoved" : "OnDesktopMoved";
+        switch (d.kind) {
+            case "draw":
+                if (d.rect.w >= MIN_SIZE && d.rect.l >= MIN_SIZE) {
+                    await this.dotNet.invokeMethodAsync("OnAreaDrawn", d.rect.x, d.rect.y, d.rect.w, d.rect.l);
+                } else {
+                    this.clearDraft();
+                }
+                return;
+            case "area":
+                await this.commit(d, () => this.dotNet.invokeMethodAsync("OnAreaMoved", d.id, d.rect.x, d.rect.y),
+                    () => writeTranslate(d.el, d.origin.x, d.origin.y));
+                return;
+            case "resize":
+                await this.commit(d, () => this.dotNet.invokeMethodAsync("OnAreaResized", d.id, d.rect.x, d.rect.y, d.rect.w, d.rect.l),
+                    () => writeRect(d.el, d.origin));
+                return;
+            case "desktop":
+                await this.commit(d, () => this.dotNet.invokeMethodAsync("OnDesktopMoved", d.id, d.x, d.y),
+                    () => writeTranslate(d.el, d.origin.x, d.origin.y));
+                return;
+        }
+    }
+
+    /** Avisa a .NET; si lo rechaza (o falla), deshace el cambio en pantalla. */
+    async commit(d, send, undo) {
         let accepted = false;
         try {
-            accepted = await this.dotNet.invokeMethodAsync(method, d.id, d.x, d.y);
+            accepted = await send();
         } finally {
-            if (!accepted) writeTranslate(d.el, d.origin.x, d.origin.y);
+            if (!accepted) undo();
         }
     }
 
@@ -242,10 +366,34 @@ class FloorPlanView {
     cancelDrag() {
         const d = this.drag;
         this.drag = null;
-        if (d?.el && d.moved) {
-            d.el.classList.remove("is-dragging");
-            writeTranslate(d.el, d.origin.x, d.origin.y);
+        if (!d?.moved) return;
+        d.el?.classList.remove("is-dragging", "is-resizing");
+        if (d.kind === "area" || d.kind === "desktop") writeTranslate(d.el, d.origin.x, d.origin.y);
+        if (d.kind === "resize") writeRect(d.el, d.origin);
+        if (d.kind === "draw") this.clearDraft();
+    }
+
+    drawDraft(r) {
+        const layer = this.draftLayer();
+        if (!layer) return;
+        let rect = layer.querySelector("rect");
+        let label = layer.querySelector("text");
+        if (!rect) {
+            rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            rect.setAttribute("class", "fp-draft");
+            label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            label.setAttribute("class", "fp-draft__label");
+            layer.append(rect, label);
         }
+        rect.setAttribute("x", r.x);
+        rect.setAttribute("y", r.y);
+        rect.setAttribute("width", r.w);
+        rect.setAttribute("height", r.l);
+        const fontSize = Math.min(Math.max(Math.min(r.w, r.l) * 0.15, 0.3), 0.8);
+        label.setAttribute("x", r.x + r.w / 2);
+        label.setAttribute("y", r.y + r.l / 2);
+        label.setAttribute("font-size", fontSize);
+        label.textContent = `${formatMeters(r.w)} × ${formatMeters(r.l)} m`;
     }
 
     // ===== Arrastrar un salón sin ubicar desde la lista =====
@@ -270,11 +418,10 @@ class FloorPlanView {
         if (!item || !this.editable || !this.dotNet) return;
         e.preventDefault();
 
-        // El salón queda centrado donde se soltó
+        // Queda centrado donde se soltó, pegado a un vecino si cae cerca
         const p = this.toPlan(e.clientX, e.clientY);
-        const x = clamp(snap(p.x - item.w / 2, AREA_SNAP), this.floor.w - item.w);
-        const y = clamp(snap(p.y - item.l / 2, AREA_SNAP), this.floor.l - item.l);
-        await this.dotNet.invokeMethodAsync("OnAreaDropped", item.id, x, y);
+        const s = this.snapRect(p.x - item.w / 2, p.y - item.l / 2, item.w, item.l, this.edges(item.id));
+        await this.dotNet.invokeMethodAsync("OnAreaDropped", item.id, s.x, s.y);
     }
 
     listen(target, type, handler, options) {
@@ -283,12 +430,40 @@ class FloorPlanView {
     }
 }
 
-function snap(value, step) {
-    return Math.round(Math.round(value / step) * step * 100) / 100;
+// ===== Utilidades =====
+
+function round(value) {
+    return Math.round(value * 100) / 100;
 }
 
-function clamp(value, max) {
-    return Math.min(Math.max(value, 0), Math.max(max, 0));
+function snap(value, step) {
+    return round(Math.round(value / step) * step);
+}
+
+/** La línea más cercana a value dentro de la tolerancia, o null. */
+function nearest(value, lines, tolerance) {
+    let best = null, bestDistance = tolerance;
+    for (const line of lines) {
+        const distance = Math.abs(line - value);
+        if (distance <= bestDistance) { best = line; bestDistance = distance; }
+    }
+    return best;
+}
+
+/** El menor corrimiento que lleva alguno de los bordes a una línea dentro de la tolerancia, o null. */
+function bestShift(sides, lines, tolerance) {
+    let best = null;
+    for (const side of sides) {
+        for (const line of lines) {
+            const shift = line - side;
+            if (Math.abs(shift) <= tolerance && (best === null || Math.abs(shift) < Math.abs(best))) best = shift;
+        }
+    }
+    return best;
+}
+
+function formatMeters(value) {
+    return (Math.round(value * 100) / 100).toLocaleString("es-AR");
 }
 
 function readTranslate(el) {
@@ -298,4 +473,18 @@ function readTranslate(el) {
 
 function writeTranslate(el, x, y) {
     el.setAttribute("transform", `translate(${x} ${y})`);
+}
+
+/** Rectángulo de un salón: posición del grupo y medidas de data-w / data-l. */
+function rectOf(el) {
+    const t = readTranslate(el);
+    return { x: t.x, y: t.y, w: +el.dataset.w, l: +el.dataset.l };
+}
+
+/** Mueve y redimensiona un salón en pantalla mientras se arrastra una esquina. */
+function writeRect(el, r) {
+    writeTranslate(el, r.x, r.y);
+    const shape = el.querySelector(".fp-area__rect");
+    shape?.setAttribute("width", r.w);
+    shape?.setAttribute("height", r.l);
 }

@@ -15,8 +15,9 @@
 
 @attribute [Authorize(Roles = AppRoles.Personal)]
 
-@* Plano del edificio: lo ve todo el personal. Solo el equipo directivo lo modifica, y solo desde una
-   computadora (mouse y pantalla grande); en celulares y tablets se mira con zoom y desplazamiento táctil. *@
+@* Plano de la escuela. Las plantas son solo un nombre: el plano se arma con los salones, que se crean,
+   dibujan, redimensionan y unen acá mismo. Lo ve todo el personal; solo el equipo directivo lo modifica,
+   y solo desde una computadora (en celulares y tablets se mira con zoom y desplazamiento táctil). *@
 <SgePage Title="Plano de la escuela">
     <Description>Salones y computadoras de cada planta. Arrastrá para moverte por el plano y usá la rueda o los botones para el zoom.</Description>
     <Actions>
@@ -35,10 +36,10 @@
             @if (editing)
             {
                 <Button Icon="plus" OnClick="NewFloor">Nueva planta</Button>
-                @if (SelectedFloor is not null)
+                @if (SelectedFloor is { } current)
                 {
-                    <Button Icon="edit" OnClick="EditFloor">Editar planta</Button>
-                    <Popconfirm Title="@($"¿Eliminar «{SelectedFloor.Name}»? Sus salones quedan sin ubicar.")"
+                    <Button Icon="edit" OnClick="RenameFloor">Renombrar</Button>
+                    <Popconfirm Title="@($"¿Eliminar «{current.Name}»? Sus salones no se borran: quedan sin ubicar.")"
                                 OkText="Eliminar" CancelText="Cancelar"
                                 OnConfirm="DeleteFloor">
                         <Button Icon="delete" Danger>Eliminar planta</Button>
@@ -52,25 +53,26 @@
     </Actions>
     <ChildContent>
         <div class="fp-layout">
-            <div class="fp-canvas @(editing ? "is-editing" : null)">
+            <div class="fp-canvas @(editing ? "is-editing" : null) @(editing && tool == DrawTool ? "is-draw" : null)">
                 <svg @ref="svgRef" class="fp-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plano de la planta">
                     <defs>
                         <pattern id="fp-grid" width="1" height="1" patternUnits="userSpaceOnUse">
                             <path d="M 1 0 L 0 0 0 1" class="fp-grid-line" />
                         </pattern>
                     </defs>
-                    @if (SelectedFloor is { } floor)
+                    @if (SelectedFloor is not null)
                     {
-                        <rect class="fp-floor" width="@F(floor.Width)" height="@F(floor.Length)" />
-                        <rect class="fp-floor-grid" width="@F(floor.Width)" height="@F(floor.Length)" fill="url(#fp-grid)" />
+                        var grid = GridArea;
+                        <rect class="fp-grid" x="@F(grid.X)" y="@F(grid.Y)" width="@F(grid.Size)" height="@F(grid.Size)" fill="url(#fp-grid)" />
 
                         @foreach (var area in FloorAreas)
                         {
                             var width = area.Width!.Value;
                             var length = area.Length!.Value;
                             var fontSize = Math.Clamp(Math.Min(width, length) * 0.12m, 0.25m, 0.7m);
+                            var isSelected = area.Id == selectedAreaId;
                             <g @key="area.Id"
-                               class="fp-area @(area.Id == selectedAreaId ? "is-selected" : null) @(overlapping.Contains(area.Id) ? "is-overlapping" : null)"
+                               class="fp-area @(isSelected ? "is-selected" : null) @(overlapping.Contains(area.Id) ? "is-overlapping" : null)"
                                data-area-id="@area.Id" data-w="@F(width)" data-l="@F(length)"
                                transform="translate(@F(area.PlanX) @F(area.PlanY))">
                                 <rect class="fp-area__rect" width="@F(width)" height="@F(length)" />
@@ -86,9 +88,19 @@
                                         <title>@desktop.DisplayName · @desktop.Status.GetDisplayName()</title>
                                     </g>
                                 }
+                                @if (editing && isSelected && tool == SelectTool)
+                                {
+                                    var r = Math.Clamp(Math.Min(width, length) * 0.06m, 0.15m, 0.35m);
+                                    <circle class="fp-handle" data-handle="nw" cx="0" cy="0" r="@F(r)" />
+                                    <circle class="fp-handle" data-handle="ne" cx="@F(width)" cy="0" r="@F(r)" />
+                                    <circle class="fp-handle" data-handle="sw" cx="0" cy="@F(length)" r="@F(r)" />
+                                    <circle class="fp-handle" data-handle="se" cx="@F(width)" cy="@F(length)" r="@F(r)" />
+                                }
                             </g>
                         }
                     }
+                    @* Rectángulo del salón que se está dibujando: lo maneja el módulo JS *@
+                    <g class="fp-draft-layer"></g>
                 </svg>
 
                 @if (!loading && floors.Count == 0)
@@ -96,24 +108,51 @@
                     <div class="fp-empty">
                         <Empty>
                             <DescriptionTemplate>
-                                @if (canEdit)
+                                @if (!canEdit)
                                 {
-                                    <span>Todavía no hay plantas. Tocá «Editar plano» y cargá la primera.</span>
+                                    <span>El equipo directivo todavía no armó el plano de la escuela.</span>
+                                }
+                                else if (!editing)
+                                {
+                                    <span>Todavía no hay plantas. Tocá «Editar plano» para empezar.</span>
                                 }
                                 else
                                 {
-                                    <span>El equipo directivo todavía no cargó el plano de la escuela.</span>
+                                    <span>Primero creá una planta; después dibujá sus salones.</span>
                                 }
                             </DescriptionTemplate>
+                            <ChildContent>
+                                @if (editing)
+                                {
+                                    <Button Type="ButtonType.Primary" Icon="plus" OnClick="NewFloor">Crear la primera planta</Button>
+                                }
+                            </ChildContent>
                         </Empty>
                     </div>
                 }
                 else
                 {
+                    @if (SelectedFloor is not null && !FloorAreas.Any())
+                    {
+                        <div class="fp-floor-hint">
+                            @(editing ? "Elegí «Dibujar salón» y arrastrá sobre la grilla, o tocá «Nuevo salón»." : "Esta planta todavía no tiene salones.")
+                        </div>
+                    }
                     <div class="fp-zoom">
                         <Tooltip Title="@("Acercar")"><Button Icon="zoom-in" OnClick="@(() => CallPlan("zoomIn"))" /></Tooltip>
                         <Tooltip Title="@("Alejar")"><Button Icon="zoom-out" OnClick="@(() => CallPlan("zoomOut"))" /></Tooltip>
                         <Tooltip Title="@("Ver toda la planta")"><Button Icon="aim" OnClick="@(() => CallPlan("fit"))" /></Tooltip>
+                    </div>
+                }
+
+                @if (editing && SelectedFloor is not null)
+                {
+                    <div class="fp-tools">
+                        <Segmented TValue="string" Value="tool" ValueChanged="SetTool">
+                            <SegmentedItem Value="@SelectTool" Label="Mover" Icon="drag" />
+                            <SegmentedItem Value="@DrawTool" Label="Dibujar salón" Icon="border" />
+                        </Segmented>
+                        <Button Icon="plus" OnClick="NewAreaBesideOthers">Nuevo salón</Button>
                     </div>
                 }
 
@@ -131,24 +170,32 @@
                 {
                     <section class="fp-panel__section">
                         <div class="fp-panel__title">
-                            <h3>@selected.Name</h3>
+                            @if (editing)
+                            {
+                                <Input @bind-Value="editName" MaxLength="100" Size="InputSize.Small"
+                                       OnPressEnter="SaveName" OnBlur="SaveName" />
+                            }
+                            else
+                            {
+                                <h3>@selected.Name</h3>
+                            }
                             <Button Type="ButtonType.Text" Icon="close" Size="ButtonSize.Small" OnClick="() => SelectArea(null)" />
                         </div>
                         <dl class="fp-facts">
-                            <dt>Categoría</dt>
-                            <dd>@(selected.CategoryName ?? "Sin categoría")</dd>
                             <dt>Medidas</dt>
-                            <dd>@(selected.Dimensions is { } dims ? $"{dims} ({selected.Width * selected.Length:0.##} m²)" : "Sin cargar")</dd>
+                            <dd>@(selected.Dimensions is { } dims ? $"{dims} · {selected.Width * selected.Length:0.##} m²" : "Sin cargar")</dd>
                             <dt>Planta</dt>
                             <dd>@(floors.FirstOrDefault(f => f.Id == selected.FloorId)?.Name ?? "Sin ubicar")</dd>
+                            <dt>Categoría</dt>
+                            <dd>@(selected.CategoryName ?? "Sin categoría")</dd>
                         </dl>
 
                         @if (editing)
                         {
                             <div class="fp-dims">
-                                <AntDesign.InputNumber TValue="decimal?" @bind-Value="editWidth" Min="0.5m" Max="1000m" Step="0.5m" PlaceHolder="Ancho" Style="width: 100%;" />
+                                <AntDesign.InputNumber TValue="decimal?" @bind-Value="editWidth" Min="0.5m" Max="1000m" Step="0.25m" PlaceHolder="Ancho" Size="InputSize.Small" Style="width: 100%;" />
                                 <span>×</span>
-                                <AntDesign.InputNumber TValue="decimal?" @bind-Value="editLength" Min="0.5m" Max="1000m" Step="0.5m" PlaceHolder="Largo" Style="width: 100%;" />
+                                <AntDesign.InputNumber TValue="decimal?" @bind-Value="editLength" Min="0.5m" Max="1000m" Step="0.25m" PlaceHolder="Largo" Size="InputSize.Small" Style="width: 100%;" />
                                 <span>m</span>
                             </div>
                             <div class="fp-panel__actions">
@@ -159,15 +206,14 @@
                                 }
                                 @if (selected.IsPlaced)
                                 {
-                                    <Popconfirm Title="¿Sacar el salón del plano? Conserva sus medidas." OkText="Sacar" CancelText="Cancelar" OnConfirm="UnplaceSelected">
-                                        <Button Size="ButtonSize.Small" Danger Icon="export">Sacar del plano</Button>
-                                    </Popconfirm>
+                                    <Button Size="ButtonSize.Small" Icon="export" OnClick="UnplaceSelected">Sacar del plano</Button>
                                 }
+                                <Popconfirm Title="@($"¿Eliminar el salón «{selected.Name}»? Sus computadoras quedan sin salón.")"
+                                            OkText="Eliminar" CancelText="Cancelar" OnConfirm="DeleteSelected">
+                                    <Button Size="ButtonSize.Small" Danger Icon="delete">Eliminar</Button>
+                                </Popconfirm>
                             </div>
-                            @if (!selected.IsPlaced)
-                            {
-                                <p class="fp-hint">@(selected.HasDimensions ? "Arrastralo desde «Sin ubicar» hasta el plano." : "Cargá el ancho y el largo para poder ubicarlo.")</p>
-                            }
+                            <p class="fp-hint">La categoría, la orientación y la foto se cargan en <a href="/SGE/Directivo/GestionSalones">Salones</a>.</p>
                         }
 
                         <h4 class="fp-panel__subtitle">Computadoras (@SelectedDesktops.Count)</h4>
@@ -209,39 +255,39 @@
 
                 @if (editing)
                 {
-                    <section class="fp-panel__section">
-                        <h4 class="fp-panel__subtitle">Sin ubicar (@UnplacedAreas.Count)</h4>
-                        @if (UnplacedAreas.Count == 0)
-                        {
-                            <p class="fp-hint">Todos los salones están en el plano.</p>
-                        }
-                        else
-                        {
-                            <p class="fp-hint">Arrastrá un salón hasta el plano. Los que no tienen medidas se completan al seleccionarlos.</p>
+                    @if (UnplacedAreas.Count > 0 && SelectedFloor is not null)
+                    {
+                        <section class="fp-panel__section">
+                            <h4 class="fp-panel__subtitle">Salones sin ubicar (@UnplacedAreas.Count)</h4>
+                            <p class="fp-hint">Ya están cargados en Salones. Arrastralos hasta el plano.</p>
                             <ul class="fp-list">
                                 @foreach (var area in UnplacedAreas)
                                 {
                                     <li @key="area.Id">
-                                        <div class="fp-list__item @(area.HasDimensions ? "is-draggable" : null) @(area.Id == selectedAreaId ? "is-selected" : null)"
-                                             draggable="@(area.HasDimensions ? "true" : "false")"
-                                             data-plan-area="@area.Id" data-w="@F(area.Width)" data-l="@F(area.Length)"
+                                        <div class="fp-list__item is-draggable @(area.Id == selectedAreaId ? "is-selected" : null)"
+                                             draggable="true"
+                                             data-plan-area="@area.Id"
+                                             data-w="@F(area.Width ?? SGE.Services.FloorPlanService.DefaultWidth)"
+                                             data-l="@F(area.Length ?? SGE.Services.FloorPlanService.DefaultLength)"
                                              @onclick="() => SelectArea(area.Id)">
-                                            <Icon Type="@(area.HasDimensions ? "drag" : "column-width")" />
+                                            <Icon Type="drag" />
                                             <span class="fp-list__name">@area.Name</span>
                                             <span class="fp-list__meta">@(area.Dimensions ?? "Sin medidas")</span>
                                         </div>
                                     </li>
                                 }
                             </ul>
-                        }
-                    </section>
+                        </section>
+                    }
 
                     <section class="fp-panel__section">
-                        <h4 class="fp-panel__subtitle">Cómo se edita</h4>
+                        <h4 class="fp-panel__subtitle">Cómo se arma el plano</h4>
                         <ul class="fp-help">
-                            <li>Arrastrá un salón para moverlo; se ajusta a cuartos de metro.</li>
-                            <li>Seleccioná un salón para cambiar sus medidas o girarlo.</li>
-                            <li>Las computadoras se arrastran dentro de su salón. Las transparentes todavía están en su ubicación automática.</li>
+                            <li>Con «Dibujar salón», arrastrá sobre la grilla para crear un salón con esa forma.</li>
+                            <li>Con «Mover», arrastrá un salón para acomodarlo; sus bordes se pegan a los de los salones vecinos.</li>
+                            <li>Seleccioná un salón y arrastrá sus esquinas para cambiarle el tamaño.</li>
+                            <li>Las computadoras se arrastran dentro de su salón; las transparentes están en su ubicación automática.</li>
+                            <li>Con el botón del medio del mouse te movés por el plano en cualquier herramienta. Esc cancela.</li>
                         </ul>
                     </section>
                 }
@@ -258,8 +304,15 @@
 
 @if (floorForm is not null)
 {
-    <Modal Visible Title="@(floorForm.Id == 0 ? "Nueva planta" : "Editar planta")" Footer="null" OnCancel="() => CloseFloorForm(false)">
+    <Modal Visible Title="@(floorForm.Id == 0 ? "Nueva planta" : "Renombrar planta")" Footer="null" OnCancel="() => CloseFloorForm(null)">
         <FloorForm Floor="floorForm" OnClose="CloseFloorForm" />
+    </Modal>
+}
+
+@if (areaForm is not null)
+{
+    <Modal Visible Title="@("Nuevo salón")" Footer="null" OnCancel="() => CloseAreaForm(null)">
+        <PlanAreaForm Area="areaForm" OnClose="CloseAreaForm" />
     </Modal>
 }
 
@@ -283,7 +336,7 @@
         flex: 1 1 auto !important;
         min-width: 0 !important;
         min-height: 0 !important;
-        background: var(--sge-surface) !important;
+        background: var(--sge-bg) !important;
         border: 1px solid var(--sge-border) !important;
         border-radius: 8px !important;
         overflow: hidden !important;
@@ -304,13 +357,11 @@
         cursor: grabbing !important;
     }
 
-    .fp-floor {
-        fill: var(--sge-bg) !important;
-        stroke: var(--sge-text-secondary) !important;
-        stroke-width: 0.08 !important;
+    .fp-canvas.is-draw .fp-svg {
+        cursor: crosshair !important;
     }
 
-    .fp-floor-grid {
+    .fp-grid {
         pointer-events: none !important;
     }
 
@@ -324,18 +375,22 @@
         cursor: pointer !important;
     }
 
-    .fp-canvas.is-editing .fp-area {
+    .fp-canvas.is-editing:not(.is-draw) .fp-area {
         cursor: move !important;
     }
 
     .fp-area__rect {
-        fill: var(--ant-primary-1) !important;
+        fill: var(--sge-surface) !important;
         stroke: var(--sge-navy-800) !important;
-        stroke-width: 0.08 !important;
+        stroke-width: 0.12 !important;
+    }
+
+    html[data-theme="dark"] .fp-area__rect {
+        stroke: var(--sge-text-secondary) !important;
     }
 
     .fp-area.is-selected .fp-area__rect {
-        fill: var(--ant-primary-2) !important;
+        fill: var(--ant-primary-1) !important;
         stroke: var(--ant-primary-color) !important;
         stroke-width: 0.16 !important;
     }
@@ -345,8 +400,15 @@
         stroke-dasharray: 0.3 0.2 !important;
     }
 
-    .fp-area.is-dragging {
-        opacity: 0.8 !important;
+    .fp-area.is-dragging,
+    .fp-area.is-resizing {
+        opacity: 0.85 !important;
+    }
+
+    .fp-area.is-resizing .fp-handle,
+    .fp-area.is-resizing text,
+    .fp-area.is-resizing .fp-pc {
+        display: none !important;
     }
 
     .fp-area__name {
@@ -357,6 +419,30 @@
 
     .fp-area__size {
         fill: var(--sge-text-secondary) !important;
+        pointer-events: none !important;
+    }
+
+    .fp-handle {
+        fill: var(--sge-surface) !important;
+        stroke: var(--ant-primary-color) !important;
+        stroke-width: 0.06 !important;
+    }
+
+    .fp-handle[data-handle="nw"], .fp-handle[data-handle="se"] { cursor: nwse-resize !important; }
+    .fp-handle[data-handle="ne"], .fp-handle[data-handle="sw"] { cursor: nesw-resize !important; }
+
+    .fp-draft {
+        fill: var(--ant-primary-1) !important;
+        stroke: var(--ant-primary-color) !important;
+        stroke-width: 0.1 !important;
+        stroke-dasharray: 0.3 0.2 !important;
+    }
+
+    .fp-draft__label {
+        fill: var(--ant-primary-color) !important;
+        font-weight: 600 !important;
+        text-anchor: middle !important;
+        dominant-baseline: middle !important;
         pointer-events: none !important;
     }
 
@@ -394,6 +480,16 @@
     .fp-dot.status-Fallas { background: var(--ant-error-color) !important; }
     .fp-dot.status-Mantenimiento { background: var(--ant-warning-color) !important; }
 
+    .fp-tools {
+        position: absolute !important;
+        top: 12px !important;
+        left: 12px !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+
     .fp-zoom {
         position: absolute !important;
         right: 12px !important;
@@ -405,9 +501,25 @@
 
     .fp-alert {
         position: absolute !important;
-        top: 12px !important;
         left: 12px !important;
-        right: 12px !important;
+        right: 64px !important;
+        bottom: 12px !important;
+        pointer-events: none !important;
+    }
+
+    .fp-floor-hint {
+        position: absolute !important;
+        left: 50% !important;
+        top: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        max-width: 80% !important;
+        padding: 8px 14px !important;
+        font-size: 13px !important;
+        text-align: center !important;
+        color: var(--sge-text-secondary) !important;
+        background: var(--sge-surface) !important;
+        border: 1px solid var(--sge-border) !important;
+        border-radius: 8px !important;
         pointer-events: none !important;
     }
 
@@ -419,6 +531,7 @@
         justify-content: center !important;
         padding: 16px !important;
         text-align: center !important;
+        background: var(--sge-bg) !important;
     }
 
     .fp-panel {
@@ -584,6 +697,9 @@
 </style>
 
 @code {
+    private const string SelectTool = "select";
+    private const string DrawTool = "draw";
+
     private List<FloorViewModel> floors = new();
     private List<PlanAreaViewModel> areas = new();
     private List<PlanDesktopViewModel> desktops = new();
@@ -592,8 +708,11 @@
     private int selectedFloorId;
     private int? selectedAreaId;
     private int? openDesktopId;
+    private string? editName;
     private decimal? editWidth, editLength;
     private FloorFormViewModel? floorForm;
+    private PlanAreaFormViewModel? areaForm;
+    private string tool = SelectTool;
 
     private bool loading = true;
     private bool isDirectivo;
@@ -606,14 +725,40 @@
     private IJSObjectReference? module;
     private IJSObjectReference? plan;
     private DotNetObjectReference<FloorPlans>? dotNetRef;
-    /// <summary>Planta que el módulo JS tiene encuadrada; si cambia, hay que avisarle.</summary>
-    private (int Id, decimal Width, decimal Length)? shownFloor;
+    /// <summary>Planta y rectángulo que tiene el módulo JS; si cambian, hay que avisarle.</summary>
+    private int? shownFloorId;
+    private string? shownBounds;
 
     private FloorViewModel? SelectedFloor => floors.FirstOrDefault(f => f.Id == selectedFloorId);
     private PlanAreaViewModel? SelectedArea => areas.FirstOrDefault(a => a.Id == selectedAreaId);
     private IEnumerable<PlanAreaViewModel> FloorAreas => areas.Where(a => a.IsPlaced && a.FloorId == selectedFloorId);
     private List<PlanAreaViewModel> UnplacedAreas => areas.Where(a => !a.IsPlaced).ToList();
     private List<PlanDesktopViewModel> SelectedDesktops => desktops.Where(d => d.AreaId == selectedAreaId).ToList();
+
+    /// <summary>Rectángulo que ocupan los salones de la planta (el plano crece con ellos), o null si no hay.</summary>
+    private (decimal MinX, decimal MinY, decimal MaxX, decimal MaxY)? Bounds
+    {
+        get
+        {
+            var placed = FloorAreas.ToList();
+            if (placed.Count == 0)
+                return null;
+            return (placed.Min(a => a.PlanX!.Value), placed.Min(a => a.PlanY!.Value),
+                    placed.Max(a => a.PlanX!.Value + a.Width!.Value), placed.Max(a => a.PlanY!.Value + a.Length!.Value));
+        }
+    }
+
+    /// <summary>Cuadrado de grilla, bastante más grande que los salones para poder dibujar alrededor.</summary>
+    private (decimal X, decimal Y, decimal Size) GridArea
+    {
+        get
+        {
+            const decimal margin = 60m;
+            var b = Bounds ?? (0m, 0m, 20m, 10m);
+            var size = Math.Max(b.MaxX - b.MinX, b.MaxY - b.MinY) + margin * 2;
+            return (Math.Floor(b.MinX - margin), Math.Floor(b.MinY - margin), Math.Ceiling(size));
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -634,13 +779,20 @@
             if (canEdit)
                 StateHasChanged();
         }
+        if (plan is null)
+            return;
 
-        // Al cambiar de planta (o sus medidas), el módulo encuadra la vista
-        if (plan is not null && SelectedFloor is { } floor && shownFloor != (floor.Id, floor.Width, floor.Length))
-        {
-            shownFloor = (floor.Id, floor.Width, floor.Length);
-            await plan.InvokeVoidAsync("setFloor", floor.Width, floor.Length);
-        }
+        // El módulo usa el rectángulo de los salones para encuadrar (al cambiar de planta) y limitar el zoom
+        var bounds = Bounds;
+        var key = $"{selectedFloorId}:{bounds}";
+        if (key == shownBounds)
+            return;
+        var refit = shownFloorId != selectedFloorId;
+        shownFloorId = selectedFloorId;
+        shownBounds = key;
+        await plan.InvokeVoidAsync("setBounds",
+            bounds is { } b ? new { minX = b.MinX, minY = b.MinY, maxX = b.MaxX, maxY = b.MaxY } : null,
+            refit);
     }
 
     private async Task LoadAll()
@@ -649,7 +801,7 @@
         if (floors.All(f => f.Id != selectedFloorId))
             selectedFloorId = floors.FirstOrDefault()?.Id ?? 0;
         await LoadAreas();
-        desktops = Mapper.Map<List<PlanDesktopViewModel>>(await FloorPlanService.GetPlanDesktops());
+        await LoadDesktops();
     }
 
     private async Task LoadAreas()
@@ -657,12 +809,17 @@
         areas = Mapper.Map<List<PlanAreaViewModel>>(await FloorPlanService.GetPlanAreas());
         var onFloor = FloorAreas.ToList();
         overlapping = onFloor.Where(a => onFloor.Any(a.Overlaps)).Select(a => a.Id).ToHashSet();
+        if (selectedAreaId is { } id && areas.All(a => a.Id != id))
+            SelectArea(null);
     }
+
+    private async Task LoadDesktops() =>
+        desktops = Mapper.Map<List<PlanDesktopViewModel>>(await FloorPlanService.GetPlanDesktops());
 
     private async Task OnFloorChanged(int floorId)
     {
         selectedFloorId = floorId;
-        selectedAreaId = null;
+        SelectArea(null);
         await LoadAreas();
     }
 
@@ -714,7 +871,7 @@
     [JSInvokable]
     public Task OnDesktopClicked(int desktopId)
     {
-        OpenDesktop(desktopId);
+        openDesktopId = desktopId;
         StateHasChanged();
         return Task.CompletedTask;
     }
@@ -730,11 +887,29 @@
     }
 
     [JSInvokable]
+    public async Task<bool> OnAreaResized(int areaId, decimal x, decimal y, decimal width, decimal length)
+    {
+        var ok = await Apply(FloorPlanService.ReshapeArea(areaId, x, y, width, length), reloadDesktops: true);
+        if (ok)
+            SelectArea(areaId);
+        StateHasChanged();
+        return ok;
+    }
+
+    [JSInvokable]
     public async Task OnAreaDropped(int areaId, decimal x, decimal y)
     {
         if (await Apply(FloorPlanService.PlaceArea(areaId, selectedFloorId, x, y)))
             SelectArea(areaId);
         StateHasChanged();
+    }
+
+    [JSInvokable]
+    public Task OnAreaDrawn(decimal x, decimal y, decimal width, decimal length)
+    {
+        areaForm = new PlanAreaFormViewModel { FloorId = selectedFloorId, PlanX = x, PlanY = y, Width = width, Length = length };
+        StateHasChanged();
+        return Task.CompletedTask;
     }
 
     [JSInvokable]
@@ -750,6 +925,7 @@
     private void SelectArea(int? areaId)
     {
         selectedAreaId = areaId;
+        editName = SelectedArea?.Name;
         editWidth = SelectedArea?.Width;
         editLength = SelectedArea?.Length;
     }
@@ -761,12 +937,55 @@
         editing = !editing && canEdit;
         if (plan is not null)
             editing = await plan.InvokeAsync<bool>("setEditable", editing);
+        await SetTool(SelectTool);
+    }
+
+    private async Task SetTool(string value)
+    {
+        tool = value == DrawTool ? DrawTool : SelectTool;
+        if (plan is not null)
+            await plan.InvokeVoidAsync("setTool", tool);
     }
 
     private async Task CallPlan(string method)
     {
         if (plan is not null)
             await plan.InvokeVoidAsync(method);
+    }
+
+    /// <summary>Salón nuevo de medidas por defecto, pegado a la derecha de los que ya hay.</summary>
+    private void NewAreaBesideOthers()
+    {
+        var b = Bounds;
+        areaForm = new PlanAreaFormViewModel
+        {
+            FloorId = selectedFloorId,
+            PlanX = b?.MaxX ?? 0,
+            PlanY = b?.MinY ?? 0,
+            Width = SGE.Services.FloorPlanService.DefaultWidth,
+            Length = SGE.Services.FloorPlanService.DefaultLength
+        };
+    }
+
+    private async Task CloseAreaForm(int? createdId)
+    {
+        areaForm = null;
+        if (plan is not null)
+            await plan.InvokeVoidAsync("clearDraft");
+        if (createdId is not { } id)
+            return;
+
+        await LoadAreas();
+        SelectArea(id);
+        await Message.SuccessAsync("Salón creado.");
+    }
+
+    private async Task SaveName()
+    {
+        if (SelectedArea is not { } area || string.IsNullOrWhiteSpace(editName) || editName.Trim() == area.Name)
+            return;
+        if (await Apply(FloorPlanService.RenameArea(area.Id, editName)))
+            SelectArea(area.Id);
     }
 
     private async Task ApplyDimensions()
@@ -778,26 +997,29 @@
             await Message.WarningAsync("Cargá el ancho y el largo del salón.");
             return;
         }
-        if (await Apply(FloorPlanService.ResizeArea(areaId, width, length), reloadDesktops: true))
-            await Message.SuccessAsync("Medidas actualizadas.");
-        SelectArea(areaId);
+        if (await Apply(FloorPlanService.ReshapeArea(areaId, null, null, width, length), reloadDesktops: true))
+            SelectArea(areaId);
     }
 
     private async Task RotateSelected()
     {
-        if (SelectedArea is { Width: { } width, Length: { } length } area)
-        {
-            await Apply(FloorPlanService.ResizeArea(area.Id, length, width), reloadDesktops: true);
+        if (SelectedArea is { Width: { } width, Length: { } length } area
+            && await Apply(FloorPlanService.ReshapeArea(area.Id, null, null, length, width), reloadDesktops: true))
             SelectArea(area.Id);
-        }
     }
 
     private async Task UnplaceSelected()
     {
-        if (selectedAreaId is { } areaId)
-        {
-            await Apply(FloorPlanService.UnplaceArea(areaId));
+        if (selectedAreaId is { } areaId && await Apply(FloorPlanService.UnplaceArea(areaId)))
             SelectArea(areaId);
+    }
+
+    private async Task DeleteSelected()
+    {
+        if (selectedAreaId is { } areaId && await Apply(FloorPlanService.DeleteArea(areaId), reloadDesktops: true))
+        {
+            SelectArea(null);
+            await Message.SuccessAsync("Salón eliminado.");
         }
     }
 
@@ -812,37 +1034,33 @@
                 break;
             }
         }
-        desktops = Mapper.Map<List<PlanDesktopViewModel>>(await FloorPlanService.GetPlanDesktops());
+        await LoadDesktops();
     }
 
-    private void NewFloor() =>
-        floorForm = new FloorFormViewModel { Order = floors.Count == 0 ? 0 : floors.Max(f => f.Order) + 1 };
+    private void NewFloor() => floorForm = new FloorFormViewModel();
 
-    private void EditFloor()
+    private void RenameFloor()
     {
         if (SelectedFloor is { } floor)
-            floorForm = Mapper.Map<FloorFormViewModel>(floor);
+            floorForm = new FloorFormViewModel { Id = floor.Id, Name = floor.Name };
     }
 
-    private async Task CloseFloorForm(bool saved)
+    private async Task CloseFloorForm(int? savedId)
     {
-        var wasNew = floorForm?.Id == 0;
-        var name = floorForm?.Name?.Trim();
         floorForm = null;
-        if (!saved)
+        if (savedId is not { } id)
             return;
 
         await LoadAll();
-        // Una planta nueva queda seleccionada
-        if (wasNew && floors.FirstOrDefault(f => f.Name == name) is { } created)
-            await OnFloorChanged(created.Id);
+        // La planta nueva (o renombrada) queda seleccionada
+        await OnFloorChanged(id);
     }
 
     private async Task DeleteFloor()
     {
         if (await Apply(FloorPlanService.DeleteFloor(selectedFloorId)))
         {
-            selectedAreaId = null;
+            SelectArea(null);
             await LoadAll();
             await Message.SuccessAsync("Planta eliminada. Sus salones quedaron sin ubicar.");
         }
@@ -859,7 +1077,7 @@
         }
         await LoadAreas();
         if (reloadDesktops)
-            desktops = Mapper.Map<List<PlanDesktopViewModel>>(await FloorPlanService.GetPlanDesktops());
+            await LoadDesktops();
         return true;
     }
 

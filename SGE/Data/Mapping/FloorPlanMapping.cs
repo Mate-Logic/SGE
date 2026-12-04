@@ -13,13 +13,22 @@ namespace SGE.Data.Mapping
     {
         public void Register(TypeAdapterConfig config)
         {
-            // Planta → DTO: Id, Name, Order, Width y Length coinciden por nombre.
+            // Planta → DTO: Id, Name y Order coinciden por nombre.
             config.NewConfig<Floor, FloorDto>();
 
-            // DTO → planta (alta y edición). El Id no se toma del formulario y los salones los ubica el plano.
+            // DTO → planta (alta y cambio de nombre). El Id no se toma del formulario, el orden lo pone
+            // el servicio y los salones se ubican desde el plano.
             config.NewConfig<FloorFormDto, Floor>()
                 .Ignore(dest => dest.Id)
+                .Ignore(dest => dest.Order)
                 .Ignore(dest => dest.Areas);
+
+            // Salón nuevo desde el plano. La ubicación (texto) la completa el servicio con el nombre
+            // de la planta, y el resto de los datos (categoría, orientación, foto) se cargan en Salones.
+            config.NewConfig<PlanAreaFormDto, Area>()
+                .Ignore(dest => dest.Id)
+                .Ignore(dest => dest.Floor!)
+                .Ignore(dest => dest.Location);
 
             // Salón en el plano: de la categoría solo el nombre.
             config.NewConfig<Area, PlanAreaDto>()

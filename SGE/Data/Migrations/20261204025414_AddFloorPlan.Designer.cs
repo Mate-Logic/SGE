@@ -12,7 +12,7 @@ using SGE.Data;
 namespace SGE.Data.Migrations
 {
     [DbContext(typeof(SGEDbContext))]
-    [Migration("20261204023901_AddFloorPlan")]
+    [Migration("20261204025414_AddFloorPlan")]
     partial class AddFloorPlan
     {
         /// <inheritdoc />
@@ -845,10 +845,6 @@ namespace SGE.Data.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("Length")
-                        .HasPrecision(6, 2)
-                        .HasColumnType("decimal(6,2)");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -856,10 +852,6 @@ namespace SGE.Data.Migrations
 
                     b.Property<int>("Order")
                         .HasColumnType("int");
-
-                    b.Property<decimal>("Width")
-                        .HasPrecision(6, 2)
-                        .HasColumnType("decimal(6,2)");
 
                     b.HasKey("Id");
 
