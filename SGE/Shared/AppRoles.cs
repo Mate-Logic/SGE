@@ -20,6 +20,12 @@ namespace SGE.Shared
         /// <summary>Todos los roles, separados por comas, para [Authorize(Roles = ...)].</summary>
         public const string Todos = Administrador + "," + Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Secretario + "," + Estudiante + "," + Tutor;
 
+        /// <summary>
+        /// Personal de la escuela (todos salvo estudiantes y tutores), para [Authorize(Roles = ...)].
+        /// Por ejemplo, ven el plano del edificio.
+        /// </summary>
+        public const string Personal = Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Secretario;
+
         /// <summary>Roles que piden y gestionan préstamos y peticiones, para [Authorize(Roles = ...)].</summary>
         public const string PrestamosYPeticiones = Profesor + "," + Ematp + "," + Directivo;
 

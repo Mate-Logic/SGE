@@ -21,7 +21,7 @@ namespace SGE.Data.Mapping
                 // Id de la imagen del salón, para pedirla a /api/Images/{id}
                 .Map(dest => dest.ImageId, src => src.ImageArea != null ? (int?)src.ImageArea.Id : null);
 
-            // Detalle. Name, Location y AreaType coinciden por nombre.
+            // Detalle. Name, Location, AreaType, Width y Length coinciden por nombre.
             config.NewConfig<Area, AreaDetailsDto>()
                 .Map(dest => dest.CategoryName, src => src.Category != null ? src.Category.Name : null)
                 .Map(dest => dest.OrientationName, src => src.Orientation != null ? src.Orientation.Name : null);

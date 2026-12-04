@@ -1,0 +1,48 @@
+@using SGE.Data.ViewModels
+@using SGE.Services
+@inject IFloorPlanService FloorPlanService
+@inject IMessageService Message
+@inject IMapper Mapper
+
+@* Crear una planta o cambiarle el nombre. Las plantas no tienen medidas: el plano crece con los salones. *@
+<Form Model="@Floor" OnFinish="OnFinish" Layout="FormLayout.Vertical">
+    <FormItem Label="Nombre" Help="Por ejemplo, «Planta baja» o «Primer piso».">
+        <Input @bind-Value="@Floor.Name" MaxLength="100" AutoFocus />
+    </FormItem>
+    <div class="fp-form-actions">
+        <Button OnClick="() => OnClose.InvokeAsync(null)">Cancelar</Button>
+        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="saving">Guardar</Button>
+    </div>
+</Form>
+
+<style>
+    .fp-form-actions {
+        display: flex !important;
+        justify-content: flex-end !important;
+        gap: 8px !important;
+    }
+</style>
+
+@code {
+    /// <summary>Planta a guardar (Id 0: nueva).</summary>
+    [Parameter, EditorRequired] public FloorFormViewModel Floor { get; set; } = new();
+
+    /// <summary>Se llama con el Id de la planta guardada, o null si se canceló.</summary>
+    [Parameter] public EventCallback<int?> OnClose { get; set; }
+
+    private bool saving;
+
+    private async Task OnFinish()
+    {
+        saving = true;
+        var (result, id) = await FloorPlanService.SaveFloor(Mapper.Map<FloorFormDto>(Floor));
+        saving = false;
+
+        if (!result.Succeeded)
+        {
+            await Message.ErrorAsync(result.Error ?? "No se pudo guardar la planta.");
+            return;
+        }
+        await OnClose.InvokeAsync(id);
+    }
+}

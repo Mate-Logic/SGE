@@ -10,6 +10,9 @@
     --sge-border: #e2e7ee !important;
     --sge-text: #1b2533 !important;
     --sge-text-secondary: #5b6778 !important;
+    /* Paredes del plano de la escuela: opaco, para que la pared que comparten dos salones se vea una sola */
+    --sge-plan-wall: #12304f !important;
+    --sge-plan-selected: #2f6fb3 !important;
 
     --ant-primary-1: #f1f2f4 !important;
     --ant-primary-2: #e1e4e8 !important;
@@ -67,6 +70,8 @@ html[data-theme="dark"] {
     --sge-border: #303030 !important;
     --sge-text: rgba(255, 255, 255, 0.85) !important;
     --sge-text-secondary: rgba(255, 255, 255, 0.55) !important;
+    --sge-plan-wall: #7d8794 !important;
+    --sge-plan-selected: #6ea8e8 !important;
 
     --ant-primary-1: #1b1d21 !important;
     --ant-primary-2: #252a32 !important;

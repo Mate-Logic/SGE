@@ -728,6 +728,13 @@ namespace SGE.Data.Migrations
                     b.Property<int?>("CategoryId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("FloorId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Length")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
                     b.Property<string>("Location")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -739,9 +746,23 @@ namespace SGE.Data.Migrations
                     b.Property<int?>("OrientationId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("PlanX")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<decimal?>("PlanY")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<decimal?>("Width")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("FloorId");
 
                     b.HasIndex("OrientationId");
 
@@ -811,6 +832,30 @@ namespace SGE.Data.Migrations
                     b.HasIndex("ReservableAreaId");
 
                     b.ToTable("Reservations");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.SchoolArea.Floor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Floors");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.SchoolSettings", b =>
@@ -976,6 +1021,14 @@ namespace SGE.Data.Migrations
 
                     b.Property<int?>("MonitorId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("PlanX")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<decimal?>("PlanY")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
 
                     b.HasIndex("LocationId");
 
@@ -1283,12 +1336,19 @@ namespace SGE.Data.Migrations
                         .WithMany("Areas")
                         .HasForeignKey("CategoryId");
 
+                    b.HasOne("SGE.Data.Models.SchoolArea.Floor", "Floor")
+                        .WithMany("Areas")
+                        .HasForeignKey("FloorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("SGE.Data.Models.Orientation", "Orientation")
                         .WithMany()
                         .HasForeignKey("OrientationId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Category");
+
+                    b.Navigation("Floor");
 
                     b.Navigation("Orientation");
                 });
@@ -1466,6 +1526,11 @@ namespace SGE.Data.Migrations
                     b.Navigation("AvailableSchedules");
 
                     b.Navigation("Reservations");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.SchoolArea.Floor", b =>
+                {
+                    b.Navigation("Areas");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.Categories.AreaCategory", b =>

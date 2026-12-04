@@ -49,6 +49,9 @@ namespace SGE.Data
         public DbSet<AvailableSchedule> AvailableSchedules { get; set; }
         public DbSet<ReservableArea> ReservableAreas { get; set; }
 
+        // Plantas del plano del edificio
+        public DbSet<Floor> Floors { get; set; }
+
         // Orientaciones de la escuela (se cargan desde Administración)
         public DbSet<Orientation> Orientations { get; set; }
 
@@ -68,6 +71,17 @@ namespace SGE.Data
             modelBuilder.Entity<Orientation>()
                 .HasIndex(o => o.Name)
                 .IsUnique();
+
+            // Plano: nombre de planta único; al borrar una planta sus salones quedan sin ubicar
+            modelBuilder.Entity<Floor>()
+                .HasIndex(f => f.Name)
+                .IsUnique();
+
+            modelBuilder.Entity<Area>()
+                .HasOne(a => a.Floor)
+                .WithMany(f => f.Areas)
+                .HasForeignKey(a => a.FloorId)
+                .OnDelete(DeleteBehavior.SetNull);
 
             modelBuilder.Entity<Area>()
                 .HasOne(a => a.Orientation)

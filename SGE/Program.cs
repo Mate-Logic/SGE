@@ -119,6 +119,7 @@ namespace SGE
             builder.Services.AddScoped<IUserAccountService, UserAccountService>();
             builder.Services.AddScoped<IOrientationService, OrientationService>();
             builder.Services.AddScoped<IAreaService, AreaService>();
+            builder.Services.AddScoped<IFloorPlanService, FloorPlanService>();
             builder.Services.AddScoped<IImageService, ImageService>();
             builder.Services.AddScoped<ICategoryService, CategoryService>();
             builder.Services.AddScoped<ILoanService, LoanService>();

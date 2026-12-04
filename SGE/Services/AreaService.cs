@@ -35,6 +35,9 @@ namespace SGE.Services
 
         public async Task<int?> SaveArea(AreaFormDto save)
         {
+            if (HasPartialDimensions(save))
+                return null;
+
             try
             {
                 // El mapeo está en Data/Mapping/AreaMapping
@@ -67,16 +70,22 @@ namespace SGE.Services
             Area? area = await _context.Areas.FindAsync(newArea.Id);
             if (area == null)
                 throw new InvalidOperationException("No se encontró el Area.");
+            if (HasPartialDimensions(newArea))
+                throw new InvalidOperationException("Hay que cargar el ancho y el largo del salón, o ninguno de los dos.");
             try
             {
-                // Copia nombre, ubicación, tipo y orientación (el Id no se toca)
+                // Copia nombre, ubicación, tipo, medidas y orientación (el Id no se toca)
                 _mapper.Map(newArea, area);
 
                 // Sin categoría en el formulario se conserva la que tenía
                 if (await GetOrCreateCategory(newArea.Category) is { } category)
                     area.Category = category;
 
+                KeepDrawable(area);
                 await _context.SaveChangesAsync();
+
+                if (area.Width is { } width && area.Length is { } length)
+                    await FloorPlanService.ResetDesktopsOutside(_context, area.Id, width, length);
             }
             catch (DbUpdateException ex)
             {
@@ -111,6 +120,23 @@ namespace SGE.Services
                 .ProjectToType<AreaDto>(_mapper.Config)
                 .ToListAsync();
         }
+
+        /// <summary>
+        /// Sin medidas el salón no se puede dibujar: si se borran, queda sin ubicar en el plano.
+        /// </summary>
+        private static void KeepDrawable(Area area)
+        {
+            if (area.Width is not null && area.Length is not null)
+                return;
+            area.FloorId = null;
+            area.PlanX = null;
+            area.PlanY = null;
+        }
+
+        /// <summary>
+        /// Las medidas se cargan juntas: el ancho sin el largo (o al revés) no forma un rectángulo.
+        /// </summary>
+        private static bool HasPartialDimensions(AreaFormDto area) => area.Width.HasValue != area.Length.HasValue;
 
         /// <summary>
         /// Categoría de salón con ese nombre; si no existe, la crea. Null si no hay nombre o no es válido.

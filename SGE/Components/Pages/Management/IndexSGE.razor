@@ -22,8 +22,8 @@
 	</header>
 
 	<div class="sge-home__sections">
-		@*Préstamos y peticiones: solo los roles que pueden usarlos. Correo educativo: todos salvo los tutores, si la escuela lo activó*@
-		@if (canUseLoans || canRequestEmail)
+		@*Préstamos y peticiones: solo los roles que pueden usarlos. Correo educativo: todos salvo los tutores, si la escuela lo activó. Plano: todo el personal*@
+		@if (canUseLoans || canRequestEmail || canSeePlan)
 		{
 			<section class="sge-home__section">
 				<h2 class="sge-home__section-title">General</h2>
@@ -36,6 +36,10 @@
 					@if (canRequestEmail)
 					{
 						<HomeTile Icon="mail" Title="Correo educativo" Description="Solicitar la cuenta de la escuela" Href="/SGE/CorreoEducativo" />
+					}
+					@if (canSeePlan)
+					{
+						<HomeTile Icon="environment" Title="Plano de la escuela" Description="Salones y computadoras de cada planta" Href="/SGE/Planos" />
 					}
 				</div>
 			</section>
@@ -216,7 +220,7 @@
 	private bool hasSchoolRole;
 	private bool educationalEmailEnabled;
 	// Accesos de la sección «General» (las pantallas vuelven a comprobar los roles con [Authorize])
-	private bool canUseLoans, canRequestEmail;
+	private bool canUseLoans, canRequestEmail, canSeePlan;
 	private QRAccountRequest? qrModal;
 	// El saludo usa solo el primer nombre («Bernardo Andrés» → «Bernardo»)
 	private string? FirstName => userName?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
@@ -241,6 +245,7 @@
 			// El administrador es solo del sistema: no tiene asistencia
 			hasSchoolRole = userRole != null && AppRoles.Funcionales.Contains(userRole);
 			canUseLoans = AppRoles.PrestamosYPeticiones.Split(',').Any(user.IsInRole);
+			canSeePlan = AppRoles.Personal.Split(',').Any(user.IsInRole);
 			canRequestEmail = educationalEmailEnabled && AppRoles.CorreoEducativo.Split(',').Any(user.IsInRole);
 		}
 	}
