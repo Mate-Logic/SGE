@@ -728,6 +728,10 @@ namespace SGE.Data.Migrations
                     b.Property<int?>("CategoryId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("Length")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
                     b.Property<string>("Location")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -738,6 +742,10 @@ namespace SGE.Data.Migrations
 
                     b.Property<int?>("OrientationId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("Width")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
 
                     b.HasKey("Id");
 

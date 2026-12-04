@@ -24,6 +24,12 @@
             <FormItem Label="Tipo de Área">
                 <EnumSelect TEnum="TypeArea" @bind-Value="@areaVM.AreaType" />
             </FormItem>
+            <FormItem Label="Ancho (m)">
+                <AntDesign.InputNumber TValue="decimal?" @bind-Value="@areaVM.Width" Min="0.5m" Max="1000m" Step="0.5m" Precision="2" PlaceHolder="Opcional" Style="width: 100%;" />
+            </FormItem>
+            <FormItem Label="Largo (m)">
+                <AntDesign.InputNumber TValue="decimal?" @bind-Value="@areaVM.Length" Min="0.5m" Max="1000m" Step="0.5m" Precision="2" PlaceHolder="Opcional" Style="width: 100%;" />
+            </FormItem>
             @* Categoría *@
             <FormItem Label="Seleccione la categoría">
                 <AutoComplete @bind-Value="@areaVM.Category" Options="@categories" Style="min-width:200px" />
@@ -66,6 +72,12 @@
     }
     private async Task OnFinish()
     {
+        if (areaVM.HasPartialDimensions)
+        {
+            await message.WarningAsync("Cargá el ancho y el largo del salón, o dejá los dos vacíos.");
+            return;
+        }
+
         // La categoría se crea (si no existe) al guardar el salón
         areaVM.OrientationId = int.TryParse(selectedOrientation, out var orientationId) ? orientationId : null;
         int? savedId = await AreaService.SaveArea(Mapper.Map<AreaFormDto>(areaVM));
@@ -78,7 +90,7 @@
             selectedOrientation = NoOrientation;
             await OnClose.InvokeAsync(true);
             StateHasChanged();
-            await message.SuccessAsync("Se registro el salón");
+            await message.SuccessAsync("Se registró el salón");
         }
         else
         {
