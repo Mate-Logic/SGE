@@ -52,8 +52,6 @@ namespace SGE.Data
         // Orientaciones de la escuela (se cargan desde Administración)
         public DbSet<Orientation> Orientations { get; set; }
 
-        // Inscripciones
-        public DbSet<SchoolEnrollment> Inscriptions { get; set; }
         public DbSet<SchoolSettings> SchoolSettings { get; set; }
 
         public SGEDbContext(DbContextOptions<SGEDbContext> options) : base(options)

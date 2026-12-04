@@ -813,29 +813,6 @@ namespace SGE.Data.Migrations
                     b.ToTable("Reservations");
                 });
 
-            modelBuilder.Entity("SGE.Data.Models.SchoolEnrollment", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("EndDate")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<string>("GoogleFormLink")
-                        .IsRequired()
-                        .HasColumnType("longtext");
-
-                    b.Property<DateTime>("StartDate")
-                        .HasColumnType("datetime(6)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Inscriptions");
-                });
-
             modelBuilder.Entity("SGE.Data.Models.SchoolSettings", b =>
                 {
                     b.Property<int>("Id")
