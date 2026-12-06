@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using SGE.Data.Enums;
 using SGE.Shared;
 
 namespace SGE.Data.ViewModels
@@ -68,9 +67,6 @@ namespace SGE.Data.ViewModels
 
         /// <summary>Rol funcional (Directivo, Ematp, Profesor, ...). Puede quedar vacío.</summary>
         public string? FunctionalRole { get; set; }
-
-        /// <summary>Turno del estudiante. Obligatorio si el rol es Estudiante; no tiene valor por defecto.</summary>
-        public TypeShifts? Shift { get; set; }
 
         /// <summary>Año que cursa el estudiante. Obligatorio si el rol es Estudiante.</summary>
         public int? SchoolYearId { get; set; }

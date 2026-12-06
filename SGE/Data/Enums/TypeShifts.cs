@@ -8,7 +8,7 @@ namespace SGE.Data.Enums
         Morning,
         [Display(Name = "Tarde")]
         Afternoon,
-        [Display(Name = "Nocturno")]
+        [Display(Name = "Noche")]
         Night
     }
 }

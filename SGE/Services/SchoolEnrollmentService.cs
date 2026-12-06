@@ -15,12 +15,14 @@ namespace SGE.Services
     {
         Task<List<SchoolYearOptionDto>> GetSchoolYearsAsync();
         Task<List<DivisionOptionDto>> GetDivisionOptionsAsync();
+        Task<List<DivisionAreaOptionDto>> GetDivisionAreaOptionsAsync();
         Task<List<DivisionManagementDto>> GetDivisionsAsync();
         Task<List<PreceptorOptionDto>> GetPreceptorsAsync();
         Task<List<DivisionPreceptorAssignmentDto>> GetAssignmentHistoryAsync(int divisionId);
         Task<OperationResult> CreateSchoolYearAsync(int number);
         Task<OperationResult> DeleteSchoolYearAsync(int id);
-        Task<OperationResult> CreateDivisionAsync(int schoolYearId, string name, string titularPreceptorId);
+        Task<OperationResult> CreateDivisionAsync(int schoolYearId, string name, string titularPreceptorId, int areaId, TypeShifts shift);
+        Task<OperationResult> ConfigureDivisionAsync(int divisionId, int areaId, TypeShifts shift);
         Task<OperationResult> RenameDivisionAsync(int id, string name);
         Task<OperationResult> DeleteDivisionAsync(int id);
         Task<OperationResult> AssignTitularAsync(int divisionId, string preceptorId, DateOnly startDate);
@@ -43,6 +45,12 @@ namespace SGE.Services
             context.Divisions.AsNoTracking()
                 .OrderBy(d => d.SchoolYear.Number).ThenBy(d => d.Name)
                 .ProjectToType<DivisionOptionDto>(mapper.Config)
+                .ToListAsync();
+
+        public Task<List<DivisionAreaOptionDto>> GetDivisionAreaOptionsAsync() =>
+            context.Areas.AsNoTracking()
+                .OrderBy(a => a.Name)
+                .ProjectToType<DivisionAreaOptionDto>(mapper.Config)
                 .ToListAsync();
 
         public Task<List<DivisionManagementDto>> GetDivisionsAsync() =>
@@ -97,18 +105,31 @@ namespace SGE.Services
             return OperationResult.Ok();
         }
 
-        public async Task<OperationResult> CreateDivisionAsync(int schoolYearId, string name, string titularPreceptorId)
+        public async Task<OperationResult> CreateDivisionAsync(
+            int schoolYearId,
+            string name,
+            string titularPreceptorId,
+            int areaId,
+            TypeShifts shift)
         {
             var clean = CleanDivisionName(name);
             if (ValidateDivisionName(clean) is { } invalid) return invalid;
             if (!await context.SchoolYears.AnyAsync(y => y.Id == schoolYearId))
                 return OperationResult.Fail("El año seleccionado ya no existe.");
+            if (!await IsValidDivisionConfigurationAsync(areaId, shift))
+                return OperationResult.Fail("Elegí un salón y un turno válidos.");
             if (!await IsPreceptorAsync(titularPreceptorId))
                 return OperationResult.Fail("Elegí un preceptor titular válido.");
             if (await DivisionNameExistsAsync(schoolYearId, clean, exceptId: null))
                 return OperationResult.Fail($"La división «{clean}» ya existe en ese año.");
 
-            var division = new Division { SchoolYearId = schoolYearId, Name = clean };
+            var division = new Division
+            {
+                SchoolYearId = schoolYearId,
+                Name = clean,
+                AreaId = areaId,
+                Shift = shift
+            };
             context.Divisions.Add(division);
             context.DivisionPreceptorAssignments.Add(new DivisionPreceptorAssignment
             {
@@ -117,6 +138,20 @@ namespace SGE.Services
                 Role = DivisionPreceptorRole.Titular,
                 StartDate = DateOnly.FromDateTime(DateTime.Today)
             });
+            await context.SaveChangesAsync();
+            return OperationResult.Ok();
+        }
+
+        public async Task<OperationResult> ConfigureDivisionAsync(int divisionId, int areaId, TypeShifts shift)
+        {
+            if (!await IsValidDivisionConfigurationAsync(areaId, shift))
+                return OperationResult.Fail("Elegí un salón y un turno válidos.");
+
+            var division = await context.Divisions.FindAsync(divisionId);
+            if (division is null) return OperationResult.Fail("La división ya no existe.");
+
+            division.AreaId = areaId;
+            division.Shift = shift;
             await context.SaveChangesAsync();
             return OperationResult.Ok();
         }
@@ -243,6 +278,9 @@ namespace SGE.Services
              join role in context.Roles on userRole.RoleId equals role.Id
              where person.PersonId == preceptorId && role.Name == AppRoles.Preceptor
              select person.PersonId).AnyAsync();
+
+        private async Task<bool> IsValidDivisionConfigurationAsync(int areaId, TypeShifts shift) =>
+            Enum.IsDefined(shift) && await context.Areas.AnyAsync(a => a.Id == areaId);
 
         private Task<bool> DivisionNameExistsAsync(int schoolYearId, string name, int? exceptId) =>
             context.Divisions.AnyAsync(d => d.SchoolYearId == schoolYearId

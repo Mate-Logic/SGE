@@ -119,16 +119,6 @@
             }
             @if (selectedRole == AppRoles.Estudiante)
             {
-                <FormItem Label="Turno">
-                    <Select TItem="string" TItemValue="string" @bind-Value="selectedShift" Placeholder="Elegí el turno" Style="width: 100%;">
-                        <SelectOptions>
-                            @foreach (var shift in Enum.GetValues<TypeShifts>())
-                            {
-                                <SelectOption TItem="string" TItemValue="string" Value="@shift.ToString()" Label="@shift.GetDisplayName()" />
-                            }
-                        </SelectOptions>
-                    </Select>
-                </FormItem>
                 <FormItem Label="Año">
                     <Select TItem="string" TItemValue="string" @bind-Value="selectedSchoolYearId" @bind-Value:after="SchoolYearChanged"
                             Placeholder="@(schoolYears.Count == 0 ? "No hay años cargados" : "Elegí el año")" Style="width: 100%;">
@@ -140,18 +130,27 @@
                         </SelectOptions>
                     </Select>
                 </FormItem>
-                <FormItem Label="División (opcional)">
+                <FormItem Label="División (opcional)" Help="El turno lo configura Dirección y se hereda de la división.">
                     <Select TItem="string" TItemValue="string" @bind-Value="selectedDivisionId"
                             Disabled="@string.IsNullOrEmpty(selectedSchoolYearId)" Placeholder="Sin división asignada" Style="width: 100%;">
                         <SelectOptions>
                             <SelectOption TItem="string" TItemValue="string" Value="@NoDivision" Label="Sin división asignada" />
                             @foreach (var division in DivisionsForSelectedYear)
                             {
-                                <SelectOption TItem="string" TItemValue="string" Value="@division.Id.ToString()" Label="@division.Name" />
+                                <SelectOption TItem="string" TItemValue="string" Value="@division.Id.ToString()"
+                                              Label="@($"{division.Name}{(division.IsConfigured ? "" : " (configuración pendiente)")}")"
+                                              Disabled="@(!division.IsConfigured && division.Id.ToString() != selectedDivisionId)" />
                             }
                         </SelectOptions>
                     </Select>
                 </FormItem>
+                @if (selectedDivisionId is not null
+                    && DivisionsForSelectedYear.FirstOrDefault(d => d.Id.ToString() == selectedDivisionId) is { } selectedDivision)
+                {
+                    <FormItem Label="Turno del curso">
+                        @(selectedDivision.Shift?.GetDisplayName() ?? "Pendiente de configurar por Dirección")
+                    </FormItem>
+                }
                 @if (NeedsOrientation)
                 {
                     <FormItem Label="Orientación">
@@ -226,7 +225,6 @@
     private bool saving;
     private UserFormViewModel formModel = new();
     private string selectedRole = NoRole;
-    private string? selectedShift;
     private string? selectedSchoolYearId;
     private string? selectedDivisionId;
     private string? selectedOrientation;
@@ -289,7 +287,6 @@
     {
         formModel = new UserFormViewModel();
         selectedRole = NoRole;
-        selectedShift = null;
         selectedSchoolYearId = null;
         selectedDivisionId = null;
         selectedOrientation = null;
@@ -316,7 +313,6 @@
             DivisionId = user.DivisionId
         };
         selectedRole = user.FunctionalRole ?? NoRole;
-        selectedShift = user.Shift?.ToString();
         selectedSchoolYearId = user.SchoolYearId?.ToString();
         selectedDivisionId = user.DivisionId?.ToString();
         selectedOrientation = user.OrientationId?.ToString();
@@ -343,7 +339,6 @@
         formModel.FunctionalRole = string.IsNullOrEmpty(selectedRole) ? null : selectedRole;
         var isStudent = formModel.FunctionalRole == AppRoles.Estudiante;
         formModel.ManagesComputers = formModel.FunctionalRole == AppRoles.Ematp && formModel.ManagesComputers;
-        formModel.Shift = isStudent && Enum.TryParse<TypeShifts>(selectedShift, out var shift) ? shift : null;
         formModel.SchoolYearId = isStudent && int.TryParse(selectedSchoolYearId, out var schoolYearId) ? schoolYearId : null;
         formModel.DivisionId = isStudent && int.TryParse(selectedDivisionId, out var divisionId) ? divisionId : null;
         var isEmatp = formModel.FunctionalRole == AppRoles.Ematp;

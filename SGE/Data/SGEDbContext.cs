@@ -92,6 +92,17 @@ namespace SGE.Data
                 .HasForeignKey(d => d.SchoolYearId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            modelBuilder.Entity<Division>()
+                .HasOne(d => d.Area)
+                .WithMany()
+                .HasForeignKey(d => d.AreaId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Division>()
+                .Property(d => d.Shift)
+                .HasConversion<string>()
+                .HasMaxLength(255);
+
             modelBuilder.Entity<Student>()
                 .HasOne(s => s.SchoolYear)
                 .WithMany(y => y.Students)
@@ -290,12 +301,6 @@ namespace SGE.Data
             modelBuilder
             .Entity<Professor>()
                 .Property(p => p.EducationLevel)
-                .HasConversion<string>()
-                .HasMaxLength(255);
-
-            modelBuilder
-            .Entity<Student>()
-                .Property(p => p.Shift)
                 .HasConversion<string>()
                 .HasMaxLength(255);
 

@@ -3,6 +3,7 @@ using SGE.Data.DTOs;
 using SGE.Data.Enums;
 using SGE.Data.Models;
 using SGE.Data.Models.People;
+using SGE.Data.Models.SchoolArea;
 
 namespace SGE.Data.Mapping
 {
@@ -12,11 +13,15 @@ namespace SGE.Data.Mapping
         {
             config.NewConfig<SchoolYear, SchoolYearOptionDto>();
 
+            config.NewConfig<Area, DivisionAreaOptionDto>();
+
             config.NewConfig<Division, DivisionOptionDto>()
-                .Map(dest => dest.SchoolYearNumber, src => src.SchoolYear.Number);
+                .Map(dest => dest.SchoolYearNumber, src => src.SchoolYear.Number)
+                .Map(dest => dest.AreaName, src => src.Area != null ? src.Area.Name : null);
 
             config.NewConfig<Division, DivisionManagementDto>()
                 .Map(dest => dest.SchoolYearNumber, src => src.SchoolYear.Number)
+                .Map(dest => dest.AreaName, src => src.Area != null ? src.Area.Name : null)
                 .Map(dest => dest.StudentCount, src => src.Students.Count)
                 .Map(dest => dest.TitularPreceptorId, src => src.PreceptorAssignments
                     .Where(a => a.Role == DivisionPreceptorRole.Titular && a.EndDate == null)

@@ -1,5 +1,6 @@
 @page "/SGE/Directivo/AnosDivisiones"
 @using SGE.Components.Layout
+@using SGE.Data.Enums
 @using SGE.Data.ViewModels
 @using SGE.Services
 @layout SGELayout
@@ -9,7 +10,7 @@
 @inject IMapper Mapper
 
 <SgePage Title="Años y divisiones">
-    <Description>Configurá los años y sus divisiones, y asigná preceptores titulares o suplentes.</Description>
+    <Description>Configurá los años, las divisiones, su salón y turno, y asigná preceptores titulares o suplentes.</Description>
     <Actions>
         <Flex Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
             <AntDesign.InputNumber TValue="int?" @bind-Value="newYearNumber" Min="1" Max="10" PlaceHolder="Año" />
@@ -23,6 +24,22 @@
                 </SelectOptions>
             </Select>
             <Input @bind-Value="newDivisionName" MaxLength="10" Placeholder="División (A, B…)" Style="width: 150px;" OnPressEnter="CreateDivision" />
+            <Select TItem="string" TItemValue="string" @bind-Value="newAreaId" Placeholder="Salón" Style="width: 200px;">
+                <SelectOptions>
+                    @foreach (var area in areas)
+                    {
+                        <SelectOption TItem="string" TItemValue="string" Value="@area.Id.ToString()" Label="@($"{area.Name} — {area.Location}")" />
+                    }
+                </SelectOptions>
+            </Select>
+            <Select TItem="string" TItemValue="string" @bind-Value="newShift" Placeholder="Turno" Style="width: 130px;">
+                <SelectOptions>
+                    @foreach (var shift in Enum.GetValues<TypeShifts>())
+                    {
+                        <SelectOption TItem="string" TItemValue="string" Value="@shift.ToString()" Label="@shift.GetDisplayName()" />
+                    }
+                </SelectOptions>
+            </Select>
             <Select TItem="string" TItemValue="string" @bind-Value="selectedInitialTitularId" Placeholder="Preceptor titular" Style="width: 220px;">
                 <SelectOptions>
                     @foreach (var preceptor in preceptors)
@@ -32,7 +49,10 @@
                 </SelectOptions>
             </Select>
             <Button OnClick="CreateDivision"
-                    Disabled="@(string.IsNullOrEmpty(selectedSchoolYearId) || string.IsNullOrEmpty(selectedInitialTitularId))"
+                    Disabled="@(string.IsNullOrEmpty(selectedSchoolYearId)
+                        || string.IsNullOrEmpty(selectedInitialTitularId)
+                        || string.IsNullOrEmpty(newAreaId)
+                        || string.IsNullOrEmpty(newShift))"
                     Loading="saving">
                 <Icon Type="plus" /> Agregar división
             </Button>
@@ -46,6 +66,10 @@
         else if (preceptors.Count == 0)
         {
             <Alert Type="AlertType.Warning" ShowIcon Message="Para crear divisiones, primero un administrador debe cargar usuarios con el rol de preceptor en Administración → Usuarios." />
+        }
+        else if (areas.Count == 0)
+        {
+            <Alert Type="AlertType.Warning" ShowIcon Message="Para crear divisiones, primero hay que cargar los salones en Administración → Salones." />
         }
         <Table TItem="DivisionManagementViewModel" Class="sge-table" DataSource="@divisions" Loading="loading" PageSize="50" Responsive>
             <TitleTemplate>
@@ -65,6 +89,26 @@
             </TitleTemplate>
             <ColumnDefinitions>
                 <PropertyColumn Title="Curso" Property="@(d => d.CourseName)" Sortable />
+                <Column Title="Salón" TData="string">
+                    @if (context.AreaName is null)
+                    {
+                        <Tag Color="TagColor.Orange">Sin asignar</Tag>
+                    }
+                    else
+                    {
+                        @context.AreaName
+                    }
+                </Column>
+                <Column Title="Turno" TData="string">
+                    @if (context.Shift is { } shift)
+                    {
+                        @shift.GetDisplayName()
+                    }
+                    else
+                    {
+                        <Tag Color="TagColor.Orange">Sin asignar</Tag>
+                    }
+                </Column>
                 <Column Title="Estudiantes" TData="int">@context.StudentCount</Column>
                 <Column Title="Preceptor titular" TData="string">
                     @if (context.TitularPreceptorName is null)
@@ -86,8 +130,10 @@
                         <span>@context.SubstitutePreceptorName (desde @context.SubstituteStartDate?.ToString("dd/MM/yyyy"), en curso)</span>
                     }
                 </Column>
-                <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="230">
+                <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="270">
                     <div class="sge-row-actions">
+                        <RowAction Label="@(context.AreaId is null || context.Shift is null ? "Asignar salón y turno" : "Cambiar salón y turno")"
+                                   Icon="edit" OnClick="() => OpenConfiguration(context)" />
                         <RowAction Label="Renombrar división" Icon="edit" OnClick="() => OpenRename(context)" />
                         <RowAction Label="Asignar titular" Icon="user" OnClick="() => OpenAssignment(context, false)" />
                         @if (context.SubstituteAssignmentId is null)
@@ -113,6 +159,33 @@
 {
     <Modal Visible="true" Title="@($"Renombrar {renaming.CourseName}")" OnOk="SaveRename" OnCancel="() => renaming = null" OkText="@("Guardar")" CancelText="@("Cancelar")">
         <Input @bind-Value="renameValue" MaxLength="10" OnPressEnter="SaveRename" />
+    </Modal>
+}
+
+@if (configuringDivision is not null)
+{
+    <Modal Visible="true" Title="@($"Salón y turno de {configuringDivision.CourseName}")"
+           OnOk="SaveConfiguration" OnCancel="() => configuringDivision = null" OkText="@("Guardar")" CancelText="@("Cancelar")">
+        <FormItem Label="Salón">
+            <Select TItem="string" TItemValue="string" @bind-Value="configurationAreaId" Placeholder="Elegí el salón" Style="width: 100%;">
+                <SelectOptions>
+                    @foreach (var area in areas)
+                    {
+                        <SelectOption TItem="string" TItemValue="string" Value="@area.Id.ToString()" Label="@($"{area.Name} — {area.Location}")" />
+                    }
+                </SelectOptions>
+            </Select>
+        </FormItem>
+        <FormItem Label="Turno">
+            <Select TItem="string" TItemValue="string" @bind-Value="configurationShift" Placeholder="Elegí el turno" Style="width: 100%;">
+                <SelectOptions>
+                    @foreach (var shift in Enum.GetValues<TypeShifts>())
+                    {
+                        <SelectOption TItem="string" TItemValue="string" Value="@shift.ToString()" Label="@shift.GetDisplayName()" />
+                    }
+                </SelectOptions>
+            </Select>
+        </FormItem>
     </Modal>
 }
 
@@ -171,6 +244,7 @@
 @code {
     private List<SchoolYearOptionViewModel> schoolYears = new();
     private List<DivisionManagementViewModel> divisions = new();
+    private List<DivisionAreaOptionViewModel> areas = new();
     private List<PreceptorOptionViewModel> preceptors = new();
     private List<DivisionPreceptorAssignmentViewModel> assignmentHistory = new();
     private bool loading = true;
@@ -179,6 +253,11 @@
     private string? selectedSchoolYearId;
     private string? selectedInitialTitularId;
     private string? newDivisionName;
+    private string? newAreaId;
+    private string? newShift;
+    private DivisionManagementViewModel? configuringDivision;
+    private string? configurationAreaId;
+    private string? configurationShift;
     private DivisionManagementViewModel? renaming;
     private string? renameValue;
     private DivisionManagementViewModel? assignmentDivision;
@@ -199,6 +278,7 @@
         loading = true;
         schoolYears = Mapper.Map<List<SchoolYearOptionViewModel>>(await SchoolEnrollment.GetSchoolYearsAsync());
         divisions = Mapper.Map<List<DivisionManagementViewModel>>(await SchoolEnrollment.GetDivisionsAsync());
+        areas = Mapper.Map<List<DivisionAreaOptionViewModel>>(await SchoolEnrollment.GetDivisionAreaOptionsAsync());
         preceptors = Mapper.Map<List<PreceptorOptionViewModel>>(await SchoolEnrollment.GetPreceptorsAsync());
         if ((selectedInitialTitularId is null || preceptors.All(p => p.Id != selectedInitialTitularId))
             && preceptors.Count > 0)
@@ -241,9 +321,12 @@
     private async Task CreateDivision()
     {
         if (!int.TryParse(selectedSchoolYearId, out var yearId)
-            || string.IsNullOrEmpty(selectedInitialTitularId)) return;
+            || string.IsNullOrEmpty(selectedInitialTitularId)
+            || !int.TryParse(newAreaId, out var areaId)
+            || !Enum.TryParse<TypeShifts>(newShift, out var shift)) return;
         saving = true;
-        var result = await SchoolEnrollment.CreateDivisionAsync(yearId, newDivisionName ?? string.Empty, selectedInitialTitularId);
+        var result = await SchoolEnrollment.CreateDivisionAsync(
+            yearId, newDivisionName ?? string.Empty, selectedInitialTitularId, areaId, shift);
         saving = false;
         if (!result.Succeeded)
         {
@@ -253,6 +336,33 @@
         newDivisionName = null;
         await Load();
         await message.SuccessAsync("División agregada.");
+    }
+
+    private void OpenConfiguration(DivisionManagementViewModel division)
+    {
+        configuringDivision = division;
+        configurationAreaId = division.AreaId?.ToString();
+        configurationShift = division.Shift?.ToString();
+    }
+
+    private async Task SaveConfiguration()
+    {
+        if (configuringDivision is null
+            || !int.TryParse(configurationAreaId, out var areaId)
+            || !Enum.TryParse<TypeShifts>(configurationShift, out var shift)) return;
+
+        saving = true;
+        var result = await SchoolEnrollment.ConfigureDivisionAsync(configuringDivision.Id, areaId, shift);
+        saving = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo guardar el salón y el turno.");
+            return;
+        }
+
+        configuringDivision = null;
+        await Load();
+        await message.SuccessAsync("Salón y turno guardados.");
     }
 
     private void OpenRename(DivisionManagementViewModel division)

@@ -1,13 +1,10 @@
-﻿using SGE.Data.Enums;
-using SGE.Data.Models;
+﻿using SGE.Data.Models;
 using SGE.Data.Models.People;
 
 namespace SGE.Data.Models.Personal
 {
     public class Student : Person
     {
-        public TypeShifts Shift { get; set; }
-
         /// <summary>Año que cursa. Puede quedar sin asignar hasta completar la inscripción.</summary>
         public int? SchoolYearId { get; set; }
         public SchoolYear? SchoolYear { get; set; }

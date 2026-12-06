@@ -68,7 +68,7 @@ namespace SGE.Services
                 .Select(s => new
                 {
                     s.PersonId,
-                    s.Shift,
+                    Shift = s.Division != null ? s.Division.Shift : null,
                     s.SchoolYearId,
                     SchoolYear = s.SchoolYear != null ? s.SchoolYear.Number : (int?)null,
                     s.DivisionId,
@@ -340,14 +340,13 @@ namespace SGE.Services
         }
 
         /// <summary>
-        /// Datos propios del estudiante: turno y año obligatorios; orientación obligatoria desde el año
-        /// configurado y vacía antes (ciclo básico). Para otros roles se descartan.
+        /// Datos propios del estudiante: el año es obligatorio y el turno se obtiene de su división.
+        /// La orientación es obligatoria desde el año configurado y queda vacía antes (ciclo básico).
         /// </summary>
         private async Task<AccountResult?> ValidateStudentAsync(UserFormDto model)
         {
             if (model.FunctionalRole != AppRoles.Estudiante)
             {
-                model.Shift = null;
                 model.SchoolYearId = null;
                 model.DivisionId = null;
                 // El EMATP puede tener la orientación de su depósito (opcional); el resto de los roles, no
@@ -362,17 +361,29 @@ namespace SGE.Services
             var school = await schoolSettings.GetAsync();
             var startYear = school.OrientationStartYear;
 
-            if (model.Shift is null)
-                return AccountResult.Fail("Elegí el turno del estudiante.");
             if (model.SchoolYearId is not { } schoolYearId)
                 return AccountResult.Fail("Elegí el año del estudiante.");
             var selectedYear = await context.SchoolYears.AsNoTracking()
                 .SingleOrDefaultAsync(y => y.Id == schoolYearId);
             if (selectedYear is null)
                 return AccountResult.Fail("El año elegido ya no existe.");
-            if (model.DivisionId is { } divisionId
-                && !await context.Divisions.AnyAsync(d => d.Id == divisionId && d.SchoolYearId == schoolYearId))
-                return AccountResult.Fail("La división elegida no pertenece al año seleccionado.");
+            if (model.DivisionId is { } divisionId)
+            {
+                var division = await context.Divisions.AsNoTracking()
+                    .Where(d => d.Id == divisionId && d.SchoolYearId == schoolYearId)
+                    .Select(d => new { d.AreaId, d.Shift })
+                    .SingleOrDefaultAsync();
+                if (division is null)
+                    return AccountResult.Fail("La división elegida no pertenece al año seleccionado.");
+                if (division.AreaId is null || division.Shift is null)
+                {
+                    var isAlreadyAssigned = model.Id is not null
+                        && await context.People.OfType<Student>()
+                            .AnyAsync(s => s.PersonId == model.Id && s.DivisionId == divisionId);
+                    if (!isAlreadyAssigned)
+                        return AccountResult.Fail("La división todavía no tiene salón y turno configurados por Dirección.");
+                }
+            }
 
             if (selectedYear.Number < startYear)
             {
@@ -509,12 +520,11 @@ namespace SGE.Services
                     .SetProperty(p => p.BirthDate, model.BirthDate)
                     .SetProperty(p => p.EducationalEmail, model.EducationalEmail));
 
-            if (type == TypePerson.Student && model.Shift is { } shift)
+            if (type == TypePerson.Student)
             {
                 await context.People.OfType<Student>()
                     .Where(s => s.PersonId == user.Id)
                     .ExecuteUpdateAsync(s => s
-                        .SetProperty(p => p.Shift, shift)
                         .SetProperty(p => p.SchoolYearId, model.SchoolYearId)
                         .SetProperty(p => p.DivisionId, model.DivisionId)
                         .SetProperty(p => p.OrientationId, model.OrientationId));
@@ -541,7 +551,6 @@ namespace SGE.Services
                 TypePerson.Secretary => new Secretary(),
                 TypePerson.Student => new Student
                 {
-                    Shift = model.Shift ?? throw new ArgumentException("El estudiante necesita un turno.", nameof(model)),
                     SchoolYearId = model.SchoolYearId,
                     DivisionId = model.DivisionId,
                     OrientationId = model.OrientationId

@@ -186,6 +186,9 @@ namespace SGE.Data.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AreaId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -194,7 +197,13 @@ namespace SGE.Data.Migrations
                     b.Property<int>("SchoolYearId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Shift")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("AreaId");
 
                     b.HasIndex("SchoolYearId", "Name")
                         .IsUnique();
@@ -1092,11 +1101,6 @@ namespace SGE.Data.Migrations
                     b.Property<int?>("SchoolYearId")
                         .HasColumnType("int");
 
-                    b.Property<string>("Shift")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
                     b.HasIndex("DivisionId");
 
                     b.HasIndex("OrientationId");
@@ -1335,11 +1339,18 @@ namespace SGE.Data.Migrations
 
             modelBuilder.Entity("SGE.Data.Models.Division", b =>
                 {
+                    b.HasOne("SGE.Data.Models.SchoolArea.Area", "Area")
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SGE.Data.Models.SchoolYear", "SchoolYear")
                         .WithMany("Divisions")
                         .HasForeignKey("SchoolYearId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Area");
 
                     b.Navigation("SchoolYear");
                 });
@@ -1352,7 +1363,7 @@ namespace SGE.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("SGE.Data.Models.People.Preceptor", "Preceptor")
+                    b.HasOne("SGE.Data.Models.Personal.Person", "Preceptor")
                         .WithMany()
                         .HasForeignKey("PreceptorId")
                         .OnDelete(DeleteBehavior.Restrict)

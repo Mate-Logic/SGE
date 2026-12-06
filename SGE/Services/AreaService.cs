@@ -60,6 +60,8 @@ namespace SGE.Services
             Area? area = await _context.Areas.FindAsync(ID);
             if (area == null)
                 throw new InvalidOperationException("No se encontró el salón.");
+            if (await _context.Divisions.AnyAsync(d => d.AreaId == ID))
+                throw new InvalidOperationException("No se puede eliminar un salón asignado a una división.");
 
             _context.Areas.Remove(area);
             await _context.SaveChangesAsync();

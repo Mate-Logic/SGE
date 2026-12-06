@@ -1,3 +1,5 @@
+using SGE.Data.Enums;
+
 namespace SGE.Data.ViewModels
 {
     public class DivisionManagementViewModel
@@ -6,6 +8,9 @@ namespace SGE.Data.ViewModels
         public int SchoolYearId { get; set; }
         public int SchoolYearNumber { get; set; }
         public string Name { get; set; } = string.Empty;
+        public int? AreaId { get; set; }
+        public string? AreaName { get; set; }
+        public TypeShifts? Shift { get; set; }
         public int StudentCount { get; set; }
         public string? TitularPreceptorId { get; set; }
         public string? TitularPreceptorName { get; set; }
