@@ -5,29 +5,30 @@
 @inject IAreaService AreaService
 @inject IMapper Mapper
 
-<Flex Justify="FlexJustify.Left">
-    <div class="area-container">
-        @if (area != null)
-        {
-            <p><b>Nombre del Salón</b>: @area.Name</p>
-            <p><b>Ubicación en la Institución</b>: @area.Location</p>
-            <p><b>Tipo de área</b>: @area.AreaType.GetDisplayName()</p>
-            <p><b>Medidas</b>: @(area.Dimensions ?? "Sin cargar")</p>
-            <p><b>Categoría</b>: @(area.CategoryName ?? "Sin categoría")</p>
-            <p><b>Orientación</b>: @(area.OrientationName ?? "Ninguna (uso general)")</p>
-        }
-    </div>
-</Flex>
+@if (area is not null)
+{
+    <Flex Direction="FlexDirection.Vertical" Style="gap: 16px; width: 100%;">
+        <Flex Align="FlexAlign.Center" Justify="FlexJustify.Center">
+            <Image Width="200px" Src="@area.ImageUrl" Alt="@area.Name" />
+        </Flex>
+        <Descriptions Bordered Column="1" Size="DescriptionsSize.Small">
+            <DescriptionsItem Title="Nombre">@area.Name</DescriptionsItem>
+            <DescriptionsItem Title="Ubicación">@area.Location</DescriptionsItem>
+            <DescriptionsItem Title="Tipo de área">@area.AreaType.GetDisplayName()</DescriptionsItem>
+            <DescriptionsItem Title="Medidas">@(area.Dimensions ?? "Sin cargar")</DescriptionsItem>
+            <DescriptionsItem Title="Categoría">@(area.CategoryName ?? "Sin categoría")</DescriptionsItem>
+            <DescriptionsItem Title="Orientación">@(area.OrientationName ?? "Ninguna (uso general)")</DescriptionsItem>
+        </Descriptions>
+    </Flex>
+}
 
 @code {
     [Parameter]
     public int ID { get; set; }
     private AreaDetailsViewModel? area { get; set; }
 
-    // Init
     protected override async Task OnInitializedAsync()
     {
         area = Mapper.Map<AreaDetailsViewModel>(await AreaService.GetAreaDetails(ID));
-        StateHasChanged();
     }
 }

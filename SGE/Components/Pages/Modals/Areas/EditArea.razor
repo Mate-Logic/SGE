@@ -7,46 +7,53 @@
 @inject IOrientationService OrientationService
 @inject IMapper Mapper
 
-<div clas="container">
-    <Form Model="@areaVM" OnFinish="OnFinish">
-        <div clas="form-grid">
-            <FormItem Label="Nombre del Salón">
-                <Input @bind-Value="@areaVM.Name" />
-            </FormItem>
-            <FormItem Label="Ubicación">
-                <Input @bind-Value="@areaVM.Location" />
-            </FormItem>
-            <FormItem Label="Tipo de área">
-                <EnumSelect TEnum="TypeArea" @bind-Value="@areaVM.AreaType" />
-            </FormItem>
+<Form Model="@areaVM" OnFinish="OnFinish" Layout="@FormLayout.Vertical">
+    <FormItem Label="Nombre del salón">
+        <Input @bind-Value="@areaVM.Name" />
+    </FormItem>
+    <FormItem Label="Ubicación">
+        <Input @bind-Value="@areaVM.Location" />
+    </FormItem>
+    <FormItem Label="Tipo de área">
+        <EnumSelect TEnum="TypeArea" @bind-Value="@areaVM.AreaType" />
+    </FormItem>
+    <GridRow Gutter="16">
+        <GridCol Span="12">
             <FormItem Label="Ancho (m)">
                 <AntDesign.InputNumber TValue="decimal?" @bind-Value="@areaVM.Width" Min="0.5m" Max="1000m" Step="0.5m" Precision="2" PlaceHolder="Opcional" Style="width: 100%;" />
             </FormItem>
+        </GridCol>
+        <GridCol Span="12">
             <FormItem Label="Largo (m)">
                 <AntDesign.InputNumber TValue="decimal?" @bind-Value="@areaVM.Length" Min="0.5m" Max="1000m" Step="0.5m" Precision="2" PlaceHolder="Opcional" Style="width: 100%;" />
             </FormItem>
-            @* Categoría *@
-            <FormItem Label="Seleccione la categoría">
-                <AutoComplete @bind-Value="@areaVM.Category" Options="@categories" Style="min-width:200px" />
-            </FormItem>
-            <FormItem Label="Orientación del Área">
-                <Select TItem="string" TItemValue="string" @bind-Value="@selectedOrientation" Style="width: 100%;">
-                    <SelectOptions>
-                        <SelectOption TItem="string" TItemValue="string" Value="@NoOrientation" Label="Ninguna (uso general)" />
-                        @foreach (var orientation in orientations)
-                        {
-                            <SelectOption TItem="string" TItemValue="string" Value="@orientation.Id.ToString()" Label="@orientation.Name" />
-                        }
-                    </SelectOptions>
-                </Select>
-            </FormItem>
-            <FormItem>
-                <Button Type="ButtonType.Primary" HtmlType="submit">Editar</Button>
-                <Button OnClick="HandleClose">Cerrar</Button>
-            </FormItem>
-        </div>
-    </Form>
-</div>
+        </GridCol>
+    </GridRow>
+    <FormItem Label="Categoría">
+        <AutoComplete @bind-Value="@areaVM.Category" Options="@categories" Style="width: 100%;" />
+    </FormItem>
+    <FormItem Label="Orientación">
+        <Select TItem="string" TItemValue="string" @bind-Value="@selectedOrientation" Style="width: 100%;">
+            <SelectOptions>
+                <SelectOption TItem="string" TItemValue="string" Value="@NoOrientation" Label="Ninguna (uso general)" />
+                @foreach (var orientation in orientations)
+                {
+                    <SelectOption TItem="string" TItemValue="string" Value="@orientation.Id.ToString()" Label="@orientation.Name" />
+                }
+            </SelectOptions>
+        </Select>
+    </FormItem>
+    <FormItem>
+        <Space>
+            <SpaceItem>
+                <Button Type="ButtonType.Primary" HtmlType="submit">Guardar</Button>
+            </SpaceItem>
+            <SpaceItem>
+                <Button OnClick="HandleClose">Cancelar</Button>
+            </SpaceItem>
+        </Space>
+    </FormItem>
+</Form>
 
 @code {
     [Parameter] public EventCallback<bool> OnClose { get; set; }
@@ -72,7 +79,7 @@
 
         try
         {
-            // La categoría se crea (si no existe) al guardar; sin categoría se conserva la que tenía
+            // La categoría se crea (si no existe) al guardar; si queda vacía se quita del salón
             areaVM.OrientationId = int.TryParse(selectedOrientation, out var orientationId) ? orientationId : null;
             await AreaService.EditArea(Mapper.Map<AreaFormDto>(areaVM));
             await OnClose.InvokeAsync(true);

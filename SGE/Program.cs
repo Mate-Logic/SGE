@@ -89,7 +89,7 @@ namespace SGE
 
             builder.Services.AddControllersWithViews();
 
-            // HttpClient para los componentes que piden imágenes a la API (CardArea, ItemTable).
+            // HttpClient para los componentes que piden imágenes a la API (AreasABM, ItemTable).
             // Antes lo registraba Microsoft.Identity.Web de forma implícita.
             builder.Services.AddHttpClient();
 

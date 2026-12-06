@@ -14,5 +14,6 @@ namespace SGE.Data.DTOs
         public decimal? Length { get; set; }
         public string? CategoryName { get; set; }
         public string? OrientationName { get; set; }
+        public int? ImageId { get; set; }
     }
 }

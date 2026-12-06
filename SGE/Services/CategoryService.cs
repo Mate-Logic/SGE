@@ -13,6 +13,10 @@ namespace SGE.Services
         /// Devuelve su Id, o null si el nombre no es válido.
         /// </summary>
         Task<int?> SaveCategory(TypeCategory typeCategory, string name);
+        /// <summary>
+        /// Elimina las categorías de salones que no están vinculadas a ningún salón.
+        /// </summary>
+        Task DeleteUnusedAreaCategoriesAsync();
     }
 
     public class CategoryService : ICategoryService
@@ -27,10 +31,22 @@ namespace SGE.Services
         {
 
             if (typeCategory == TypeCategory.AreaCategory)
-                return await _context.Categories.AsNoTracking().OfType<AreaCategory>().Where(c => c.Name != null).Select(c => c.Name).Distinct().ToListAsync();
+                return await _context.Categories.AsNoTracking()
+                    .OfType<AreaCategory>()
+                    .Where(c => c.Name != null)
+                    .Select(c => c.Name)
+                    .Distinct()
+                    .OrderBy(name => name)
+                    .ToListAsync();
 
-            if(typeCategory == TypeCategory.ItemCategory)
-                return await _context.Categories.AsNoTracking().OfType<ItemCategory>().Where(c => c.Name != null).Select(c => c.Name).Distinct().ToListAsync();
+            if (typeCategory == TypeCategory.ItemCategory)
+                return await _context.Categories.AsNoTracking()
+                    .OfType<ItemCategory>()
+                    .Where(c => c.Name != null)
+                    .Select(c => c.Name)
+                    .Distinct()
+                    .OrderBy(name => name)
+                    .ToListAsync();
 
             return new();
         }
@@ -43,8 +59,8 @@ namespace SGE.Services
             if (string.IsNullOrEmpty(name) || string.IsNullOrWhiteSpace(name))
                 return null;
         
-            // Validar que no contenga caracteres especiales (solo letras, números y espacios)
-            if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"^[a-zA-Z0-9\s]+$"))
+            // Validar que solo contenga letras (incluyendo tildes y ñ), números y espacios
+            if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"^[\p{L}\p{N}\s]+$"))
                 return null;
         
             // Buscar si ya existe una categoría del mismo tipo con el mismo nombre (ignorar espacios y
@@ -77,5 +93,13 @@ namespace SGE.Services
             await _context.SaveChangesAsync();
             return category?.Id;
         }
+
+        public Task DeleteUnusedAreaCategoriesAsync() => DeleteUnusedAreaCategoriesAsync(_context);
+
+        public static Task DeleteUnusedAreaCategoriesAsync(SGEDbContext context) =>
+            context.Categories
+                .OfType<AreaCategory>()
+                .Where(c => !c.Areas!.Any())
+                .ExecuteDeleteAsync();
     }
 }
