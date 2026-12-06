@@ -96,7 +96,7 @@
             <FormItem Label="Correo (opcional)">
                 <Input @bind-Value="f.Email" />
             </FormItem>
-            <FormItem Label="Celular (opcional)" Help="Se guarda en los usuarios con rol en la escuela.">
+            <FormItem Label="Celular" Help="Obligatorio para los tutores; opcional para el resto de los roles.">
                 <Input @bind-Value="f.CellPhoneNumber" Type="InputType.Tel" MaxLength="30" Placeholder="Ej.: 11 2345-6789" />
             </FormItem>
             <FormItem Label="Rol en la escuela">

@@ -8,7 +8,7 @@ namespace SGE.Data.DTOs
     /// Alta o edición de un usuario. Conserva las validaciones porque UserAccountService las vuelve a
     /// comprobar en el servidor (Validator.TryValidateObject), venga de donde venga el pedido.
     /// </summary>
-    public class UserFormDto
+    public class UserFormDto : IValidatableObject
     {
         public string? Id { get; set; }
 
@@ -42,7 +42,7 @@ namespace SGE.Data.DTOs
 
         private string? email;
 
-        /// <summary>Celular, opcional. Un texto vacío se guarda como null para que no falle la validación.</summary>
+        /// <summary>Celular, obligatorio para los tutores. Un texto vacío se guarda como null para que no falle la validación.</summary>
         [Phone(ErrorMessage = "El celular no es válido.")]
         [StringLength(30, ErrorMessage = "El celular puede tener hasta 30 caracteres.")]
         public string? CellPhoneNumber
@@ -93,5 +93,12 @@ namespace SGE.Data.DTOs
         public bool ManagesComputers { get; set; }
 
         public bool IsAdmin { get; set; }
+
+        /// <summary>El celular es obligatorio cuando el rol es Tutor.</summary>
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (FunctionalRole == AppRoles.Tutor && string.IsNullOrWhiteSpace(CellPhoneNumber))
+                yield return new ValidationResult("Ingresá el celular del tutor.", new[] { nameof(CellPhoneNumber) });
+        }
     }
 }
