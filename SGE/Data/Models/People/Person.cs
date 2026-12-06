@@ -20,6 +20,13 @@ namespace SGE.Data.Models.Personal
         /// <summary>Número de celular (opcional).</summary>
         [StringLength(30)]
         public string? CellPhoneNumber { get; set; }
+
+        /// <summary>
+        /// Fecha de nacimiento. Obligatoria para estudiantes y personal de la escuela;
+        /// los tutores no la tienen.
+        /// </summary>
+        public DateOnly? BirthDate { get; set; }
+
         /// <summary>
         /// Correo educativo que le asignó la escuela (lo carga el EMATP al completar la solicitud, o el
         /// administrador). Vacío si no tiene.

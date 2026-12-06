@@ -361,10 +361,28 @@ namespace SGE.Data.Migrations
                     b.ToTable("AttendanceRecords");
                 });
 
+            modelBuilder.Entity("SGE.Data.Models.People.StudentTutor", b =>
+                {
+                    b.Property<string>("StudentId")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("TutorId")
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("StudentId", "TutorId");
+
+                    b.HasIndex("TutorId");
+
+                    b.ToTable("StudentTutors", (string)null);
+                });
+
             modelBuilder.Entity("SGE.Data.Models.Personal.Person", b =>
                 {
                     b.Property<string>("PersonId")
                         .HasColumnType("varchar(255)");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("CellPhoneNumber")
                         .HasMaxLength(30)
@@ -1251,6 +1269,25 @@ namespace SGE.Data.Migrations
                     b.HasOne("SGE.Data.Models.People.PeopleAssets.Attendance", null)
                         .WithMany("Records")
                         .HasForeignKey("AttendanceId");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.People.StudentTutor", b =>
+                {
+                    b.HasOne("SGE.Data.Models.Personal.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SGE.Data.Models.People.Tutor", "Tutor")
+                        .WithMany()
+                        .HasForeignKey("TutorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Tutor");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.Item", b =>
