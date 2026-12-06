@@ -62,7 +62,7 @@ namespace SGE.Data.ViewModels
 
         private string? division;
 
-        /// <summary>Estudiante: fecha de nacimiento. Obligatoria.</summary>
+        /// <summary>Fecha de nacimiento. Obligatoria para estudiantes y personal; los tutores no la tienen.</summary>
         public DateOnly? BirthDate { get; set; }
 
         /// <summary>Correo educativo asignado por la escuela (todos los roles salvo los tutores). Opcional.</summary>
@@ -96,11 +96,14 @@ namespace SGE.Data.ViewModels
 
         public bool IsAdmin { get; set; }
 
-        /// <summary>El celular es obligatorio cuando el rol es Tutor.</summary>
+        /// <summary>Celular obligatorio para tutores y fecha de nacimiento para estudiantes y personal.</summary>
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-            if (FunctionalRole == AppRoles.Estudiante && BirthDate is null)
-                yield return new ValidationResult("Ingresá la fecha de nacimiento del estudiante.", new[] { nameof(BirthDate) });
+            var needsBirthDate = !string.IsNullOrWhiteSpace(FunctionalRole) && FunctionalRole != AppRoles.Tutor;
+            if (needsBirthDate && BirthDate is null)
+                yield return new ValidationResult("Ingresá la fecha de nacimiento.", new[] { nameof(BirthDate) });
+            if (BirthDate > DateOnly.FromDateTime(DateTime.Today))
+                yield return new ValidationResult("La fecha de nacimiento no puede ser futura.", new[] { nameof(BirthDate) });
             if (FunctionalRole == AppRoles.Tutor && string.IsNullOrWhiteSpace(CellPhoneNumber))
                 yield return new ValidationResult("Ingresá el celular del tutor.", new[] { nameof(CellPhoneNumber) });
         }

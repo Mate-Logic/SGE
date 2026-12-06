@@ -381,6 +381,9 @@ namespace SGE.Data.Migrations
                     b.Property<string>("PersonId")
                         .HasColumnType("varchar(255)");
 
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("CellPhoneNumber")
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
@@ -1005,9 +1008,6 @@ namespace SGE.Data.Migrations
             modelBuilder.Entity("SGE.Data.Models.Personal.Student", b =>
                 {
                     b.HasBaseType("SGE.Data.Models.Personal.Person");
-
-                    b.Property<DateOnly?>("BirthDate")
-                        .HasColumnType("date");
 
                     b.Property<string>("Division")
                         .HasMaxLength(10)

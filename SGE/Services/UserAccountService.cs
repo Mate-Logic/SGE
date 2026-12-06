@@ -59,14 +59,13 @@ namespace SGE.Services
             // Agrupados por usuario: evita recorrer la lista entera de roles por cada usuario
             var rolesByUser = userRoles.ToLookup(r => r.UserId, r => r.Name);
 
-            // Celular y correo educativo: son de la persona (solo la tienen los usuarios con rol en la escuela)
-            var contacts = await context.People.AsNoTracking()
-                .Where(p => p.CellPhoneNumber != null || p.EducationalEmail != null)
-                .Select(p => new { p.PersonId, p.CellPhoneNumber, p.EducationalEmail })
+            // Datos de la persona (solo los tienen los usuarios con rol en la escuela)
+            var people = await context.People.AsNoTracking()
+                .Select(p => new { p.PersonId, p.CellPhoneNumber, p.EducationalEmail, p.BirthDate })
                 .ToDictionaryAsync(p => p.PersonId);
 
             var students = await context.People.OfType<Student>().AsNoTracking()
-                .Select(s => new { s.PersonId, s.Shift, s.SchoolYear, s.Division, s.BirthDate, s.OrientationId, OrientationName = s.Orientation != null ? s.Orientation.Name : null })
+                .Select(s => new { s.PersonId, s.Shift, s.SchoolYear, s.Division, s.OrientationId, OrientationName = s.Orientation != null ? s.Orientation.Name : null })
                 .ToDictionaryAsync(s => s.PersonId);
 
             var ematps = await context.People.OfType<EMATP>().AsNoTracking()
@@ -79,7 +78,8 @@ namespace SGE.Services
                 var roles = rolesByUser[u.Id].ToList();
                 var ematp = roles.Contains(AppRoles.Ematp) && ematps.TryGetValue(u.Id, out var e) ? e : null;
                 var student = students.TryGetValue(u.Id, out var s) ? s : null;
-                // Se arma a partir de varias consultas (usuario, roles, estudiante y EMATP)
+                var person = people.GetValueOrDefault(u.Id);
+                // Se arma a partir de varias consultas (usuario, roles, persona, estudiante y EMATP)
                 return new UserDto
                 {
                     Id = u.Id,
@@ -87,8 +87,9 @@ namespace SGE.Services
                     Name = u.Name,
                     Surname = u.Surname,
                     Email = u.Email,
-                    CellPhoneNumber = contacts.GetValueOrDefault(u.Id)?.CellPhoneNumber,
-                    EducationalEmail = contacts.GetValueOrDefault(u.Id)?.EducationalEmail,
+                    CellPhoneNumber = person?.CellPhoneNumber,
+                    BirthDate = person?.BirthDate,
+                    EducationalEmail = person?.EducationalEmail,
                     FunctionalRole = roles.FirstOrDefault(r => r is not null && AppRoles.Funcionales.Contains(r)),
                     IsAdmin = roles.Contains(AppRoles.Administrador),
                     IsLocked = u.LockoutEnd.HasValue && u.LockoutEnd.Value > now,
@@ -96,7 +97,6 @@ namespace SGE.Services
                     Shift = student?.Shift,
                     SchoolYear = student?.SchoolYear,
                     Division = student?.Division,
-                    BirthDate = student?.BirthDate,
                     OrientationId = student?.OrientationId ?? ematp?.OrientationId,
                     OrientationName = student?.OrientationName ?? ematp?.OrientationName,
                     ManagesComputers = ematp?.ManagesComputers == true
@@ -314,6 +314,9 @@ namespace SGE.Services
             // La responsabilidad de computadoras es propia del EMATP; para otros roles se descarta
             if (model.FunctionalRole != AppRoles.Ematp)
                 model.ManagesComputers = false;
+            // Los tutores no son personal ni estudiantes: no llevan fecha de nacimiento
+            if (model.FunctionalRole == AppRoles.Tutor)
+                model.BirthDate = null;
             return null;
         }
 
@@ -328,7 +331,6 @@ namespace SGE.Services
                 model.Shift = null;
                 model.SchoolYear = null;
                 model.Division = null;
-                model.BirthDate = null;
                 // El EMATP puede tener la orientación de su depósito (opcional); el resto de los roles, no
                 if (model.FunctionalRole != AppRoles.Ematp || model.OrientationId is null)
                 {
@@ -346,10 +348,6 @@ namespace SGE.Services
                 return AccountResult.Fail("Elegí el turno del estudiante.");
             if (model.SchoolYear is null || model.SchoolYear < 1 || model.SchoolYear > years)
                 return AccountResult.Fail($"Elegí el año del estudiante (de 1.º a {years}.º).");
-            if (model.BirthDate is null)
-                return AccountResult.Fail("Ingresá la fecha de nacimiento del estudiante.");
-            if (model.BirthDate > DateOnly.FromDateTime(DateTime.Today))
-                return AccountResult.Fail("La fecha de nacimiento no puede ser futura.");
 
             if (model.SchoolYear < startYear)
             {
@@ -473,6 +471,7 @@ namespace SGE.Services
                     .SetProperty(p => p.Surname, user.Surname)
                     .SetProperty(p => p.Email, user.Email)
                     .SetProperty(p => p.CellPhoneNumber, model.CellPhoneNumber)
+                    .SetProperty(p => p.BirthDate, model.BirthDate)
                     .SetProperty(p => p.EducationalEmail, model.EducationalEmail));
 
             if (type == TypePerson.Student && model.Shift is { } shift)
@@ -483,7 +482,6 @@ namespace SGE.Services
                         .SetProperty(p => p.Shift, shift)
                         .SetProperty(p => p.SchoolYear, model.SchoolYear)
                         .SetProperty(p => p.Division, model.Division)
-                        .SetProperty(p => p.BirthDate, model.BirthDate)
                         .SetProperty(p => p.OrientationId, model.OrientationId));
             }
 
@@ -511,7 +509,6 @@ namespace SGE.Services
                     Shift = model.Shift ?? throw new ArgumentException("El estudiante necesita un turno.", nameof(model)),
                     SchoolYear = model.SchoolYear,
                     Division = model.Division,
-                    BirthDate = model.BirthDate,
                     OrientationId = model.OrientationId
                 },
                 TypePerson.Tutor => new Tutor(),
@@ -522,6 +519,7 @@ namespace SGE.Services
             person.Surname = user.Surname;
             person.Email = user.Email;
             person.CellPhoneNumber = model.CellPhoneNumber;
+            person.BirthDate = model.BirthDate;
             person.EducationalEmail = model.EducationalEmail;
             person.Gender = TypeGender.Other;
             return person;

@@ -110,11 +110,14 @@
                     </SelectOptions>
                 </Select>
             </FormItem>
-            @if (selectedRole == AppRoles.Estudiante)
+            @if (!string.IsNullOrEmpty(selectedRole) && selectedRole != AppRoles.Tutor)
             {
                 <FormItem Label="Fecha de nacimiento">
                     <DatePicker @bind-Value="f.BirthDate" Format="dd/MM/yyyy" AllowClear="false" />
                 </FormItem>
+            }
+            @if (selectedRole == AppRoles.Estudiante)
+            {
                 <FormItem Label="Turno">
                     <Select TItem="string" TItemValue="string" @bind-Value="selectedShift" Placeholder="Elegí el turno" Style="width: 100%;">
                         <SelectOptions>

@@ -46,6 +46,10 @@
         }
     </InputSelect>
 
+    <label for="birthdate">Fecha de nacimiento <span class="account-optional">(obligatoria si elegís un rol)</span></label>
+    <InputDate id="birthdate" @bind-Value="Input.BirthDate" />
+    <ValidationMessage For="() => Input.BirthDate" />
+
     <label for="password">Contraseña</label>
     <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="new-password" />
     <ValidationMessage For="() => Input.Password" />
