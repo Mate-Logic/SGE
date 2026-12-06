@@ -14,17 +14,18 @@ namespace SGE.Data.Mapping
     {
         public void Register(TypeAdapterConfig config)
         {
-            // Listado (tarjetas). Id y Name coinciden por nombre.
+            // Listado (tabla y selectores). Id, Name, Location, AreaType, Width, Length y OrientationId coinciden por nombre.
             config.NewConfig<Area, AreaDto>()
-                // Vacío si no tiene categoría (AreasABM lo usa para filtrar)
-                .Map(dest => dest.CategoryName, src => src.Category != null ? src.Category.Name : "")
+                .Map(dest => dest.CategoryName, src => src.Category != null ? src.Category.Name : null)
+                .Map(dest => dest.OrientationName, src => src.Orientation != null ? src.Orientation.Name : null)
                 // Id de la imagen del salón, para pedirla a /api/Images/{id}
                 .Map(dest => dest.ImageId, src => src.ImageArea != null ? (int?)src.ImageArea.Id : null);
 
             // Detalle. Name, Location, AreaType, Width y Length coinciden por nombre.
             config.NewConfig<Area, AreaDetailsDto>()
                 .Map(dest => dest.CategoryName, src => src.Category != null ? src.Category.Name : null)
-                .Map(dest => dest.OrientationName, src => src.Orientation != null ? src.Orientation.Name : null);
+                .Map(dest => dest.OrientationName, src => src.Orientation != null ? src.Orientation.Name : null)
+                .Map(dest => dest.ImageId, src => src.ImageArea != null ? (int?)src.ImageArea.Id : null);
 
             // Formulario de edición
             config.NewConfig<Area, AreaFormDto>()

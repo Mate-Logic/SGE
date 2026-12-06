@@ -1,230 +1,246 @@
+@page "/SGE/Directivo/GestionSalones"
+@using SGE.Components.Layout
 @using SGE.Components.Pages.Modals.Areas
-@using SGE.Data.ViewModels
 @using SGE.Data.Enums
+@using SGE.Data.ViewModels
 @using SGE.Services
 @using SGE.Shared
-@inject IAreaService AreaService
-@inject ICategoryService CategoryService
-@inject IMapper Mapper
-@page "/SGE/Directivo/GestionSalones"
-
-@using SGE.Components.Layout
 @layout SGELayout
-
 @attribute [Authorize(Roles = AppRoles.Directivo)]
 
-<style>
-    .container {
-        width: 96%;
-        height: 96%;
-        background-color: var(--sge-bg);
-        border-radius: 1vw;
-        margin: 4vw;
-        padding: 20px;
-    }
+@inject IAreaService AreaService
+@inject ICategoryService CategoryService
+@inject IOrientationService OrientationService
+@inject IMapper Mapper
+@inject IMessageService message
 
-    .area-card {
-        margin: 10px;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        height: 340px;
-        width: 270px;
-        border-radius: 1vw;
-        border: 1px solid #e0e0e0;
-        background-color: var(--sge-surface);
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
+<SgePage Title="Salones">
+    <Actions>
+        <Button Type="ButtonType.Primary" OnClick="() => visAdd = true">
+            <Icon Type="plus" /> Nuevo salón
+        </Button>
+    </Actions>
+    <ChildContent>
+        <Table @ref="_table"
+               TItem="AreaViewModel"
+               Class="sge-table"
+               DataSource="@FilteredAreas"
+               Loading="loading"
+               PageIndex="1"
+               PageSize="50"
+               Responsive>
+            <TitleTemplate>
+                <Flex Justify="FlexJustify.SpaceBetween" Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
+                    <Space Wrap>
+                        <SpaceItem>
+                            <Search Placeholder="Buscar salón o ubicación" WrapperStyle="width: 260px;" @bind-Value="searchString" AllowClear OnSearch="() => _table?.ReloadData()" />
+                        </SpaceItem>
+                        <SpaceItem>
+                            <Select TItem="string" TItemValue="string" @bind-Value="selectedCategory" Style="width: 200px;">
+                                <SelectOptions>
+                                    <SelectOption TItem="string" TItemValue="string" Value="@AllCategories" Label="Todas las categorías" />
+                                    <SelectOption TItem="string" TItemValue="string" Value="@NoCategory" Label="Sin categoría" />
+                                    @foreach (var category in categories)
+                                    {
+                                        <SelectOption TItem="string" TItemValue="string" Value="@category" Label="@category" />
+                                    }
+                                </SelectOptions>
+                            </Select>
+                        </SpaceItem>
+                        <SpaceItem>
+                            <Select TItem="string" TItemValue="string" @bind-Value="selectedOrientation" Style="width: 220px;">
+                                <SelectOptions>
+                                    <SelectOption TItem="string" TItemValue="string" Value="@AllOrientations" Label="Todas las orientaciones" />
+                                    <SelectOption TItem="string" TItemValue="string" Value="@GeneralUse" Label="Solo uso general" />
+                                    @foreach (var orientation in orientations)
+                                    {
+                                        <SelectOption TItem="string" TItemValue="string" Value="@orientation.Id.ToString()" Label="@orientation.Name" />
+                                    }
+                                </SelectOptions>
+                            </Select>
+                        </SpaceItem>
+                    </Space>
+                </Flex>
+            </TitleTemplate>
 
-        .area-card:hover {
-            transform: scale(1.03);
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-        }
+            <ColumnDefinitions>
+                <PropertyColumn Title="Nombre" Property="@(a => a.Name)" Sortable />
 
-    .add-card {
-        margin: 10px;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        height: 340px;
-        width: 270px;
-        align-items: center;
-        justify-content: center;
-        color: var(--sge-navy-800);
-        font-weight: bold;
-        font-size: 18px;
-        text-align: center;
-        background-color: var(--ant-primary-3);
-        border: 2px solid #081e30;
-        border-radius: 1vw;
-        backdrop-filter: blur(10px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
+                <Column Title="Foto" Width="100" TData="AreaViewModel">
+                    <Image Width="72px" Src="@context.ImageUrl" Alt="@context.Name" />
+                </Column>
 
-        .add-card:hover {
-            transform: scale(1.05);
-            box-shadow: 0 4px 15px rgba(29, 57, 196, 0.3);
-        }
+                <PropertyColumn Title="Ubicación" Property="@(a => a.Location)" Sortable />
 
-    .add-icon {
-        font-size: 90px;
-        color: var(--sge-navy-800);
-        margin-bottom: 15px;
-    }
+                <Column Title="Tipo" TData="string">
+                    <Tag>@context.AreaType.GetDisplayName()</Tag>
+                </Column>
 
-    .card-image {
-        width: 100%;
-        height: 220px;
-        border-radius: 1vw 1vw 0 0;
-        object-fit: cover;
-    }
+                <Column Title="Categoría" TData="string">
+                    @if (string.IsNullOrWhiteSpace(context.CategoryName))
+                    {
+                        <Tag>Sin categoría</Tag>
+                    }
+                    else
+                    {
+                        <Tag>@context.CategoryName</Tag>
+                    }
+                </Column>
 
-    .card-content {
-        padding: 10px;
-        text-align: center;
-        font-size: 18px;
-        font-weight: bold;
-        color: var(--sge-text);
-    }
+                <Column Title="Orientación" TData="string">
+                    @if (context.OrientationName is null)
+                    {
+                        <Tag>Uso general</Tag>
+                    }
+                    else
+                    {
+                        <Tag Color="TagColor.Orange">@context.OrientationName</Tag>
+                    }
+                </Column>
 
-    .card-buttons {
-        display: flex;
-        justify-content: space-around;
-        padding: 10px;
-        border-top: 1px solid #e0e0e0;
-    }
+                <Column Title="Medidas" TData="string">
+                    @(context.Dimensions ?? "—")
+                </Column>
 
-    .card-button {
-        color: var(--sge-text-secondary);
-        font-size: 22px;
-        cursor: pointer;
-        transition: color 0.2s, transform 0.2s;
-    }
+                <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="130">
+                    <div class="sge-row-actions">
+                        <RowAction Label="Ver detalle" Icon="file-search" OnClick="() => OpenDetails(context.Id)" />
+                        <RowAction Label="Editar" Icon="edit" OnClick="() => OpenEdit(context.Id)" />
+                        <RowAction Label="Eliminar" Icon="delete" Danger OnClick="() => DeleteArea(context)"
+                                   ConfirmTitle="@($"¿Eliminar el salón «{context.Name}»?")" />
+                    </div>
+                </ActionColumn>
+            </ColumnDefinitions>
+        </Table>
+    </ChildContent>
+</SgePage>
 
-        .card-button:hover {
-            color: var(--ant-primary-color);
-            transform: scale(1.1);
-        }
-
-    .header {
-        width: 100%;
-        border-bottom: 0.3vw solid white;
-        margin-bottom: 20px;
-    }
-
-    .header-text {
-        font-size: 18px;
-        font-weight: bold;
-        margin-right: 10px;
-        color: var(--sge-navy-800);
-    }
-
-    .form-select {
-        padding: 0.375rem 2.25rem 0.375rem 0.75rem;
-        font-size: 1rem;
-        font-weight: 400;
-        line-height: 1.5;
-        color: var(--sge-text);
-        background-color: var(--sge-surface);
-        border: 1px solid #ced4da;
-        border-radius: 0.25rem;
-        margin-left: 10px;
-    }
-</style>
-
-<div class="container">
-    <Flex Direction="FlexDirection.Vertical" Justify="FlexJustify.FlexStart" Align="FlexAlign.Center" Style="height: 100%; width:100%;">
-        <div class="header">
-            <Flex Align="FlexAlign.Center" Justify="FlexJustify.SpaceBetween" Style="width: 100%;">
-                <h1 style="margin: 0; color: var(--sge-navy-800);"><b>Salones</b></h1>
-                <div style="display: flex; align-items: center;">
-                    <p class="header-text">Filtrar por categoría:</p>
-                    <Select TItem="string"
-                           TItemValue="string"
-                           DefaultValue="@selectedCategory"
-                           Style="width: 200px"
-                           ValueChanged="OnCategoryChanged">
-                        <SelectOptions>
-                            <SelectOption TItem="string" TItemValue="string" Value="@("Todos")" Label="Todos" />
-                            <SelectOption TItem="string" TItemValue="string" Value="@("Sin categoría")" Label="Sin categoría" />
-                            @foreach (string? category in categories)
-                            {
-                                <SelectOption TItem="string" TItemValue="string" Value="@category" Label="@category" />
-                            }
-                        </SelectOptions>
-                    </Select>
-                </div>
-            </Flex>
-        </div>
-        <Flex Justify="FlexJustify.FlexStart" Align="FlexAlign.FlexStart" Wrap="FlexWrap.Wrap" Style="width: 100%;">
-            <!-- Carta / Botón para cargar nuevo salón -->
-            <Card Class="area-card add-card">
-                <div @onclick="@(() => visAdd = true)">
-                    <Icon Type="plus-circle" Theme="IconThemeType.Fill" Class="add-icon"/>
-                    <p>Cargar un nuevo salón</p>
-                </div>
-            </Card>
-            <!-- Cartas del resto de salones -->
-            @foreach (AreaViewModel area in areas){
-                <CardArea area="@area" OnClose="refreshAreas" />
-            }
-        </Flex>
-    </Flex>
-</div>
-
-@if (visAdd == true)
+@if (visAdd)
 {
-    <Modal Visible="visAdd" Title="Cargar un nuevo salón." Footer="null" OnCancel="() => refreshAreas(false)">
-        <AddArea OnClose="refreshAreas" />
+    <Modal Visible="true" Title="Nuevo salón" Footer="null" OnCancel="() => CloseModals(false)">
+        <AddArea OnClose="CloseModals" />
+    </Modal>
+}
+
+@if (visEdit)
+{
+    <Modal Visible="true" Title="Editar salón" Footer="null" OnCancel="() => CloseModals(false)">
+        <EditArea ID="@selectedAreaId" OnClose="CloseModals" />
+    </Modal>
+}
+
+@if (visDetails)
+{
+    <Modal Visible="true" Title="Detalle del salón" Footer="null" OnCancel="() => visDetails = false">
+        <DetailsArea ID="@selectedAreaId" />
     </Modal>
 }
 
 @code {
-    // Variables    
-    private List<AreaViewModel> AllAreas = new();
+    private const string AllCategories = "";
+    private const string NoCategory = "__none__";
+    private const string AllOrientations = "";
+    private const string GeneralUse = "__general__";
+
+    private Table<AreaViewModel>? _table;
     private List<AreaViewModel> areas = new();
     private List<string> categories = new();
+    private List<OrientationOptionViewModel> orientations = new();
 
-    // Variables de Visibilidad
-    private string selectedCategory = "Todos";
-    private bool visAdd = false;
+    private bool loading = true;
+    private string? searchString;
+    private string selectedCategory = AllCategories;
+    private string selectedOrientation = AllOrientations;
 
-    // Funciones de Visibilidad
-    private Task OnCategoryChanged(string value)
-    {   
-        selectedCategory = value;
-        FilterAreas();
-        return Task.CompletedTask;
-    }
+    private int selectedAreaId;
+    private bool visAdd;
+    private bool visEdit;
+    private bool visDetails;
 
-    private async Task refreshAreas(bool success)
-    {
-        visAdd = false;
-        if (success)
-            await OnInitializedAsync();
-    }
+    private List<AreaViewModel> FilteredAreas => FilterAreas();
 
-    private void FilterAreas()
-    {
-        if (selectedCategory == "Todos" || string.IsNullOrEmpty(selectedCategory)){
-            areas = AllAreas;
-        }
-        else if (selectedCategory == "Sin categoría"){
-            areas = AllAreas.Where(cat => string.IsNullOrEmpty(cat?.CategoryName) || cat?.CategoryName == "Sin categoría").ToList();
-        }
-        else{
-            areas = AllAreas.Where(cat => cat?.CategoryName == selectedCategory).ToList();
-        }
-        StateHasChanged();
-    }
-
-    // Init
     protected override async Task OnInitializedAsync()
     {
-        AllAreas = Mapper.Map<List<AreaViewModel>>(await AreaService.GetListAreas());
-        FilterAreas();
+        await LoadAreas();
+    }
+
+    private async Task LoadAreas()
+    {
+        loading = true;
+        areas = Mapper.Map<List<AreaViewModel>>(await AreaService.GetListAreas());
         categories = await CategoryService.GetListCategories(TypeCategory.AreaCategory);
-        StateHasChanged();
+        if (selectedCategory != AllCategories && selectedCategory != NoCategory && !categories.Contains(selectedCategory))
+            selectedCategory = AllCategories;
+        orientations = Mapper.Map<List<OrientationOptionViewModel>>(await OrientationService.GetActiveAsync());
+        loading = false;
+    }
+
+    private List<AreaViewModel> FilterAreas()
+    {
+        IEnumerable<AreaViewModel> result = areas;
+
+        if (selectedCategory == NoCategory)
+        {
+            result = result.Where(a => string.IsNullOrWhiteSpace(a.CategoryName));
+        }
+        else if (selectedCategory != AllCategories)
+        {
+            result = result.Where(a => a.CategoryName == selectedCategory);
+        }
+
+        if (selectedOrientation == GeneralUse)
+        {
+            result = result.Where(a => a.OrientationId is null);
+        }
+        else if (selectedOrientation != AllOrientations)
+        {
+            result = result.Where(a => a.OrientationId?.ToString() == selectedOrientation);
+        }
+
+        if (!string.IsNullOrWhiteSpace(searchString))
+        {
+            result = result.Where(a =>
+                (a.Name?.Contains(searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                a.Location.Contains(searchString, StringComparison.OrdinalIgnoreCase) ||
+                (a.CategoryName?.Contains(searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (a.OrientationName?.Contains(searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        return result.ToList();
+    }
+
+    private void OpenDetails(int id)
+    {
+        selectedAreaId = id;
+        visDetails = true;
+    }
+
+    private void OpenEdit(int id)
+    {
+        selectedAreaId = id;
+        visEdit = true;
+    }
+
+    private async Task CloseModals(bool saved)
+    {
+        visAdd = false;
+        visEdit = false;
+
+        if (saved)
+            await LoadAreas();
+    }
+
+    private async Task DeleteArea(AreaViewModel area)
+    {
+        try
+        {
+            await AreaService.DelArea(area.Id);
+            await message.SuccessAsync("Salón eliminado.");
+            await LoadAreas();
+        }
+        catch (InvalidOperationException ex)
+        {
+            await message.ErrorAsync(ex.Message);
+        }
     }
 }
