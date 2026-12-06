@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using SGE.Data.Enums;
 using SGE.Data.Models;
+using SGE.Data.Models.People;
 
 namespace SGE.Data.Models.Personal
 {
@@ -21,5 +22,9 @@ namespace SGE.Data.Models.Personal
 
         /// <summary>División del curso (A, B, ...). Opcional.</summary>
         [StringLength(10)]
-        public string? Division { get; set; }    }
+        public string? Division { get; set; }
+
+        /// <summary>Tutores a cargo (madre, padre o adulto responsable).</summary>
+        public List<Tutor> Tutors { get; set; } = new();
+    }
 }

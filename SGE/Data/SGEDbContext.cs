@@ -27,6 +27,7 @@ namespace SGE.Data
         public DbSet<Computer> Computers { get; set; }
         public DbSet<ComputerMonitor> ComputerMonitors { get; set; }
         public DbSet<Person> People { get; set; }
+        public DbSet<StudentTutor> StudentTutors { get; set; }
         public DbSet<Area> Areas { get; set; }
         public DbSet<Item> Items { get; set; }
         public DbSet<AbstractImage> Images { get; set; }
@@ -103,6 +104,19 @@ namespace SGE.Data
                 .WithMany()
                 .HasForeignKey(s => s.OrientationId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Tutores: un estudiante puede tener varios tutores y un tutor varios estudiantes a cargo
+            modelBuilder.Entity<Student>()
+                .HasMany(s => s.Tutors)
+                .WithMany(t => t.Students)
+                .UsingEntity<StudentTutor>(
+                    link => link.HasOne(l => l.Tutor).WithMany().HasForeignKey(l => l.TutorId),
+                    link => link.HasOne(l => l.Student).WithMany().HasForeignKey(l => l.StudentId),
+                    link =>
+                    {
+                        link.ToTable("StudentTutors");
+                        link.HasKey(l => new { l.StudentId, l.TutorId });
+                    });
 
             modelBuilder.Entity<EMATP>()
                 .HasOne(e => e.Orientation)
