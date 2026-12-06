@@ -20,6 +20,7 @@ namespace SGE.Data.ViewModels
         public TypeShifts? Shift { get; set; }
         public int? SchoolYear { get; set; }
         public string? Division { get; set; }
+        public DateOnly? BirthDate { get; set; }
         public string? EducationalEmail { get; set; }
         public int? OrientationId { get; set; }
         public string? OrientationName { get; set; }

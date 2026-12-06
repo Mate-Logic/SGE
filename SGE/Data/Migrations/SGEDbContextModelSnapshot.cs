@@ -1006,6 +1006,9 @@ namespace SGE.Data.Migrations
                 {
                     b.HasBaseType("SGE.Data.Models.Personal.Person");
 
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("Division")
                         .HasMaxLength(10)
                         .HasColumnType("varchar(10)");

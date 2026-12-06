@@ -112,6 +112,9 @@
             </FormItem>
             @if (selectedRole == AppRoles.Estudiante)
             {
+                <FormItem Label="Fecha de nacimiento">
+                    <DatePicker @bind-Value="f.BirthDate" Format="dd/MM/yyyy" AllowClear="false" />
+                </FormItem>
                 <FormItem Label="Turno">
                     <Select TItem="string" TItemValue="string" @bind-Value="selectedShift" Placeholder="Elegí el turno" Style="width: 100%;">
                         <SelectOptions>
@@ -278,6 +281,7 @@
             Email = user.Email,
             CellPhoneNumber = user.CellPhoneNumber,
             Division = user.Division,
+            BirthDate = user.BirthDate,
             EducationalEmail = user.EducationalEmail,
             FunctionalRole = user.FunctionalRole,
             ManagesComputers = user.ManagesComputers,

@@ -66,7 +66,7 @@ namespace SGE.Services
                 .ToDictionaryAsync(p => p.PersonId);
 
             var students = await context.People.OfType<Student>().AsNoTracking()
-                .Select(s => new { s.PersonId, s.Shift, s.SchoolYear, s.Division, s.OrientationId, OrientationName = s.Orientation != null ? s.Orientation.Name : null })
+                .Select(s => new { s.PersonId, s.Shift, s.SchoolYear, s.Division, s.BirthDate, s.OrientationId, OrientationName = s.Orientation != null ? s.Orientation.Name : null })
                 .ToDictionaryAsync(s => s.PersonId);
 
             var ematps = await context.People.OfType<EMATP>().AsNoTracking()
@@ -96,6 +96,7 @@ namespace SGE.Services
                     Shift = student?.Shift,
                     SchoolYear = student?.SchoolYear,
                     Division = student?.Division,
+                    BirthDate = student?.BirthDate,
                     OrientationId = student?.OrientationId ?? ematp?.OrientationId,
                     OrientationName = student?.OrientationName ?? ematp?.OrientationName,
                     ManagesComputers = ematp?.ManagesComputers == true
@@ -327,6 +328,7 @@ namespace SGE.Services
                 model.Shift = null;
                 model.SchoolYear = null;
                 model.Division = null;
+                model.BirthDate = null;
                 // El EMATP puede tener la orientación de su depósito (opcional); el resto de los roles, no
                 if (model.FunctionalRole != AppRoles.Ematp || model.OrientationId is null)
                 {
@@ -344,6 +346,10 @@ namespace SGE.Services
                 return AccountResult.Fail("Elegí el turno del estudiante.");
             if (model.SchoolYear is null || model.SchoolYear < 1 || model.SchoolYear > years)
                 return AccountResult.Fail($"Elegí el año del estudiante (de 1.º a {years}.º).");
+            if (model.BirthDate is null)
+                return AccountResult.Fail("Ingresá la fecha de nacimiento del estudiante.");
+            if (model.BirthDate > DateOnly.FromDateTime(DateTime.Today))
+                return AccountResult.Fail("La fecha de nacimiento no puede ser futura.");
 
             if (model.SchoolYear < startYear)
             {
@@ -477,6 +483,7 @@ namespace SGE.Services
                         .SetProperty(p => p.Shift, shift)
                         .SetProperty(p => p.SchoolYear, model.SchoolYear)
                         .SetProperty(p => p.Division, model.Division)
+                        .SetProperty(p => p.BirthDate, model.BirthDate)
                         .SetProperty(p => p.OrientationId, model.OrientationId));
             }
 
@@ -504,6 +511,7 @@ namespace SGE.Services
                     Shift = model.Shift ?? throw new ArgumentException("El estudiante necesita un turno.", nameof(model)),
                     SchoolYear = model.SchoolYear,
                     Division = model.Division,
+                    BirthDate = model.BirthDate,
                     OrientationId = model.OrientationId
                 },
                 TypePerson.Tutor => new Tutor(),

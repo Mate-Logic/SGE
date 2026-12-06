@@ -63,6 +63,9 @@ namespace SGE.Data.DTOs
 
         private string? division;
 
+        /// <summary>Estudiante: fecha de nacimiento. Obligatoria.</summary>
+        public DateOnly? BirthDate { get; set; }
+
         /// <summary>Correo educativo asignado por la escuela (todos los roles salvo los tutores). Opcional.</summary>
         [EmailAddress(ErrorMessage = "El correo educativo no es válido.")]
         [StringLength(255)]
@@ -97,6 +100,8 @@ namespace SGE.Data.DTOs
         /// <summary>El celular es obligatorio cuando el rol es Tutor.</summary>
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
+            if (FunctionalRole == AppRoles.Estudiante && BirthDate is null)
+                yield return new ValidationResult("Ingresá la fecha de nacimiento del estudiante.", new[] { nameof(BirthDate) });
             if (FunctionalRole == AppRoles.Tutor && string.IsNullOrWhiteSpace(CellPhoneNumber))
                 yield return new ValidationResult("Ingresá el celular del tutor.", new[] { nameof(CellPhoneNumber) });
         }

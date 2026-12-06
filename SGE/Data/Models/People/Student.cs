@@ -24,7 +24,13 @@ namespace SGE.Data.Models.Personal
         [StringLength(10)]
         public string? Division { get; set; }
 
-        /// <summary>Tutores a cargo (madre, padre o adulto responsable).</summary>
+        /// <summary>Fecha de nacimiento. Obligatoria para los estudiantes.</summary>
+        public DateOnly? BirthDate { get; set; }
+
+        /// <summary>
+        /// Tutores a cargo (madre, padre o adulto responsable). Un estudiante menor de 18 años
+        /// tiene que tener al menos uno; desde los 18 puede no tener (por ejemplo, PLAN FINES).
+        /// </summary>
         public List<Tutor> Tutors { get; set; } = new();
     }
 }
