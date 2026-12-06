@@ -6,7 +6,6 @@ using Microsoft.Extensions.Options;
 using SGE.Data;
 using SGE.Data.DTOs;
 using SGE.Data.Models;
-using SGE.Data.Models.Personal;
 using SGE.Shared;
 
 namespace SGE.Services
@@ -39,8 +38,7 @@ namespace SGE.Services
         IMapper mapper,
         IOptions<SchoolOptions> school) : ISchoolSettingsService
     {
-        /// <summary>Máximo de años que se puede configurar para la secundaria.</summary>
-        public const int MaxSchoolYears = 10;
+        private const int MaxSchoolYearNumber = 10;
 
         private const string CacheKey = "SGE:SchoolSettings";
         private static readonly SemaphoreSlim CacheLoadLock = new(1, 1);
@@ -77,7 +75,6 @@ namespace SGE.Services
         private static SchoolSettingsDto Combine(SchoolSettings? stored, SchoolOptions defaults)
         {
             var customized = stored is { ProfileCustomized: true };
-            var schoolYears = customized && stored!.SchoolYears is { } years ? years : defaults.SchoolYears;
             var startYear = customized && stored!.OrientationStartYear is { } start ? start : defaults.OrientationStartYear;
 
             return new SchoolSettingsDto
@@ -92,8 +89,7 @@ namespace SGE.Services
                 Email = Optional(customized ? stored!.Email : defaults.Email),
                 FacebookUrl = Optional(customized ? stored!.FacebookUrl : defaults.FacebookUrl),
                 InstagramUrl = Optional(customized ? stored!.InstagramUrl : defaults.InstagramUrl),
-                SchoolYears = Math.Clamp(schoolYears, 1, MaxSchoolYears),
-                OrientationStartYear = Math.Clamp(startYear, 1, Math.Clamp(schoolYears, 1, MaxSchoolYears))
+                OrientationStartYear = Math.Clamp(startYear, 1, MaxSchoolYearNumber)
             };
         }
 
@@ -124,14 +120,6 @@ namespace SGE.Services
 
             await using var context = await contextFactory.CreateDbContextAsync();
 
-            // No dejar estudiantes en un año que deja de existir
-            var highestYear = await context.People.OfType<Student>()
-                .Where(s => s.SchoolYear != null)
-                .MaxAsync(s => s.SchoolYear);
-            if (highestYear > profile.SchoolYears)
-                return OperationResult.Fail(
-                    $"Hay estudiantes en {highestYear}.º año. Cambiales el año antes de reducir la secundaria a {profile.SchoolYears} años.");
-
             var row = await GetOrCreateRowAsync(context);
             mapper.Map(profile, row);
             row.ProfileCustomized = true;
@@ -153,12 +141,10 @@ namespace SGE.Services
                 return "El correo de contacto no es válido.";
             if (!IsWebUrl(profile.FacebookUrl)) return "La dirección de Facebook no es válida (https://...).";
             if (!IsWebUrl(profile.InstagramUrl)) return "La dirección de Instagram no es válida (https://...).";
-            if (profile.SchoolYears < 1 || profile.SchoolYears > MaxSchoolYears)
-                return $"La cantidad de años tiene que estar entre 1 y {MaxSchoolYears}.";
             if (profile.OrientationStartYear < 1)
                 return "El año de inicio de la orientación tiene que ser 1.º o posterior.";
-            if (profile.OrientationStartYear > profile.SchoolYears)
-                return $"El año de inicio de la orientación no puede ser posterior al último año ({profile.SchoolYears}.º).";
+            if (profile.OrientationStartYear > MaxSchoolYearNumber)
+                return $"El año de inicio de la orientación no puede superar {MaxSchoolYearNumber}.º.";
             return null;
         }
 
@@ -182,7 +168,6 @@ namespace SGE.Services
                 .SetProperty(x => x.Email, (string?)null)
                 .SetProperty(x => x.FacebookUrl, (string?)null)
                 .SetProperty(x => x.InstagramUrl, (string?)null)
-                .SetProperty(x => x.SchoolYears, (int?)null)
                 .SetProperty(x => x.OrientationStartYear, (int?)null));
             cache.Remove(CacheKey);
         }

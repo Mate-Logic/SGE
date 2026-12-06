@@ -18,7 +18,9 @@ namespace SGE.Data.DTOs
         public bool IsLocked { get; set; }
         public bool MustChangePassword { get; set; }
         public TypeShifts? Shift { get; set; }
+        public int? SchoolYearId { get; set; }
         public int? SchoolYear { get; set; }
+        public int? DivisionId { get; set; }
         public string? Division { get; set; }
         public DateOnly? BirthDate { get; set; }
         public string? EducationalEmail { get; set; }

@@ -13,7 +13,6 @@ namespace SGE.Data.DTOs
         public string? Email { get; set; }
         public string? FacebookUrl { get; set; }
         public string? InstagramUrl { get; set; }
-        public int SchoolYears { get; set; }
         public int OrientationStartYear { get; set; }
     }
 }

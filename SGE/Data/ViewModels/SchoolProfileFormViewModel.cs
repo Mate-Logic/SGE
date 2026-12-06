@@ -55,9 +55,6 @@ namespace SGE.Data.ViewModels
 
         private string? instagramUrl;
 
-        [Range(1, 10, ErrorMessage = "La cantidad de años tiene que estar entre 1 y 10.")]
-        public int SchoolYears { get; set; }
-
         [Range(1, 10, ErrorMessage = "El año de inicio de la orientación tiene que estar entre 1 y 10.")]
         public int OrientationStartYear { get; set; }
     }

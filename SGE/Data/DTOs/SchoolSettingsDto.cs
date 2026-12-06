@@ -21,9 +21,6 @@ namespace SGE.Data.DTOs
         public string? FacebookUrl { get; set; }
         public string? InstagramUrl { get; set; }
 
-        /// <summary>Cantidad de años de la secundaria técnica.</summary>
-        public int SchoolYears { get; set; }
-
         /// <summary>Año desde el que el estudiante tiene orientación.</summary>
         public int OrientationStartYear { get; set; }
     }

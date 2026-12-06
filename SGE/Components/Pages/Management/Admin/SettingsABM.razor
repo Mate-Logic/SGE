@@ -59,11 +59,8 @@
 
                         <Card Title="Plan de estudios">
                             <div class="sge-settings-fields">
-                                <FormItem Label="Años de la secundaria" Help="Por ejemplo, 6 o 7. Define los años que se pueden elegir para un estudiante.">
-                                    <AntDesign.InputNumber TValue="int" @bind-Value="profile.SchoolYears" Min="1" Max="SchoolSettingsService.MaxSchoolYears" Style="width: 100%;" />
-                                </FormItem>
-                                <FormItem Label="Año de inicio de la orientación" Help="Antes de ese año es ciclo básico y el estudiante no tiene orientación.">
-                                    <AntDesign.InputNumber TValue="int" @bind-Value="profile.OrientationStartYear" Min="1" Max="profile.SchoolYears" Style="width: 100%;" />
+                                <FormItem Label="Año de inicio de la orientación" Help="Antes de ese año es ciclo básico y el estudiante no tiene orientación. Los años disponibles se cargan en Director → Años y divisiones.">
+                                    <AntDesign.InputNumber TValue="int" @bind-Value="profile.OrientationStartYear" Min="1" Max="10" Style="width: 100%;" />
                                 </FormItem>
                             </div>
                         </Card>

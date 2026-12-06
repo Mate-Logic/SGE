@@ -178,6 +178,63 @@ namespace SGE.Data.Migrations
                     b.UseTphMappingStrategy();
                 });
 
+            modelBuilder.Entity("SGE.Data.Models.Division", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<int>("SchoolYearId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SchoolYearId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Divisions");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.DivisionPreceptorAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DivisionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PreceptorId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PreceptorId");
+
+                    b.HasIndex("DivisionId", "Role", "StartDate");
+
+                    b.ToTable("DivisionPreceptorAssignments");
+                });
+
             modelBuilder.Entity("SGE.Data.Models.Identity.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -925,9 +982,6 @@ namespace SGE.Data.Migrations
                     b.Property<bool>("ProfileCustomized")
                         .HasColumnType("tinyint(1)");
 
-                    b.Property<int?>("SchoolYears")
-                        .HasColumnType("int");
-
                     b.Property<string>("ShortName")
                         .HasMaxLength(60)
                         .HasColumnType("varchar(60)");
@@ -935,6 +989,25 @@ namespace SGE.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("SchoolSettings");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.SchoolYear", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.ToTable("SchoolYears");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.Categories.AreaCategory", b =>
@@ -1009,15 +1082,14 @@ namespace SGE.Data.Migrations
                 {
                     b.HasBaseType("SGE.Data.Models.Personal.Person");
 
-                    b.Property<string>("Division")
-                        .HasMaxLength(10)
-                        .HasColumnType("varchar(10)");
+                    b.Property<int?>("DivisionId")
+                        .HasColumnType("int");
 
                     b.Property<int?>("OrientationId")
                         .HasColumnType("int")
                         .HasColumnName("OrientationId");
 
-                    b.Property<int?>("SchoolYear")
+                    b.Property<int?>("SchoolYearId")
                         .HasColumnType("int");
 
                     b.Property<string>("Shift")
@@ -1025,7 +1097,11 @@ namespace SGE.Data.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
+                    b.HasIndex("DivisionId");
+
                     b.HasIndex("OrientationId");
+
+                    b.HasIndex("SchoolYearId");
 
                     b.HasDiscriminator().HasValue(5);
                 });
@@ -1257,6 +1333,36 @@ namespace SGE.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SGE.Data.Models.Division", b =>
+                {
+                    b.HasOne("SGE.Data.Models.SchoolYear", "SchoolYear")
+                        .WithMany("Divisions")
+                        .HasForeignKey("SchoolYearId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("SchoolYear");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.DivisionPreceptorAssignment", b =>
+                {
+                    b.HasOne("SGE.Data.Models.Division", "Division")
+                        .WithMany("PreceptorAssignments")
+                        .HasForeignKey("DivisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SGE.Data.Models.People.Preceptor", "Preceptor")
+                        .WithMany()
+                        .HasForeignKey("PreceptorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Division");
+
+                    b.Navigation("Preceptor");
+                });
+
             modelBuilder.Entity("SGE.Data.Models.People.PeopleAssets.Attendance", b =>
                 {
                     b.HasOne("SGE.Data.Models.People.SchoolEmployee", null)
@@ -1450,12 +1556,26 @@ namespace SGE.Data.Migrations
 
             modelBuilder.Entity("SGE.Data.Models.Personal.Student", b =>
                 {
+                    b.HasOne("SGE.Data.Models.Division", "Division")
+                        .WithMany("Students")
+                        .HasForeignKey("DivisionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SGE.Data.Models.Orientation", "Orientation")
                         .WithMany()
                         .HasForeignKey("OrientationId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("SGE.Data.Models.SchoolYear", "SchoolYear")
+                        .WithMany("Students")
+                        .HasForeignKey("SchoolYearId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Division");
+
                     b.Navigation("Orientation");
+
+                    b.Navigation("SchoolYear");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.Desktop", b =>
@@ -1529,6 +1649,13 @@ namespace SGE.Data.Migrations
                     b.Navigation("Orientation");
                 });
 
+            modelBuilder.Entity("SGE.Data.Models.Division", b =>
+                {
+                    b.Navigation("PreceptorAssignments");
+
+                    b.Navigation("Students");
+                });
+
             modelBuilder.Entity("SGE.Data.Models.People.PeopleAssets.Attendance", b =>
                 {
                     b.Navigation("Records");
@@ -1568,6 +1695,13 @@ namespace SGE.Data.Migrations
             modelBuilder.Entity("SGE.Data.Models.SchoolArea.Floor", b =>
                 {
                     b.Navigation("Areas");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.SchoolYear", b =>
+                {
+                    b.Navigation("Divisions");
+
+                    b.Navigation("Students");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.Categories.AreaCategory", b =>

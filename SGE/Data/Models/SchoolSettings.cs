@@ -60,9 +60,6 @@ namespace SGE.Data.Models
         [MaxLength(500)]
         public string? InstagramUrl { get; set; }
 
-        /// <summary>Cantidad de años de la secundaria técnica.</summary>
-        public int? SchoolYears { get; set; }
-
         /// <summary>Año desde el que el estudiante tiene orientación.</summary>
         public int? OrientationStartYear { get; set; }
     }

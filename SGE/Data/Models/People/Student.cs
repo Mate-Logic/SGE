@@ -1,5 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
-using SGE.Data.Enums;
+﻿using SGE.Data.Enums;
 using SGE.Data.Models;
 using SGE.Data.Models.People;
 
@@ -9,8 +8,13 @@ namespace SGE.Data.Models.Personal
     {
         public TypeShifts Shift { get; set; }
 
-        /// <summary>Año que cursa (1.º, 2.º, ...). El máximo se configura en Administración → Configuración.</summary>
-        public int? SchoolYear { get; set; }
+        /// <summary>Año que cursa. Puede quedar sin asignar hasta completar la inscripción.</summary>
+        public int? SchoolYearId { get; set; }
+        public SchoolYear? SchoolYear { get; set; }
+
+        /// <summary>División dentro del año; puede quedar sin asignar.</summary>
+        public int? DivisionId { get; set; }
+        public Division? Division { get; set; }
 
         /// <summary>
         /// Orientación elegida. Solo desde el año de inicio de la orientación (Administración → Configuración, por defecto 4.º);
@@ -19,10 +23,6 @@ namespace SGE.Data.Models.Personal
         public int? OrientationId { get; set; }
 
         public Orientation? Orientation { get; set; }
-
-        /// <summary>División del curso (A, B, ...). Opcional.</summary>
-        [StringLength(10)]
-        public string? Division { get; set; }
 
         /// <summary>
         /// Tutores a cargo (madre, padre o adulto responsable). Un estudiante menor de 18 años
