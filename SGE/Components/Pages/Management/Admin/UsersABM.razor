@@ -10,6 +10,7 @@
 @inject IMessageService message
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IOrientationService OrientationService
+@inject ISchoolEnrollmentService SchoolEnrollment
 @inject ISchoolSettingsService SchoolSettings
 @inject IMapper Mapper
 
@@ -118,29 +119,38 @@
             }
             @if (selectedRole == AppRoles.Estudiante)
             {
-                <FormItem Label="Turno">
-                    <Select TItem="string" TItemValue="string" @bind-Value="selectedShift" Placeholder="Elegí el turno" Style="width: 100%;">
-                        <SelectOptions>
-                            @foreach (var shift in Enum.GetValues<TypeShifts>())
-                            {
-                                <SelectOption TItem="string" TItemValue="string" Value="@shift.ToString()" Label="@shift.GetDisplayName()" />
-                            }
-                        </SelectOptions>
-                    </Select>
-                </FormItem>
                 <FormItem Label="Año">
-                    <Select TItem="string" TItemValue="string" @bind-Value="selectedYear" Placeholder="Elegí el año" Style="width: 100%;">
+                    <Select TItem="string" TItemValue="string" @bind-Value="selectedSchoolYearId" @bind-Value:after="SchoolYearChanged"
+                            Placeholder="@(schoolYears.Count == 0 ? "No hay años cargados" : "Elegí el año")" Style="width: 100%;">
                         <SelectOptions>
-                            @for (var year = 1; year <= schoolYears; year++)
+                            @foreach (var year in schoolYears)
                             {
-                                <SelectOption TItem="string" TItemValue="string" Value="@year.ToString()" Label="@($"{year}.º año")" />
+                                <SelectOption TItem="string" TItemValue="string" Value="@year.Id.ToString()" Label="@($"{year.Number}.º año")" />
                             }
                         </SelectOptions>
                     </Select>
                 </FormItem>
-                <FormItem Label="División (opcional)">
-                    <Input @bind-Value="f.Division" MaxLength="10" Placeholder="Ej.: A" />
+                <FormItem Label="División (opcional)" Help="El turno lo configura Dirección y se hereda de la división.">
+                    <Select TItem="string" TItemValue="string" @bind-Value="selectedDivisionId"
+                            Disabled="@string.IsNullOrEmpty(selectedSchoolYearId)" Placeholder="Sin división asignada" Style="width: 100%;">
+                        <SelectOptions>
+                            <SelectOption TItem="string" TItemValue="string" Value="@NoDivision" Label="Sin división asignada" />
+                            @foreach (var division in DivisionsForSelectedYear)
+                            {
+                                <SelectOption TItem="string" TItemValue="string" Value="@division.Id.ToString()"
+                                              Label="@($"{division.Name}{(division.IsConfigured ? "" : " (configuración pendiente)")}")"
+                                              Disabled="@(!division.IsConfigured && division.Id.ToString() != selectedDivisionId)" />
+                            }
+                        </SelectOptions>
+                    </Select>
                 </FormItem>
+                @if (selectedDivisionId is not null
+                    && DivisionsForSelectedYear.FirstOrDefault(d => d.Id.ToString() == selectedDivisionId) is { } selectedDivision)
+                {
+                    <FormItem Label="Turno del curso">
+                        @(selectedDivision.Shift?.GetDisplayName() ?? "Pendiente de configurar por Dirección")
+                    </FormItem>
+                }
                 @if (NeedsOrientation)
                 {
                     <FormItem Label="Orientación">
@@ -203,6 +213,7 @@
 @code {
     private const string NoRole = "";
     private const string NoOrientation = "";
+    private const string NoDivision = "";
 
     private List<UserViewModel> users = new();
     private bool loading = true;
@@ -214,23 +225,32 @@
     private bool saving;
     private UserFormViewModel formModel = new();
     private string selectedRole = NoRole;
-    private string? selectedShift;
-    private string? selectedYear;
+    private string? selectedSchoolYearId;
+    private string? selectedDivisionId;
     private string? selectedOrientation;
+    private List<SchoolYearOptionViewModel> schoolYears = new();
+    private List<DivisionOptionViewModel> divisionOptions = new();
     private List<OrientationOptionViewModel> orientations = new();
     private bool educationalEmailEnabled;
-    private int schoolYears;
     private int orientationStartYear;
 
     // Desde el año configurado (por defecto 4.º) el estudiante elige orientación
     private bool NeedsOrientation =>
-        int.TryParse(selectedYear, out var year) && year >= orientationStartYear;
+        int.TryParse(selectedSchoolYearId, out var yearId)
+        && schoolYears.FirstOrDefault(year => year.Id == yearId) is { } year
+        && year.Number >= orientationStartYear;
+
+    private IEnumerable<DivisionOptionViewModel> DivisionsForSelectedYear =>
+        int.TryParse(selectedSchoolYearId, out var yearId)
+            ? divisionOptions.Where(division => division.SchoolYearId == yearId)
+            : [];
 
     private static string RoleLabel(UserViewModel user)
     {
         var parts = new List<string> { AppRoles.DisplayName(user.FunctionalRole) };
         if (user.Shift is { } shift) parts.Add(shift.GetDisplayName());
-        if (user.SchoolYear is { } year) parts.Add($"{year}.º");
+        if (user.SchoolYear is { } year)
+            parts.Add(user.Division is { } division ? $"{year}.º {division}" : $"{year}.º");
         if (user.OrientationName is { } orientation) parts.Add(orientation);
         return string.Join(" · ", parts);
     }
@@ -248,9 +268,10 @@
         var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         currentUserId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
         orientations = Mapper.Map<List<OrientationOptionViewModel>>(await OrientationService.GetActiveAsync());
+        schoolYears = Mapper.Map<List<SchoolYearOptionViewModel>>(await SchoolEnrollment.GetSchoolYearsAsync());
+        divisionOptions = Mapper.Map<List<DivisionOptionViewModel>>(await SchoolEnrollment.GetDivisionOptionsAsync());
         var school = await SchoolSettings.GetAsync();
         educationalEmailEnabled = school.EducationalEmailRequestsEnabled;
-        schoolYears = school.SchoolYears;
         orientationStartYear = school.OrientationStartYear;
         await LoadUsers();
     }
@@ -266,8 +287,8 @@
     {
         formModel = new UserFormViewModel();
         selectedRole = NoRole;
-        selectedShift = null;
-        selectedYear = null;
+        selectedSchoolYearId = null;
+        selectedDivisionId = null;
         selectedOrientation = null;
         isEdit = false;
         formVisible = true;
@@ -283,16 +304,17 @@
             Surname = user.Surname,
             Email = user.Email,
             CellPhoneNumber = user.CellPhoneNumber,
-            Division = user.Division,
             BirthDate = user.BirthDate,
             EducationalEmail = user.EducationalEmail,
             FunctionalRole = user.FunctionalRole,
             ManagesComputers = user.ManagesComputers,
-            IsAdmin = user.IsAdmin
+            IsAdmin = user.IsAdmin,
+            SchoolYearId = user.SchoolYearId,
+            DivisionId = user.DivisionId
         };
         selectedRole = user.FunctionalRole ?? NoRole;
-        selectedShift = user.Shift?.ToString();
-        selectedYear = user.SchoolYear?.ToString();
+        selectedSchoolYearId = user.SchoolYearId?.ToString();
+        selectedDivisionId = user.DivisionId?.ToString();
         selectedOrientation = user.OrientationId?.ToString();
         // Si la orientación actual está desactivada, se muestra igual para no perderla al editar
         if (user.OrientationId is { } currentId && orientations.All(o => o.Id != currentId))
@@ -303,14 +325,22 @@
 
     private void CloseForm() => formVisible = false;
 
+    private void SchoolYearChanged()
+    {
+        if (selectedDivisionId is not null
+            && (!int.TryParse(selectedDivisionId, out var divisionId)
+                || !DivisionsForSelectedYear.Any(division => division.Id == divisionId)))
+            selectedDivisionId = null;
+    }
+
     private async Task SaveUser()
     {
         saving = true;
         formModel.FunctionalRole = string.IsNullOrEmpty(selectedRole) ? null : selectedRole;
         var isStudent = formModel.FunctionalRole == AppRoles.Estudiante;
         formModel.ManagesComputers = formModel.FunctionalRole == AppRoles.Ematp && formModel.ManagesComputers;
-        formModel.Shift = isStudent && Enum.TryParse<TypeShifts>(selectedShift, out var shift) ? shift : null;
-        formModel.SchoolYear = isStudent && int.TryParse(selectedYear, out var year) ? year : null;
+        formModel.SchoolYearId = isStudent && int.TryParse(selectedSchoolYearId, out var schoolYearId) ? schoolYearId : null;
+        formModel.DivisionId = isStudent && int.TryParse(selectedDivisionId, out var divisionId) ? divisionId : null;
         var isEmatp = formModel.FunctionalRole == AppRoles.Ematp;
         formModel.OrientationId = (isStudent && NeedsOrientation || isEmatp) && int.TryParse(selectedOrientation, out var orientationId) ? orientationId : null;
 

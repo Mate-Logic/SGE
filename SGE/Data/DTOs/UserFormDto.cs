@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using SGE.Data.Enums;
 using SGE.Shared;
 
 namespace SGE.Data.DTOs
@@ -53,16 +52,6 @@ namespace SGE.Data.DTOs
 
         private string? cellPhoneNumber;
 
-        /// <summary>Estudiante: división del curso (A, B, ...). Opcional.</summary>
-        [StringLength(10, ErrorMessage = "La división puede tener hasta 10 caracteres.")]
-        public string? Division
-        {
-            get => division;
-            set => division = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        }
-
-        private string? division;
-
         /// <summary>Fecha de nacimiento. Obligatoria para estudiantes y personal; los tutores no la tienen.</summary>
         public DateOnly? BirthDate { get; set; }
 
@@ -80,11 +69,11 @@ namespace SGE.Data.DTOs
         /// <summary>Rol funcional (Directivo, Ematp, Profesor, ...). Puede quedar vacío.</summary>
         public string? FunctionalRole { get; set; }
 
-        /// <summary>Turno del estudiante. Obligatorio si el rol es Estudiante; no tiene valor por defecto.</summary>
-        public TypeShifts? Shift { get; set; }
-
         /// <summary>Año que cursa el estudiante. Obligatorio si el rol es Estudiante.</summary>
-        public int? SchoolYear { get; set; }
+        public int? SchoolYearId { get; set; }
+
+        /// <summary>División configurada dentro del año. Opcional.</summary>
+        public int? DivisionId { get; set; }
 
         /// <summary>
         /// Estudiante: su orientación, obligatoria desde el año de inicio de la orientación (antes, vacía).

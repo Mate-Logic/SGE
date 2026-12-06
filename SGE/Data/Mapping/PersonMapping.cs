@@ -21,9 +21,12 @@ namespace SGE.Data.Mapping
                 .Map(dest => dest.Name, src => src.Surname + ", " + src.Name);
 
             config.NewConfig<Person, EducationalEmailStatusDto>()
-                .Map(dest => dest.Shift, src => src is Student ? (TypeShifts?)((Student)src).Shift : null)
-                .Map(dest => dest.SchoolYear, src => src is Student ? ((Student)src).SchoolYear : null)
-                .Map(dest => dest.Division, src => src is Student ? ((Student)src).Division : null)
+                .Map(dest => dest.Shift, src => src is Student && ((Student)src).Division != null
+                    ? ((Student)src).Division!.Shift : null)
+                .Map(dest => dest.SchoolYear, src => src is Student && ((Student)src).SchoolYear != null
+                    ? (int?)((Student)src).SchoolYear!.Number : null)
+                .Map(dest => dest.Division, src => src is Student && ((Student)src).Division != null
+                    ? ((Student)src).Division!.Name : null)
                 .Map(dest => dest.OrientationName, src => src is Student && ((Student)src).Orientation != null
                     ? ((Student)src).Orientation!.Name : null)
                 // El DNI (usuario de la cuenta) y la solicitud abierta los completa el servicio

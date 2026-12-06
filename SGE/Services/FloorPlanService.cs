@@ -128,6 +128,10 @@ namespace SGE.Services
             if (await DenyIfNotDirectivo() is { } denied)
                 return (denied, created);
 
+            if (await context.Divisions.AnyAsync(d =>
+                d.AreaId != null && changes.DeletedAreaIds.Contains(d.AreaId.Value)))
+                return (OperationResult.Fail("No se pueden eliminar salones asignados a divisiones."), created);
+
             // Plantas que se usan, con su nombre (para la ubicación en texto de los salones nuevos)
             var floorIds = changes.Areas.Where(a => a.FloorId != null).Select(a => a.FloorId!.Value).Distinct().ToList();
             var floorNames = await context.Floors.AsNoTracking()

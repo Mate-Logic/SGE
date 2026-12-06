@@ -65,7 +65,17 @@ namespace SGE.Services
                 .ToDictionaryAsync(p => p.PersonId);
 
             var students = await context.People.OfType<Student>().AsNoTracking()
-                .Select(s => new { s.PersonId, s.Shift, s.SchoolYear, s.Division, s.OrientationId, OrientationName = s.Orientation != null ? s.Orientation.Name : null })
+                .Select(s => new
+                {
+                    s.PersonId,
+                    Shift = s.Division != null ? s.Division.Shift : null,
+                    s.SchoolYearId,
+                    SchoolYear = s.SchoolYear != null ? s.SchoolYear.Number : (int?)null,
+                    s.DivisionId,
+                    Division = s.Division != null ? s.Division.Name : null,
+                    s.OrientationId,
+                    OrientationName = s.Orientation != null ? s.Orientation.Name : null
+                })
                 .ToDictionaryAsync(s => s.PersonId);
 
             var ematps = await context.People.OfType<EMATP>().AsNoTracking()
@@ -95,7 +105,9 @@ namespace SGE.Services
                     IsLocked = u.LockoutEnd.HasValue && u.LockoutEnd.Value > now,
                     MustChangePassword = u.MustChangePassword,
                     Shift = student?.Shift,
+                    SchoolYearId = student?.SchoolYearId,
                     SchoolYear = student?.SchoolYear,
+                    DivisionId = student?.DivisionId,
                     Division = student?.Division,
                     OrientationId = student?.OrientationId ?? ematp?.OrientationId,
                     OrientationName = student?.OrientationName ?? ematp?.OrientationName,
@@ -151,6 +163,10 @@ namespace SGE.Services
 
             var user = await userManager.FindByIdAsync(model.Id);
             if (user is null) return AccountResult.Fail("El usuario ya no existe.");
+            if (await userManager.IsInRoleAsync(user, AppRoles.Preceptor)
+                && model.FunctionalRole != AppRoles.Preceptor
+                && await context.DivisionPreceptorAssignments.AnyAsync(a => a.PreceptorId == user.Id && a.EndDate == null))
+                return AccountResult.Fail("Antes de quitarle el rol de preceptor, reasigná sus divisiones y finalizá sus suplencias.");
 
             var wasAdmin = await userManager.IsInRoleAsync(user, AppRoles.Administrador);
             if (wasAdmin && !model.IsAdmin)
@@ -197,6 +213,9 @@ namespace SGE.Services
         {
             var user = await userManager.FindByIdAsync(userId);
             if (user is null) return AccountResult.Fail("El usuario ya no existe.");
+            if (await userManager.IsInRoleAsync(user, AppRoles.Preceptor)
+                && await context.DivisionPreceptorAssignments.AnyAsync(a => a.PreceptorId == user.Id && a.EndDate == null))
+                return AccountResult.Fail("No se puede eliminar el preceptor mientras tenga divisiones o suplencias activas.");
 
             // La contraseña vuelve a ser el DNI y hay que cambiarla al entrar
             user.PasswordHash = userManager.PasswordHasher.HashPassword(user, user.UserName!);
@@ -321,16 +340,15 @@ namespace SGE.Services
         }
 
         /// <summary>
-        /// Datos propios del estudiante: turno y año obligatorios; orientación obligatoria desde el año
-        /// configurado y vacía antes (ciclo básico). Para otros roles se descartan.
+        /// Datos propios del estudiante: el año es obligatorio y el turno se obtiene de su división.
+        /// La orientación es obligatoria desde el año configurado y queda vacía antes (ciclo básico).
         /// </summary>
         private async Task<AccountResult?> ValidateStudentAsync(UserFormDto model)
         {
             if (model.FunctionalRole != AppRoles.Estudiante)
             {
-                model.Shift = null;
-                model.SchoolYear = null;
-                model.Division = null;
+                model.SchoolYearId = null;
+                model.DivisionId = null;
                 // El EMATP puede tener la orientación de su depósito (opcional); el resto de los roles, no
                 if (model.FunctionalRole != AppRoles.Ematp || model.OrientationId is null)
                 {
@@ -341,15 +359,33 @@ namespace SGE.Services
             }
 
             var school = await schoolSettings.GetAsync();
-            var years = school.SchoolYears;
             var startYear = school.OrientationStartYear;
 
-            if (model.Shift is null)
-                return AccountResult.Fail("Elegí el turno del estudiante.");
-            if (model.SchoolYear is null || model.SchoolYear < 1 || model.SchoolYear > years)
-                return AccountResult.Fail($"Elegí el año del estudiante (de 1.º a {years}.º).");
+            if (model.SchoolYearId is not { } schoolYearId)
+                return AccountResult.Fail("Elegí el año del estudiante.");
+            var selectedYear = await context.SchoolYears.AsNoTracking()
+                .SingleOrDefaultAsync(y => y.Id == schoolYearId);
+            if (selectedYear is null)
+                return AccountResult.Fail("El año elegido ya no existe.");
+            if (model.DivisionId is { } divisionId)
+            {
+                var division = await context.Divisions.AsNoTracking()
+                    .Where(d => d.Id == divisionId && d.SchoolYearId == schoolYearId)
+                    .Select(d => new { d.AreaId, d.Shift })
+                    .SingleOrDefaultAsync();
+                if (division is null)
+                    return AccountResult.Fail("La división elegida no pertenece al año seleccionado.");
+                if (division.AreaId is null || division.Shift is null)
+                {
+                    var isAlreadyAssigned = model.Id is not null
+                        && await context.People.OfType<Student>()
+                            .AnyAsync(s => s.PersonId == model.Id && s.DivisionId == divisionId);
+                    if (!isAlreadyAssigned)
+                        return AccountResult.Fail("La división todavía no tiene salón y turno configurados por Dirección.");
+                }
+            }
 
-            if (model.SchoolYear < startYear)
+            if (selectedYear.Number < startYear)
             {
                 model.OrientationId = null;
                 return null;
@@ -445,6 +481,16 @@ namespace SGE.Services
                 .Select(p => (TypePerson?)p.TypePerson)
                 .SingleOrDefaultAsync();
 
+            if (current == TypePerson.Student && type != TypePerson.Student)
+            {
+                await context.People.OfType<Student>()
+                    .Where(s => s.PersonId == user.Id)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(p => p.SchoolYearId, (int?)null)
+                        .SetProperty(p => p.DivisionId, (int?)null)
+                        .SetProperty(p => p.OrientationId, (int?)null));
+            }
+
             if (current is null)
             {
                 context.People.Add(CreatePerson(type.Value, user, model));
@@ -474,14 +520,13 @@ namespace SGE.Services
                     .SetProperty(p => p.BirthDate, model.BirthDate)
                     .SetProperty(p => p.EducationalEmail, model.EducationalEmail));
 
-            if (type == TypePerson.Student && model.Shift is { } shift)
+            if (type == TypePerson.Student)
             {
                 await context.People.OfType<Student>()
                     .Where(s => s.PersonId == user.Id)
                     .ExecuteUpdateAsync(s => s
-                        .SetProperty(p => p.Shift, shift)
-                        .SetProperty(p => p.SchoolYear, model.SchoolYear)
-                        .SetProperty(p => p.Division, model.Division)
+                        .SetProperty(p => p.SchoolYearId, model.SchoolYearId)
+                        .SetProperty(p => p.DivisionId, model.DivisionId)
                         .SetProperty(p => p.OrientationId, model.OrientationId));
             }
 
@@ -506,9 +551,8 @@ namespace SGE.Services
                 TypePerson.Secretary => new Secretary(),
                 TypePerson.Student => new Student
                 {
-                    Shift = model.Shift ?? throw new ArgumentException("El estudiante necesita un turno.", nameof(model)),
-                    SchoolYear = model.SchoolYear,
-                    Division = model.Division,
+                    SchoolYearId = model.SchoolYearId,
+                    DivisionId = model.DivisionId,
                     OrientationId = model.OrientationId
                 },
                 TypePerson.Tutor => new Tutor(),

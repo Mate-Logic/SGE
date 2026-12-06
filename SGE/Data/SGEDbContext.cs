@@ -56,6 +56,11 @@ namespace SGE.Data
         // Orientaciones de la escuela (se cargan desde Administración)
         public DbSet<Orientation> Orientations { get; set; }
 
+        // Años, divisiones y asignaciones de preceptoría
+        public DbSet<SchoolYear> SchoolYears { get; set; }
+        public DbSet<Division> Divisions { get; set; }
+        public DbSet<DivisionPreceptorAssignment> DivisionPreceptorAssignments { get; set; }
+
         public DbSet<SchoolSettings> SchoolSettings { get; set; }
 
         public SGEDbContext(DbContextOptions<SGEDbContext> options) : base(options)
@@ -72,6 +77,58 @@ namespace SGE.Data
             modelBuilder.Entity<Orientation>()
                 .HasIndex(o => o.Name)
                 .IsUnique();
+
+            modelBuilder.Entity<SchoolYear>()
+                .HasIndex(y => y.Number)
+                .IsUnique();
+
+            modelBuilder.Entity<Division>()
+                .HasIndex(d => new { d.SchoolYearId, d.Name })
+                .IsUnique();
+
+            modelBuilder.Entity<Division>()
+                .HasOne(d => d.SchoolYear)
+                .WithMany(y => y.Divisions)
+                .HasForeignKey(d => d.SchoolYearId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Division>()
+                .HasOne(d => d.Area)
+                .WithMany()
+                .HasForeignKey(d => d.AreaId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Division>()
+                .Property(d => d.Shift)
+                .HasConversion<string>()
+                .HasMaxLength(255);
+
+            modelBuilder.Entity<Student>()
+                .HasOne(s => s.SchoolYear)
+                .WithMany(y => y.Students)
+                .HasForeignKey(s => s.SchoolYearId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Student>()
+                .HasOne(s => s.Division)
+                .WithMany(d => d.Students)
+                .HasForeignKey(s => s.DivisionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<DivisionPreceptorAssignment>(assignment =>
+            {
+                assignment.HasOne(a => a.Division)
+                    .WithMany(d => d.PreceptorAssignments)
+                    .HasForeignKey(a => a.DivisionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                assignment.HasOne(a => a.Preceptor)
+                    .WithMany()
+                    .HasForeignKey(a => a.PreceptorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                assignment.Property(a => a.Role).HasConversion<int>();
+                assignment.HasIndex(a => new { a.DivisionId, a.Role, a.StartDate });
+                assignment.HasIndex(a => a.PreceptorId);
+            });
 
             // Plano: nombre de planta único; al borrar una planta sus salones quedan sin ubicar
             modelBuilder.Entity<Floor>()
@@ -244,12 +301,6 @@ namespace SGE.Data
             modelBuilder
             .Entity<Professor>()
                 .Property(p => p.EducationLevel)
-                .HasConversion<string>()
-                .HasMaxLength(255);
-
-            modelBuilder
-            .Entity<Student>()
-                .Property(p => p.Shift)
                 .HasConversion<string>()
                 .HasMaxLength(255);
 

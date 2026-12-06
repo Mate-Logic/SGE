@@ -1,0 +1,452 @@
+@page "/SGE/Directivo/AnosDivisiones"
+@using SGE.Components.Layout
+@using SGE.Data.Enums
+@using SGE.Data.ViewModels
+@using SGE.Services
+@layout SGELayout
+@attribute [Authorize(Roles = AppRoles.Directivo)]
+@inject ISchoolEnrollmentService SchoolEnrollment
+@inject IMessageService message
+@inject IMapper Mapper
+
+<SgePage Title="Años y divisiones">
+    <Description>Configurá los años, las divisiones, su salón y turno, y asigná preceptores titulares o suplentes.</Description>
+    <Actions>
+        <Flex Align="FlexAlign.Center" Wrap="FlexWrap.Wrap" Style="gap: 8px;">
+            <AntDesign.InputNumber TValue="int?" @bind-Value="newYearNumber" Min="1" Max="10" PlaceHolder="Año" />
+            <Button OnClick="CreateYear" Loading="saving"><Icon Type="plus" /> Agregar año</Button>
+            <Select TItem="string" TItemValue="string" @bind-Value="selectedSchoolYearId" Placeholder="Elegí el año" Style="width: 130px;">
+                <SelectOptions>
+                    @foreach (var year in schoolYears)
+                    {
+                        <SelectOption TItem="string" TItemValue="string" Value="@year.Id.ToString()" Label="@($"{year.Number}.º año")" />
+                    }
+                </SelectOptions>
+            </Select>
+            <Input @bind-Value="newDivisionName" MaxLength="10" Placeholder="División (A, B…)" Style="width: 150px;" OnPressEnter="CreateDivision" />
+            <Select TItem="string" TItemValue="string" @bind-Value="newAreaId" Placeholder="Salón" Style="width: 200px;">
+                <SelectOptions>
+                    @foreach (var area in areas)
+                    {
+                        <SelectOption TItem="string" TItemValue="string" Value="@area.Id.ToString()" Label="@($"{area.Name} — {area.Location}")" />
+                    }
+                </SelectOptions>
+            </Select>
+            <Select TItem="string" TItemValue="string" @bind-Value="newShift" Placeholder="Turno" Style="width: 130px;">
+                <SelectOptions>
+                    @foreach (var shift in Enum.GetValues<TypeShifts>())
+                    {
+                        <SelectOption TItem="string" TItemValue="string" Value="@shift.ToString()" Label="@shift.GetDisplayName()" />
+                    }
+                </SelectOptions>
+            </Select>
+            <Select TItem="string" TItemValue="string" @bind-Value="selectedInitialTitularId" Placeholder="Preceptor titular" Style="width: 220px;">
+                <SelectOptions>
+                    @foreach (var preceptor in preceptors)
+                    {
+                        <SelectOption TItem="string" TItemValue="string" Value="@preceptor.Id" Label="@preceptor.Name" />
+                    }
+                </SelectOptions>
+            </Select>
+            <Button OnClick="CreateDivision"
+                    Disabled="@(string.IsNullOrEmpty(selectedSchoolYearId)
+                        || string.IsNullOrEmpty(selectedInitialTitularId)
+                        || string.IsNullOrEmpty(newAreaId)
+                        || string.IsNullOrEmpty(newShift))"
+                    Loading="saving">
+                <Icon Type="plus" /> Agregar división
+            </Button>
+        </Flex>
+    </Actions>
+    <ChildContent>
+        @if (schoolYears.Count == 0)
+        {
+            <Alert Type="AlertType.Info" ShowIcon Message="Todavía no hay años cargados. Agregá los años que ofrece la escuela para empezar." />
+        }
+        else if (preceptors.Count == 0)
+        {
+            <Alert Type="AlertType.Warning" ShowIcon Message="Para crear divisiones, primero un administrador debe cargar usuarios con el rol de preceptor en Administración → Usuarios." />
+        }
+        else if (areas.Count == 0)
+        {
+            <Alert Type="AlertType.Warning" ShowIcon Message="Para crear divisiones, primero hay que cargar los salones en Administración → Salones." />
+        }
+        <Table TItem="DivisionManagementViewModel" Class="sge-table" DataSource="@divisions" Loading="loading" PageSize="50" Responsive>
+            <TitleTemplate>
+                <Space Wrap>
+                    @foreach (var year in schoolYears)
+                    {
+                        <SpaceItem>
+                            <Tag>@($"{year.Number}.º año")</Tag>
+                            <Popconfirm Title="@($"¿Eliminar el {year.Number}.º año?")" OkText="Eliminar" CancelText="Cancelar" OnConfirm="() => DeleteYear(year)">
+                                <Button Type="ButtonType.Text" Danger Size="ButtonSize.Small" Disabled="@divisions.Any(d => d.SchoolYearId == year.Id)">
+                                    <Icon Type="delete" />
+                                </Button>
+                            </Popconfirm>
+                        </SpaceItem>
+                    }
+                </Space>
+            </TitleTemplate>
+            <ColumnDefinitions>
+                <PropertyColumn Title="Curso" Property="@(d => d.CourseName)" Sortable />
+                <Column Title="Salón" TData="string">
+                    @if (context.AreaName is null)
+                    {
+                        <Tag Color="TagColor.Orange">Sin asignar</Tag>
+                    }
+                    else
+                    {
+                        @context.AreaName
+                    }
+                </Column>
+                <Column Title="Turno" TData="string">
+                    @if (context.Shift is { } shift)
+                    {
+                        @shift.GetDisplayName()
+                    }
+                    else
+                    {
+                        <Tag Color="TagColor.Orange">Sin asignar</Tag>
+                    }
+                </Column>
+                <Column Title="Estudiantes" TData="int">@context.StudentCount</Column>
+                <Column Title="Preceptor titular" TData="string">
+                    @if (context.TitularPreceptorName is null)
+                    {
+                        <Tag Color="TagColor.Orange">Sin asignar</Tag>
+                    }
+                    else
+                    {
+                        @context.TitularPreceptorName
+                    }
+                </Column>
+                <Column Title="Suplente actual" TData="string">
+                    @if (context.SubstitutePreceptorName is null)
+                    {
+                        <span>—</span>
+                    }
+                    else
+                    {
+                        <span>@context.SubstitutePreceptorName (desde @context.SubstituteStartDate?.ToString("dd/MM/yyyy"), en curso)</span>
+                    }
+                </Column>
+                <ActionColumn Title="Acciones" Align="ColumnAlign.Right" Width="270">
+                    <div class="sge-row-actions">
+                        <RowAction Label="@(context.AreaId is null || context.Shift is null ? "Asignar salón y turno" : "Cambiar salón y turno")"
+                                   Icon="edit" OnClick="() => OpenConfiguration(context)" />
+                        <RowAction Label="Renombrar división" Icon="edit" OnClick="() => OpenRename(context)" />
+                        <RowAction Label="Asignar titular" Icon="user" OnClick="() => OpenAssignment(context, false)" />
+                        @if (context.SubstituteAssignmentId is null)
+                        {
+                            <RowAction Label="Asignar suplente" Icon="user-add" OnClick="() => OpenAssignment(context, true)" />
+                        }
+                        else
+                        {
+                            <RowAction Label="Finalizar suplencia" Icon="check" OnClick="() => OpenEndSubstitute(context)" />
+                        }
+                        <RowAction Label="Ver historial" Icon="history" OnClick="() => OpenHistory(context)" />
+                        <RowAction Label="@(context.StudentCount > 0 ? "No se puede eliminar: tiene estudiantes" : "Eliminar división")" Icon="delete" Danger
+                                   Disabled="@(context.StudentCount > 0)" OnClick="() => DeleteDivision(context)"
+                                   ConfirmTitle="@($"¿Eliminar la división {context.CourseName}?")" />
+                    </div>
+                </ActionColumn>
+            </ColumnDefinitions>
+        </Table>
+    </ChildContent>
+</SgePage>
+
+@if (renaming is not null)
+{
+    <Modal Visible="true" Title="@($"Renombrar {renaming.CourseName}")" OnOk="SaveRename" OnCancel="() => renaming = null" OkText="@("Guardar")" CancelText="@("Cancelar")">
+        <Input @bind-Value="renameValue" MaxLength="10" OnPressEnter="SaveRename" />
+    </Modal>
+}
+
+@if (configuringDivision is not null)
+{
+    <Modal Visible="true" Title="@($"Salón y turno de {configuringDivision.CourseName}")"
+           OnOk="SaveConfiguration" OnCancel="() => configuringDivision = null" OkText="@("Guardar")" CancelText="@("Cancelar")">
+        <FormItem Label="Salón">
+            <Select TItem="string" TItemValue="string" @bind-Value="configurationAreaId" Placeholder="Elegí el salón" Style="width: 100%;">
+                <SelectOptions>
+                    @foreach (var area in areas)
+                    {
+                        <SelectOption TItem="string" TItemValue="string" Value="@area.Id.ToString()" Label="@($"{area.Name} — {area.Location}")" />
+                    }
+                </SelectOptions>
+            </Select>
+        </FormItem>
+        <FormItem Label="Turno">
+            <Select TItem="string" TItemValue="string" @bind-Value="configurationShift" Placeholder="Elegí el turno" Style="width: 100%;">
+                <SelectOptions>
+                    @foreach (var shift in Enum.GetValues<TypeShifts>())
+                    {
+                        <SelectOption TItem="string" TItemValue="string" Value="@shift.ToString()" Label="@shift.GetDisplayName()" />
+                    }
+                </SelectOptions>
+            </Select>
+        </FormItem>
+    </Modal>
+}
+
+@if (assignmentDivision is not null)
+{
+    <Modal Visible="true" Title="@(isSubstitute ? $"Asignar suplente a {assignmentDivision.CourseName}" : $"Asignar titular a {assignmentDivision.CourseName}")"
+           OnOk="SaveAssignment" OnCancel="() => assignmentDivision = null" OkText="@("Guardar")" CancelText="@("Cancelar")">
+        @if (preceptors.Count == 0)
+        {
+            <Alert Type="AlertType.Warning" ShowIcon Message="No hay usuarios con el rol de preceptor. Cargá primero sus cuentas desde Administración → Usuarios." />
+        }
+        else
+        {
+            <FormItem Label="Preceptor">
+                <Select TItem="string" TItemValue="string" @bind-Value="selectedPreceptorId" Placeholder="Elegí un preceptor" Style="width: 100%;">
+                    <SelectOptions>
+                        @foreach (var preceptor in preceptors)
+                        {
+                            <SelectOption TItem="string" TItemValue="string" Value="@preceptor.Id" Label="@preceptor.Name" />
+                        }
+                    </SelectOptions>
+                </Select>
+            </FormItem>
+            <FormItem Label="Desde">
+                <DatePicker @bind-Value="assignmentStartDate" Format="dd/MM/yyyy" AllowClear="false" />
+            </FormItem>
+        }
+    </Modal>
+}
+
+@if (endingSubstitute is not null)
+{
+    <Modal Visible="true" Title="@($"Finalizar suplencia de {endingSubstitute.CourseName}")" OnOk="SaveEndSubstitute" OnCancel="() => endingSubstitute = null" OkText="@("Finalizar")" CancelText="@("Cancelar")">
+        <FormItem Label="Último día de suplencia">
+            <DatePicker @bind-Value="substituteEndDate" Format="dd/MM/yyyy" AllowClear="false" />
+        </FormItem>
+    </Modal>
+}
+
+@if (historyDivision is not null)
+{
+    <Modal Visible="true" Title="@($"Historial de preceptoría: {historyDivision.CourseName}")" Footer="null" OnCancel="() => historyDivision = null">
+        <Table TItem="DivisionPreceptorAssignmentViewModel" DataSource="@assignmentHistory" PageSize="10" Responsive>
+            <ColumnDefinitions>
+                <PropertyColumn Title="Rol" Property="@(a => a.RoleName)" />
+                <PropertyColumn Title="Preceptor" Property="@(a => a.PreceptorName)" />
+                <Column Title="Desde" TData="string">@context.StartDate.ToString("dd/MM/yyyy")</Column>
+                <Column Title="Hasta" TData="string">
+                    @(context.EndDate?.ToString("dd/MM/yyyy") ?? "Actual")
+                </Column>
+            </ColumnDefinitions>
+        </Table>
+    </Modal>
+}
+
+@code {
+    private List<SchoolYearOptionViewModel> schoolYears = new();
+    private List<DivisionManagementViewModel> divisions = new();
+    private List<DivisionAreaOptionViewModel> areas = new();
+    private List<PreceptorOptionViewModel> preceptors = new();
+    private List<DivisionPreceptorAssignmentViewModel> assignmentHistory = new();
+    private bool loading = true;
+    private bool saving;
+    private int? newYearNumber;
+    private string? selectedSchoolYearId;
+    private string? selectedInitialTitularId;
+    private string? newDivisionName;
+    private string? newAreaId;
+    private string? newShift;
+    private DivisionManagementViewModel? configuringDivision;
+    private string? configurationAreaId;
+    private string? configurationShift;
+    private DivisionManagementViewModel? renaming;
+    private string? renameValue;
+    private DivisionManagementViewModel? assignmentDivision;
+    private bool isSubstitute;
+    private string? selectedPreceptorId;
+    private DateOnly assignmentStartDate = DateOnly.FromDateTime(DateTime.Today);
+    private DivisionManagementViewModel? endingSubstitute;
+    private DateOnly substituteEndDate = DateOnly.FromDateTime(DateTime.Today);
+    private DivisionManagementViewModel? historyDivision;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        loading = true;
+        schoolYears = Mapper.Map<List<SchoolYearOptionViewModel>>(await SchoolEnrollment.GetSchoolYearsAsync());
+        divisions = Mapper.Map<List<DivisionManagementViewModel>>(await SchoolEnrollment.GetDivisionsAsync());
+        areas = Mapper.Map<List<DivisionAreaOptionViewModel>>(await SchoolEnrollment.GetDivisionAreaOptionsAsync());
+        preceptors = Mapper.Map<List<PreceptorOptionViewModel>>(await SchoolEnrollment.GetPreceptorsAsync());
+        if ((selectedInitialTitularId is null || preceptors.All(p => p.Id != selectedInitialTitularId))
+            && preceptors.Count > 0)
+            selectedInitialTitularId = preceptors[0].Id;
+        if (selectedSchoolYearId is null && schoolYears.Count > 0)
+            selectedSchoolYearId = schoolYears[0].Id.ToString();
+        loading = false;
+    }
+
+    private async Task CreateYear()
+    {
+        if (newYearNumber is not { } number) return;
+        saving = true;
+        var result = await SchoolEnrollment.CreateSchoolYearAsync(number);
+        saving = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo agregar el año.");
+            return;
+        }
+        newYearNumber = null;
+        await Load();
+        selectedSchoolYearId = schoolYears.Single(y => y.Number == number).Id.ToString();
+        await message.SuccessAsync("Año agregado.");
+    }
+
+    private async Task DeleteYear(SchoolYearOptionViewModel year)
+    {
+        var result = await SchoolEnrollment.DeleteSchoolYearAsync(year.Id);
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo eliminar el año.");
+            return;
+        }
+        if (selectedSchoolYearId == year.Id.ToString()) selectedSchoolYearId = null;
+        await Load();
+        await message.SuccessAsync("Año eliminado.");
+    }
+
+    private async Task CreateDivision()
+    {
+        if (!int.TryParse(selectedSchoolYearId, out var yearId)
+            || string.IsNullOrEmpty(selectedInitialTitularId)
+            || !int.TryParse(newAreaId, out var areaId)
+            || !Enum.TryParse<TypeShifts>(newShift, out var shift)) return;
+        saving = true;
+        var result = await SchoolEnrollment.CreateDivisionAsync(
+            yearId, newDivisionName ?? string.Empty, selectedInitialTitularId, areaId, shift);
+        saving = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo agregar la división.");
+            return;
+        }
+        newDivisionName = null;
+        await Load();
+        await message.SuccessAsync("División agregada.");
+    }
+
+    private void OpenConfiguration(DivisionManagementViewModel division)
+    {
+        configuringDivision = division;
+        configurationAreaId = division.AreaId?.ToString();
+        configurationShift = division.Shift?.ToString();
+    }
+
+    private async Task SaveConfiguration()
+    {
+        if (configuringDivision is null
+            || !int.TryParse(configurationAreaId, out var areaId)
+            || !Enum.TryParse<TypeShifts>(configurationShift, out var shift)) return;
+
+        saving = true;
+        var result = await SchoolEnrollment.ConfigureDivisionAsync(configuringDivision.Id, areaId, shift);
+        saving = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo guardar el salón y el turno.");
+            return;
+        }
+
+        configuringDivision = null;
+        await Load();
+        await message.SuccessAsync("Salón y turno guardados.");
+    }
+
+    private void OpenRename(DivisionManagementViewModel division)
+    {
+        renaming = division;
+        renameValue = division.Name;
+    }
+
+    private async Task SaveRename()
+    {
+        if (renaming is null) return;
+        var result = await SchoolEnrollment.RenameDivisionAsync(renaming.Id, renameValue ?? string.Empty);
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo renombrar la división.");
+            return;
+        }
+        renaming = null;
+        await Load();
+        await message.SuccessAsync("División renombrada.");
+    }
+
+    private async Task DeleteDivision(DivisionManagementViewModel division)
+    {
+        var result = await SchoolEnrollment.DeleteDivisionAsync(division.Id);
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo eliminar la división.");
+            return;
+        }
+        await Load();
+        await message.SuccessAsync("División eliminada.");
+    }
+
+    private void OpenAssignment(DivisionManagementViewModel division, bool substitute)
+    {
+        assignmentDivision = division;
+        isSubstitute = substitute;
+        selectedPreceptorId = substitute ? null : division.TitularPreceptorId;
+        assignmentStartDate = DateOnly.FromDateTime(DateTime.Today);
+    }
+
+    private async Task SaveAssignment()
+    {
+        if (assignmentDivision is null || string.IsNullOrEmpty(selectedPreceptorId)) return;
+        saving = true;
+        var result = isSubstitute
+            ? await SchoolEnrollment.AssignSubstituteAsync(assignmentDivision.Id, selectedPreceptorId, assignmentStartDate)
+            : await SchoolEnrollment.AssignTitularAsync(assignmentDivision.Id, selectedPreceptorId, assignmentStartDate);
+        saving = false;
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo guardar la asignación.");
+            return;
+        }
+        assignmentDivision = null;
+        await Load();
+        await message.SuccessAsync(isSubstitute ? "Suplencia asignada." : "Preceptor titular asignado.");
+    }
+
+    private void OpenEndSubstitute(DivisionManagementViewModel division)
+    {
+        endingSubstitute = division;
+        substituteEndDate = DateOnly.FromDateTime(DateTime.Today);
+    }
+
+    private async Task SaveEndSubstitute()
+    {
+        if (endingSubstitute?.SubstituteAssignmentId is not { } assignmentId) return;
+        var result = await SchoolEnrollment.EndSubstituteAsync(assignmentId, substituteEndDate);
+        if (!result.Succeeded)
+        {
+            await message.ErrorAsync(result.Error ?? "No se pudo finalizar la suplencia.");
+            return;
+        }
+        endingSubstitute = null;
+        await Load();
+        await message.SuccessAsync("Suplencia finalizada.");
+    }
+
+    private async Task OpenHistory(DivisionManagementViewModel division)
+    {
+        historyDivision = division;
+        assignmentHistory = Mapper.Map<List<DivisionPreceptorAssignmentViewModel>>(
+            await SchoolEnrollment.GetAssignmentHistoryAsync(division.Id));
+    }
+}

@@ -54,9 +54,18 @@ namespace SGE.Data.Mapping
                 .Map(dest => dest.RequesterCellPhoneNumber, src => src is EducationalEmailRequest ? ((EducationalEmailRequest)src).Requester.CellPhoneNumber : null)
                 .Map(dest => dest.RequesterEducationalEmail, src => src is EducationalEmailRequest ? ((EducationalEmailRequest)src).Requester.EducationalEmail : null)
                 .Map(dest => dest.RequesterType, src => src is EducationalEmailRequest ? (TypePerson?)((EducationalEmailRequest)src).Requester.TypePerson : null)
-                .Map(dest => dest.RequesterShift, src => src is EducationalEmailRequest && ((EducationalEmailRequest)src).Requester is Student ? (TypeShifts?)((Student)((EducationalEmailRequest)src).Requester).Shift : null)
-                .Map(dest => dest.RequesterSchoolYear, src => src is EducationalEmailRequest && ((EducationalEmailRequest)src).Requester is Student ? ((Student)((EducationalEmailRequest)src).Requester).SchoolYear : null)
-                .Map(dest => dest.RequesterDivision, src => src is EducationalEmailRequest && ((EducationalEmailRequest)src).Requester is Student ? ((Student)((EducationalEmailRequest)src).Requester).Division : null)
+                .Map(dest => dest.RequesterShift, src => src is EducationalEmailRequest
+                    && ((EducationalEmailRequest)src).Requester is Student
+                    && ((Student)((EducationalEmailRequest)src).Requester).Division != null
+                    ? ((Student)((EducationalEmailRequest)src).Requester).Division!.Shift : null)
+                .Map(dest => dest.RequesterSchoolYear, src => src is EducationalEmailRequest
+                    && ((EducationalEmailRequest)src).Requester is Student
+                    && ((Student)((EducationalEmailRequest)src).Requester).SchoolYear != null
+                    ? (int?)((Student)((EducationalEmailRequest)src).Requester).SchoolYear!.Number : null)
+                .Map(dest => dest.RequesterDivision, src => src is EducationalEmailRequest
+                    && ((EducationalEmailRequest)src).Requester is Student
+                    && ((Student)((EducationalEmailRequest)src).Requester).Division != null
+                    ? ((Student)((EducationalEmailRequest)src).Requester).Division!.Name : null)
                 .Map(dest => dest.RequesterOrientationName, src => src is EducationalEmailRequest && ((EducationalEmailRequest)src).Requester is Student && ((Student)((EducationalEmailRequest)src).Requester).Orientation != null
                     ? ((Student)((EducationalEmailRequest)src).Requester).Orientation!.Name : null)
                 .Ignore(dest => dest.RequesterDni!);
