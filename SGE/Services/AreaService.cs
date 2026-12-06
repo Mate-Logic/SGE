@@ -63,11 +63,14 @@ namespace SGE.Services
 
             _context.Areas.Remove(area);
             await _context.SaveChangesAsync();
+            await _categoryService.DeleteUnusedAreaCategoriesAsync();
         }
 
         public async Task EditArea(AreaFormDto newArea)
         {
-            Area? area = await _context.Areas.FindAsync(newArea.Id);
+            Area? area = await _context.Areas
+                .Include(a => a.Category)
+                .FirstOrDefaultAsync(a => a.Id == newArea.Id);
             if (area == null)
                 throw new InvalidOperationException("No se encontró el Area.");
             if (HasPartialDimensions(newArea))
@@ -77,12 +80,14 @@ namespace SGE.Services
                 // Copia nombre, ubicación, tipo, medidas y orientación (el Id no se toca)
                 _mapper.Map(newArea, area);
 
-                // Sin categoría en el formulario se conserva la que tenía
-                if (await GetOrCreateCategory(newArea.Category) is { } category)
+                if (string.IsNullOrWhiteSpace(newArea.Category))
+                    area.Category = null;
+                else if (await GetOrCreateCategory(newArea.Category) is { } category)
                     area.Category = category;
 
                 KeepDrawable(area);
                 await _context.SaveChangesAsync();
+                await _categoryService.DeleteUnusedAreaCategoriesAsync();
 
                 if (area.Width is { } width && area.Length is { } length)
                     await FloorPlanService.ResetDesktopsOutside(_context, area.Id, width, length);
@@ -115,8 +120,9 @@ namespace SGE.Services
 
         public async Task<List<AreaDto>> GetListAreas()
         {
-            // El mapeo (Data/Mapping/AreaMapping) se traduce a la consulta: trae categoría e imagen
+            // El mapeo (Data/Mapping/AreaMapping) se traduce a la consulta: trae categoría, orientación e imagen
             return await _context.Areas.AsNoTracking()
+                .OrderBy(a => a.Name)
                 .ProjectToType<AreaDto>(_mapper.Config)
                 .ToListAsync();
         }

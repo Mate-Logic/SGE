@@ -204,6 +204,9 @@ namespace SGE.Services
                 foreach (var area in existing.Values.Where(a => a.Width != null && a.Length != null))
                     await ResetDesktopsOutside(context, area.Id, area.Width!.Value, area.Length!.Value);
 
+                if (deleted.Count > 0)
+                    await CategoryService.DeleteUnusedAreaCategoriesAsync(context);
+
                 await transaction.CommitAsync();
             }
             catch (DbUpdateException)
