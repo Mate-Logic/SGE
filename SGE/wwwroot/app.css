@@ -149,6 +149,26 @@ h1:focus {
     border-color: #929292 !important;
 }
 
+/* ===== Solo en computadoras =====
+   Lo que solo sirve con mouse y pantalla grande (el plano de la escuela) no se muestra
+   en celulares ni tablets: sin mouse (hover) o con un puntero táctil. */
+
+html body .sge-pc-only-notice {
+    display: none !important;
+}
+
+/* Selectores reforzados: tienen que ganarle al display de cada componente (.sge-tile, .ant-menu-item, ...),
+   que también lleva !important y puede estar declarado después. */
+@media (hover: none), (pointer: coarse) {
+    html body .sge-pc-only.sge-pc-only {
+        display: none !important;
+    }
+
+    html body .sge-pc-only-notice.sge-pc-only-notice {
+        display: flex !important;
+    }
+}
+
 /* ===== Pantallas de gestión (SgePage) ===== */
 
 .sge-page {

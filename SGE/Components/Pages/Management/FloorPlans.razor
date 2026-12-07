@@ -19,8 +19,9 @@
 @attribute [Authorize(Roles = AppRoles.Personal)]
 
 @* Plano de la escuela. Las plantas son solo un nombre: el plano se arma con los salones, que se crean,
-   dibujan, redimensionan y unen acá mismo. Lo ve todo el personal; solo el equipo directivo lo modifica,
-   y solo desde una computadora (en celulares y tablets se mira con zoom y desplazamiento táctil).
+   dibujan, redimensionan y unen acá mismo. Lo ve todo el personal; solo el equipo directivo lo modifica.
+   Es solo para computadoras: en celulares y tablets no aparece en el menú y, si se entra igual,
+   se muestra un aviso en lugar del plano (clases .sge-pc-only / .sge-pc-only-notice de app.css).
    Al editar, los cambios se ven al instante (se hacen en memoria) y se guardan solos en la base de datos
    unos segundos después del último cambio; el botón de estado muestra si quedó algo sin guardar. *@
 <SgePage Title="Plano de la escuela">
@@ -62,7 +63,17 @@
         }
     </Actions>
     <ChildContent>
-        <div class="fp-layout">
+        <div class="sge-pc-only-notice fp-pc-notice">
+            <Empty>
+                <DescriptionTemplate>
+                    <span>El plano de la escuela se usa desde una computadora.</span>
+                </DescriptionTemplate>
+                <ChildContent>
+                    <Button Type="ButtonType.Primary" Icon="home" OnClick="@(() => Navigation.NavigateTo("/"))">Volver al inicio</Button>
+                </ChildContent>
+            </Empty>
+        </div>
+        <div class="fp-layout sge-pc-only">
             <div class="fp-canvas @(editing ? "is-editing" : null) @(editing && tool == DrawTool ? "is-draw" : null)">
                 <svg @ref="svgRef" class="fp-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plano de la planta">
                     <defs>
@@ -706,7 +717,21 @@
         align-items: center !important;
     }
 
-    /* Celulares y ventanas angostas: el plano arriba y el panel abajo, con su propio scroll */
+    /* Celulares y tablets: solo el aviso, sin la descripción ni las acciones del plano */
+    .fp-pc-notice {
+        flex: 1 1 auto !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+
+    @@media (hover: none), (pointer: coarse) {
+        .sge-page:has(.fp-pc-notice) .sge-page__description,
+        .sge-page:has(.fp-pc-notice) .sge-page__actions {
+            display: none !important;
+        }
+    }
+
+    /* Ventanas angostas: el plano arriba y el panel abajo, con su propio scroll */
     @@media (max-width: 900px) {
         .fp-layout {
             flex-direction: column !important;
@@ -857,6 +882,10 @@
         {
             // Antes de ir a otra pantalla de la aplicación se guarda lo pendiente
             navigationRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChanging);
+
+            // En celulares y tablets el plano no se muestra: no hace falta cargar el editor
+            if (!await JS.InvokeAsync<bool>("sgeDevice.isPc"))
+                return;
 
             module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/floorPlan.js");
             dotNetRef = DotNetObjectReference.Create(this);
