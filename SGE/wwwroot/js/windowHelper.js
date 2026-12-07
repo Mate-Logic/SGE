@@ -2,6 +2,11 @@
     return window.innerWidth;
 };
 
+// Si el dispositivo es una computadora (mouse y hover). Es la inversa de la media query de .sge-pc-only en app.css.
+window.sgeDevice = {
+    isPc: () => !window.matchMedia("(hover: none), (pointer: coarse)").matches
+};
+
 // Tema de la interfaz (ver SGE/Shared/AppTheme.cs). Se guarda en una cookie que lee App.razor en el servidor,
 // por eso al cambiarlo se recarga la página: así se carga la hoja de Ant Design que corresponde.
 window.sgeTheme = {

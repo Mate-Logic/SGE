@@ -74,7 +74,9 @@
 
     /* Menú lateral claro (el sistema es solo en modo claro); el ítem activo se marca con el azul primario. */
     .sge-shell .ant-layout-sider,
-    .sge-shell .ant-menu-light {
+    .sge-shell .ant-menu-light,
+    .sge-nav-drawer .ant-drawer-content,
+    .sge-nav-drawer .ant-menu-light {
         background: var(--sge-surface) !important;
     }
 
@@ -83,21 +85,26 @@
     }
 
     .sge-shell .ant-menu-light,
-    .sge-shell .ant-menu-inline {
+    .sge-shell .ant-menu-inline,
+    .sge-nav-drawer .ant-menu-light,
+    .sge-nav-drawer .ant-menu-inline {
         border-right: none !important;
     }
 
-    .sge-shell .ant-menu-light .ant-menu-sub {
+    .sge-shell .ant-menu-light .ant-menu-sub,
+    .sge-nav-drawer .ant-menu-light .ant-menu-sub {
         background: var(--sge-bg) !important;
     }
 
-    .sge-shell .ant-menu-light .ant-menu-item-selected {
+    .sge-shell .ant-menu-light .ant-menu-item-selected,
+    .sge-nav-drawer .ant-menu-light .ant-menu-item-selected {
         background: var(--ant-primary-1) !important;
         color: var(--ant-primary-color) !important;
         font-weight: 600 !important;
     }
 
-    .sge-shell .ant-menu-light .ant-menu-item-selected::after {
+    .sge-shell .ant-menu-light .ant-menu-item-selected::after,
+    .sge-nav-drawer .ant-menu-light .ant-menu-item-selected::after {
         border-right-color: var(--ant-primary-color) !important;
     }
 
@@ -110,6 +117,103 @@
 
     .sge-shell .ant-layout-sider-trigger:hover {
         color: var(--ant-primary-color) !important;
+    }
+
+    .sge-shell .sge-content {
+        margin: 16px !important;
+    }
+
+    /* Barra superior: solo en celulares, donde reemplaza al menú lateral. */
+    .sge-topbar {
+        display: none !important;
+    }
+
+    .sge-topbar__menu {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 40px !important;
+        height: 40px !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 8px !important;
+        background: transparent !important;
+        color: var(--sge-text) !important;
+        font-size: 20px !important;
+        cursor: pointer !important;
+    }
+
+    .sge-topbar__menu:hover,
+    .sge-topbar__menu:focus-visible {
+        background: var(--ant-primary-1) !important;
+        color: var(--ant-primary-color) !important;
+    }
+
+    .sge-topbar__logo {
+        width: 32px !important;
+        height: 32px !important;
+        object-fit: contain !important;
+    }
+
+    .sge-topbar__title,
+    .sge-nav-drawer__title {
+        min-width: 0 !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        font-weight: 600 !important;
+        color: var(--sge-text) !important;
+    }
+
+    /* Panel del menú en celulares */
+    .sge-nav-drawer__header {
+        display: flex !important;
+        align-items: center !important;
+        gap: 12px !important;
+        padding: 16px !important;
+        border-bottom: 1px solid var(--sge-border) !important;
+    }
+
+    .sge-nav-drawer__logo {
+        width: 44px !important;
+        height: 44px !important;
+        object-fit: contain !important;
+    }
+
+    .sge-nav-drawer__title {
+        font-size: 16px !important;
+    }
+
+    @@media (max-width: 767px) {
+        .sge-shell .ant-layout-sider {
+            display: none !important;
+        }
+
+        .sge-topbar {
+            flex: 0 0 auto !important;
+            display: flex !important;
+            align-items: center !important;
+            gap: 10px !important;
+            height: 52px !important;
+            padding: 0 12px 0 6px !important;
+            background: var(--sge-surface) !important;
+            border-bottom: 1px solid var(--sge-border) !important;
+        }
+
+        .sge-shell .sge-content {
+            margin: 8px !important;
+        }
+
+        .site-layout .site-layout-background {
+            padding: 14px 12px !important;
+        }
+    }
+
+    /* Si la ventana se agranda con el panel abierto, vuelve el menú lateral y el panel no se muestra. */
+    @@media (min-width: 768px) {
+        .sge-nav-drawer {
+            display: none !important;
+        }
     }
 
     #blazor-error-ui {
@@ -131,13 +235,16 @@
         }
 
     /* Cerrar sesión: un ítem más del menú, que solo se tiñe de rojo al pasar el mouse. */
-    .sge-shell .ant-menu-light .logout-button:hover {
+    .sge-shell .ant-menu-light .logout-button:hover,
+    .sge-nav-drawer .ant-menu-light .logout-button:hover {
         background: var(--ant-error-color) !important;
         color: #fff !important;
     }
 </style>
 
 <Layout Class="sge-shell">
+    @* Computadoras y tablets: menú lateral fijo (colapsable). En celulares se oculta y el mismo menú
+       se abre desde el botón de la barra superior (ver estilos de .sge-topbar y .sge-nav-drawer). *@
     <Sider Collapsible Theme="SiderTheme.Light" Width="250" Collapsed="collapsed" CollapsedChanged="HandleCollapsedChanged">
         <div class="logo-container">
             <img src="@SchoolLogoUrl" alt="Logo de la escuela" class="logo-img" />
@@ -149,122 +256,46 @@
               OpenKeys="@openKeys"
               OpenKeysChanged="HandleOpenKeysChanged"
               OnMenuItemClicked="HandleMenuItemClicked">
-            <MenuItem Key="1" RouterLink="/" RouterMatch="NavLinkMatch.All">
-                <Icon Type="user" Theme="IconThemeType.Outline" />
-                <span>Inicio</span>
-            </MenuItem>
-            <AuthorizeView Roles="@AppRoles.PrestamosYPeticiones">
-                <Authorized>
-                    <MenuItem Key="2" RouterLink="/SGE/Prestamos" RouterMatch="NavLinkMatch.Prefix">
-                        <Icon Type="account-book" Theme="IconThemeType.Outline" />
-                        <span>Prestamos</span>
-                    </MenuItem>
-                    <MenuItem Key="3" RouterLink="/SGE/Mis_Peticiones" RouterMatch="NavLinkMatch.Prefix">
-                        <Icon Type="form" Theme="IconThemeType.Outline" />
-                        <span>Mis peticiones</span>
-                    </MenuItem>
-                </Authorized>
-            </AuthorizeView>
-            <AuthorizeView Roles="@AppRoles.Personal">
-                <Authorized>
-                    <MenuItem Key="14" RouterLink="/SGE/Planos" RouterMatch="NavLinkMatch.Prefix">
-                        <Icon Type="environment" Theme="IconThemeType.Outline" />
-                        <span>Plano de la escuela</span>
-                    </MenuItem>
-                </Authorized>
-            </AuthorizeView>
-            <AuthorizeView Roles="@AppRoles.Ematp">
-                <Authorized>
-                    <SubMenu Key="sub1"
-                             Class="sge-submenu-sub1"
-                             PopupClassName="sge-submenu-popup-sub1"
-                             IsOpen="@IsSubMenuOpen("sub1")">
-                        <TitleTemplate>
-                            <Icon Type="desktop" Theme="IconThemeType.Outline" />
-                            <span>EMATP</span>
-                        </TitleTemplate>
-                        <ChildContent>
-                            <SubMenuPopupTracker SubMenuKey="sub1"
-                                                 OnRegister="RegisterPopupTrigger"
-                                                 OnUnregister="UnregisterPopupTrigger" />
-                            <AuthorizeView Policy="@AppPolicies.GestionComputadoras" Context="computers">
-                                <Authorized>
-                                    <MenuItem Key="4" RouterLink="/SGE/EMATP/Computadoras">Gestión de Computadoras</MenuItem>
-                                    <MenuItem Key="5" RouterLink="/SGE/EMATP/GestionSolicitudes">Gestión de Peticiones</MenuItem>
-                                </Authorized>
-                            </AuthorizeView>
-                            <MenuItem Key="6" RouterLink="/SGE/EMATP/Deposito">Depósito</MenuItem>
-                        </ChildContent>
-                    </SubMenu>
-                </Authorized>
-            </AuthorizeView>
-            <AuthorizeView Roles="@AppRoles.Directivo">
-                <Authorized>
-                    <SubMenu Key="sub2"
-                             Class="sge-submenu-sub2"
-                             PopupClassName="sge-submenu-popup-sub2"
-                             IsOpen="@IsSubMenuOpen("sub2")">
-                        <TitleTemplate>
-                            <Icon Type="team" Theme="IconThemeType.Outline" />
-                            <span>Director</span>
-                        </TitleTemplate>
-                        <ChildContent>
-                            <SubMenuPopupTracker SubMenuKey="sub2"
-                                                 OnRegister="RegisterPopupTrigger"
-                                                 OnUnregister="UnregisterPopupTrigger" />
-                            <MenuItem Key="7" RouterLink="/SGE/Directivo/GestionSalones">Gestión de Salones</MenuItem>
-                            <MenuItem Key="15" RouterLink="/SGE/Directivo/AnosDivisiones">Años y divisiones</MenuItem>
-                        </ChildContent>
-                    </SubMenu>
-                </Authorized>
-            </AuthorizeView>
-            <AuthorizeView Roles="@AppRoles.Administrador">
-                <Authorized>
-                    <SubMenu Key="sub3"
-                             Class="sge-submenu-sub3"
-                             PopupClassName="sge-submenu-popup-sub3"
-                             IsOpen="@IsSubMenuOpen("sub3")">
-                        <TitleTemplate>
-                            <Icon Type="setting" Theme="IconThemeType.Outline" />
-                            <span>Administración del sistema</span>
-                        </TitleTemplate>
-                        <ChildContent>
-                            <SubMenuPopupTracker SubMenuKey="sub3"
-                                                 OnRegister="RegisterPopupTrigger"
-                                                 OnUnregister="UnregisterPopupTrigger" />
-                            <MenuItem Key="9" RouterLink="/SGE/Administrador/Usuarios">Usuarios</MenuItem>
-                            <MenuItem Key="11" RouterLink="/SGE/Administrador/Orientaciones">Orientaciones</MenuItem>
-                            <MenuItem Key="12" RouterLink="/SGE/Administrador/Configuracion">Configuración</MenuItem>
-                        </ChildContent>
-                    </SubMenu>
-                </Authorized>
-            </AuthorizeView>
-            <AuthorizeView>
-                <Authorized>
-                    <MenuItem Key="10" OnClick="ChangePassword" RouterMatch="NavLinkMatch.Prefix">
-                        <Icon Type="lock" Theme="IconThemeType.Outline" />
-                        <span>Cambiar contraseña</span>
-                    </MenuItem>
-                    <MenuItem Key="13" OnClick="ToggleTheme">
-                        <Icon Type="bulb" Theme="@(isDark ? IconThemeType.Fill : IconThemeType.Outline)" />
-                        <span>@(isDark ? "Modo claro" : "Modo oscuro")</span>
-                    </MenuItem>
-                    <MenuItem Key="8" OnClick="() => Logout()" RouterMatch="NavLinkMatch.Prefix" Class="logout-button">
-                        <Icon Type="logout" Theme="IconThemeType.Outline" />
-                        <span>Cerrar sesión</span>
-                    </MenuItem>
-                </Authorized>
-            </AuthorizeView>
+            @MenuItems(inDrawer: false)
         </Menu>
     </Sider>
     <Layout Class="site-layout">
-        <Content Style="margin: 16px;">
+        <header class="sge-topbar">
+            <button type="button" class="sge-topbar__menu" aria-label="Abrir el menú" @onclick="OpenDrawer">
+                <Icon Type="menu" Theme="IconThemeType.Outline" />
+            </button>
+            <img src="@SchoolLogoUrl" alt="" class="sge-topbar__logo" />
+            <span class="sge-topbar__title">@SchoolShortName</span>
+        </header>
+        <Content Class="sge-content">
             <div class="site-layout-background">
                 @Body
             </div>
         </Content>
     </Layout>
 </Layout>
+
+<Drawer Visible="drawerOpen"
+        Placement="DrawerPlacement.Left"
+        Closable="false"
+        Width="280"
+        WrapClassName="sge-nav-drawer"
+        BodyStyle="padding: 0;"
+        OnClose="CloseDrawer">
+    <div class="sge-nav-drawer__header">
+        <img src="@SchoolLogoUrl" alt="Logo de la escuela" class="sge-nav-drawer__logo" />
+        <span class="sge-nav-drawer__title">@SchoolShortName</span>
+    </div>
+    <Menu Theme="MenuTheme.Light"
+          Mode="MenuMode.Inline"
+          Accordion="true"
+          SelectedKeys="@selectedKeys"
+          OpenKeys="@drawerOpenKeys"
+          OpenKeysChanged="keys => drawerOpenKeys = keys"
+          OnMenuItemClicked="CloseDrawer">
+        @MenuItems(inDrawer: true)
+    </Menu>
+</Drawer>
 
 <div id="blazor-error-ui">
     Ha ocurrido un error no controlado.
@@ -292,10 +323,135 @@
         ("/SGE/Administrador/Configuracion", NavLinkMatch.Prefix, "12", "sub3"),
     ];
 
+    // Ítems del menú, compartidos por el menú lateral (computadoras) y el panel del celular.
+    // En el panel los submenús se abren en el lugar; en el lateral colapsado se abren como popup.
+    private RenderFragment MenuItems(bool inDrawer) => @<text>
+        <MenuItem Key="1" RouterLink="/" RouterMatch="NavLinkMatch.All">
+            <Icon Type="user" Theme="IconThemeType.Outline" />
+            <span>Inicio</span>
+        </MenuItem>
+        <AuthorizeView Roles="@AppRoles.PrestamosYPeticiones">
+            <Authorized>
+                <MenuItem Key="2" RouterLink="/SGE/Prestamos" RouterMatch="NavLinkMatch.Prefix">
+                    <Icon Type="account-book" Theme="IconThemeType.Outline" />
+                    <span>Prestamos</span>
+                </MenuItem>
+                <MenuItem Key="3" RouterLink="/SGE/Mis_Peticiones" RouterMatch="NavLinkMatch.Prefix">
+                    <Icon Type="form" Theme="IconThemeType.Outline" />
+                    <span>Mis peticiones</span>
+                </MenuItem>
+            </Authorized>
+        </AuthorizeView>
+        @* El plano solo sirve en una computadora: en celulares y tablets no se muestra (.sge-pc-only en app.css) *@
+        <AuthorizeView Roles="@AppRoles.Personal">
+            <Authorized>
+                <MenuItem Key="14" RouterLink="/SGE/Planos" RouterMatch="NavLinkMatch.Prefix" Class="sge-pc-only">
+                    <Icon Type="environment" Theme="IconThemeType.Outline" />
+                    <span>Plano de la escuela</span>
+                </MenuItem>
+            </Authorized>
+        </AuthorizeView>
+        <AuthorizeView Roles="@AppRoles.Ematp">
+            <Authorized>
+                <SubMenu Key="sub1"
+                         Class="sge-submenu-sub1"
+                         PopupClassName="sge-submenu-popup-sub1"
+                         IsOpen="@IsSubMenuOpen("sub1", inDrawer)">
+                    <TitleTemplate>
+                        <Icon Type="desktop" Theme="IconThemeType.Outline" />
+                        <span>EMATP</span>
+                    </TitleTemplate>
+                    <ChildContent>
+                        @if (!inDrawer)
+                        {
+                            <SubMenuPopupTracker SubMenuKey="sub1"
+                                                 OnRegister="RegisterPopupTrigger"
+                                                 OnUnregister="UnregisterPopupTrigger" />
+                        }
+                        <AuthorizeView Policy="@AppPolicies.GestionComputadoras" Context="computers">
+                            <Authorized>
+                                <MenuItem Key="4" RouterLink="/SGE/EMATP/Computadoras">Gestión de Computadoras</MenuItem>
+                                <MenuItem Key="5" RouterLink="/SGE/EMATP/GestionSolicitudes">Gestión de Peticiones</MenuItem>
+                            </Authorized>
+                        </AuthorizeView>
+                        <MenuItem Key="6" RouterLink="/SGE/EMATP/Deposito">Depósito</MenuItem>
+                    </ChildContent>
+                </SubMenu>
+            </Authorized>
+        </AuthorizeView>
+        <AuthorizeView Roles="@AppRoles.Directivo">
+            <Authorized>
+                <SubMenu Key="sub2"
+                         Class="sge-submenu-sub2"
+                         PopupClassName="sge-submenu-popup-sub2"
+                         IsOpen="@IsSubMenuOpen("sub2", inDrawer)">
+                    <TitleTemplate>
+                        <Icon Type="team" Theme="IconThemeType.Outline" />
+                        <span>Director</span>
+                    </TitleTemplate>
+                    <ChildContent>
+                        @if (!inDrawer)
+                        {
+                            <SubMenuPopupTracker SubMenuKey="sub2"
+                                                 OnRegister="RegisterPopupTrigger"
+                                                 OnUnregister="UnregisterPopupTrigger" />
+                        }
+                        <MenuItem Key="7" RouterLink="/SGE/Directivo/GestionSalones">Gestión de Salones</MenuItem>
+                        <MenuItem Key="15" RouterLink="/SGE/Directivo/AnosDivisiones">Años y divisiones</MenuItem>
+                    </ChildContent>
+                </SubMenu>
+            </Authorized>
+        </AuthorizeView>
+        <AuthorizeView Roles="@AppRoles.Administrador">
+            <Authorized>
+                <SubMenu Key="sub3"
+                         Class="sge-submenu-sub3"
+                         PopupClassName="sge-submenu-popup-sub3"
+                         IsOpen="@IsSubMenuOpen("sub3", inDrawer)">
+                    <TitleTemplate>
+                        <Icon Type="setting" Theme="IconThemeType.Outline" />
+                        <span>Administración del sistema</span>
+                    </TitleTemplate>
+                    <ChildContent>
+                        @if (!inDrawer)
+                        {
+                            <SubMenuPopupTracker SubMenuKey="sub3"
+                                                 OnRegister="RegisterPopupTrigger"
+                                                 OnUnregister="UnregisterPopupTrigger" />
+                        }
+                        <MenuItem Key="9" RouterLink="/SGE/Administrador/Usuarios">Usuarios</MenuItem>
+                        <MenuItem Key="11" RouterLink="/SGE/Administrador/Orientaciones">Orientaciones</MenuItem>
+                        <MenuItem Key="12" RouterLink="/SGE/Administrador/Configuracion">Configuración</MenuItem>
+                    </ChildContent>
+                </SubMenu>
+            </Authorized>
+        </AuthorizeView>
+        <AuthorizeView>
+            <Authorized>
+                <MenuItem Key="10" OnClick="ChangePassword" RouterMatch="NavLinkMatch.Prefix">
+                    <Icon Type="lock" Theme="IconThemeType.Outline" />
+                    <span>Cambiar contraseña</span>
+                </MenuItem>
+                <MenuItem Key="13" OnClick="ToggleTheme">
+                    <Icon Type="bulb" Theme="@(isDark ? IconThemeType.Fill : IconThemeType.Outline)" />
+                    <span>@(isDark ? "Modo claro" : "Modo oscuro")</span>
+                </MenuItem>
+                <MenuItem Key="8" OnClick="() => Logout()" RouterMatch="NavLinkMatch.Prefix" Class="logout-button">
+                    <Icon Type="logout" Theme="IconThemeType.Outline" />
+                    <span>Cerrar sesión</span>
+                </MenuItem>
+            </Authorized>
+        </AuthorizeView>
+    </text>;
+
     private bool collapsed = true;
+    // Panel del menú en celulares
+    private bool drawerOpen;
+    private string[] drawerOpenKeys = [];
     // Modo oscuro: preferencia de cada usuario (ver AppTheme); el predeterminado es el claro
     private bool isDark;
     private string SchoolLogoUrl { get; set; } = string.Empty;
+    private string SchoolShortName { get; set; } = string.Empty;
     private string[] selectedKeys = [];
     private string[] openKeys = [];
     private readonly Dictionary<string, OverlayTrigger> _popupTriggers = new(StringComparer.Ordinal);
@@ -310,7 +466,9 @@
 
     protected override async Task OnInitializedAsync()
     {
-        SchoolLogoUrl = (await SchoolSettings.GetAsync()).LogoUrl;
+        var settings = await SchoolSettings.GetAsync();
+        SchoolLogoUrl = settings.LogoUrl;
+        SchoolShortName = string.IsNullOrWhiteSpace(settings.ShortName) ? "Gestión Escolar" : settings.ShortName;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -327,7 +485,18 @@
         }
     }
 
-    private bool IsSubMenuOpen(string key) => !collapsed && openKeys.Contains(key, StringComparer.Ordinal);
+    private bool IsSubMenuOpen(string key, bool inDrawer) => inDrawer
+        ? drawerOpenKeys.Contains(key, StringComparer.Ordinal)
+        : !collapsed && openKeys.Contains(key, StringComparer.Ordinal);
+
+    // Al abrir el panel se despliega el grupo de la pantalla actual
+    private void OpenDrawer()
+    {
+        drawerOpenKeys = MatchRoute(NavigationManager.Uri)?.SubMenuKey is string subKey ? [subKey] : [];
+        drawerOpen = true;
+    }
+
+    private void CloseDrawer() => drawerOpen = false;
 
     private void RegisterPopupTrigger(string key, OverlayTrigger trigger) => _popupTriggers[key] = trigger;
 
@@ -376,6 +545,7 @@
         _ = InvokeAsync(async () =>
         {
             SyncMenuWithUri(e.Location);
+            drawerOpen = false;
             if (collapsed)
             {
                 await CloseAllCollapsedSubMenusAsync();

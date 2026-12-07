@@ -3,13 +3,13 @@
 
 @if (Href is not null)
 {
-    <a class="sge-tile" href="@Href">
+    <a class="sge-tile @Class" href="@Href">
         @Content
     </a>
 }
 else
 {
-    <button type="button" class="sge-tile" @onclick="OnClick">
+    <button type="button" class="sge-tile @Class" @onclick="OnClick">
         @Content
     </button>
 }
@@ -20,6 +20,7 @@ else
     [Parameter] public string? Description { get; set; }
     [Parameter] public string? Href { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
+    [Parameter] public string? Class { get; set; }
 
     private RenderFragment Content => @<text>
         <span class="sge-tile__icon"><Icon Type="@Icon" Theme="IconThemeType.Outline" /></span>

@@ -21,10 +21,11 @@
 	</header>
 
 	<div class="sge-home__sections">
-		@*Préstamos y peticiones: solo los roles que pueden usarlos. Correo educativo: todos salvo los tutores, si la escuela lo activó. Plano: todo el personal*@
+		@*Préstamos y peticiones: solo los roles que pueden usarlos. Correo educativo: todos salvo los tutores, si la escuela lo activó. Plano: todo el personal, solo en computadoras*@
 		@if (canUseLoans || canRequestEmail || canSeePlan)
 		{
-			<section class="sge-home__section">
+			@*Si el plano es el único acceso, en celulares la sección entera queda oculta*@
+			<section class="sge-home__section @(canUseLoans || canRequestEmail ? null : "sge-pc-only")">
 				<h2 class="sge-home__section-title">General</h2>
 				<div class="sge-home__grid">
 					@if (canUseLoans)
@@ -38,7 +39,7 @@
 					}
 					@if (canSeePlan)
 					{
-						<HomeTile Icon="environment" Title="Plano de la escuela" Description="Salones y computadoras de cada planta" Href="/SGE/Planos" />
+						<HomeTile Icon="environment" Title="Plano de la escuela" Description="Salones y computadoras de cada planta" Href="/SGE/Planos" Class="sge-pc-only" />
 					}
 				</div>
 			</section>
