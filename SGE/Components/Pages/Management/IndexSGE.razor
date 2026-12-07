@@ -3,7 +3,6 @@
 @using System.Security.Claims
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject IJSRuntime JSRuntime
 @inject SGE.Services.ISchoolSettingsService SchoolSettings
 @using SGE.Components.Pages.Modals
 @using SGE.Components.Layout
@@ -74,6 +73,7 @@
 					<h2 class="sge-home__section-title">Dirección</h2>
 					<div class="sge-home__grid">
 						<HomeTile Icon="home" Title="Salones" Description="Aulas y espacios de la escuela" Href="/SGE/Directivo/GestionSalones" />
+						<HomeTile Icon="cluster" Title="Años y divisiones" Description="Divisiones, salones, turnos y preceptores" Href="/SGE/Directivo/AnosDivisiones" />
 					</div>
 				</section>
 			</Authorized>
@@ -93,10 +93,11 @@
 			</Authorized>
 		</AuthorizeView>
 
-		@if (isRendered && ShouldShowAttendanceCard())
+		@*Asistencias: solo el personal de la escuela (estudiantes y tutores no registran entradas y salidas)*@
+		@if (hasAttendance)
 		{
 			<section class="sge-home__section">
-				<h2 class="sge-home__section-title">Asistencias</h2>
+				<h2 class="sge-home__section-title">Mis asistencias</h2>
 				<div class="sge-home__attendance">
 					<Attendance></Attendance>
 				</div>
@@ -200,24 +201,58 @@
 	color: var(--sge-text-secondary) !important;
 	}
 
+	/* min(100%, 240px): en pantallas angostas cada acceso ocupa todo el ancho, sin desbordar. */
 	.sge-home__grid {
 	display: grid !important;
-	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)) !important;
 	gap: 12px !important;
 	}
 
 	.sge-home__attendance {
+	min-width: 0 !important;
 	padding: 16px !important;
 	background: var(--sge-surface) !important;
 	border: 1px solid var(--sge-border) !important;
 	border-radius: 8px !important;
-	overflow-x: auto !important;
+	}
+
+	/* Pantallas angostas (celulares): encabezado compacto y el rol debajo del nombre. */
+	@@media (max-width: 575px) {
+	.sge-home {
+	gap: 12px !important;
+	}
+
+	.sge-home__header {
+	flex-wrap: wrap !important;
+	gap: 10px 12px !important;
+	padding: 12px 14px !important;
+	}
+
+	.sge-home__greeting {
+	font-size: 18px !important;
+	}
+
+	.sge-home__role {
+	order: 3 !important;
+	margin-left: 52px !important;
+	padding: 2px 10px !important;
+	font-size: 12px !important;
+	}
+
+	.sge-home__sections {
+	gap: 16px !important;
+	}
+
+	.sge-home__attendance {
+	padding: 12px !important;
+	}
 	}
 </style>
 
 @code {
 	private string? userName, userEmail, userSurname, userRole, userRoleName;
-	private bool hasSchoolRole;
+	// Solo el personal de la escuela tiene asistencias (el administrador sin rol funcional, los estudiantes y los tutores no)
+	private bool hasAttendance;
 	private bool educationalEmailEnabled;
 	// Accesos de la sección «General» (las pantallas vuelven a comprobar los roles con [Authorize])
 	private bool canUseLoans, canRequestEmail, canSeePlan;
@@ -242,27 +277,10 @@
 			var roles = user.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
 			userRole = roles.FirstOrDefault(r => AppRoles.Funcionales.Contains(r)) ?? roles.FirstOrDefault();
 			userRoleName = AppRoles.DisplayName(userRole);
-			// El administrador es solo del sistema: no tiene asistencia
-			hasSchoolRole = userRole != null && AppRoles.Funcionales.Contains(userRole);
+			hasAttendance = AppRoles.Personal.Split(',').Any(user.IsInRole);
 			canUseLoans = AppRoles.PrestamosYPeticiones.Split(',').Any(user.IsInRole);
 			canSeePlan = AppRoles.Personal.Split(',').Any(user.IsInRole);
 			canRequestEmail = educationalEmailEnabled && AppRoles.CorreoEducativo.Split(',').Any(user.IsInRole);
 		}
 	}
-
-	private int windowWidth;
-	private bool isRendered;
-
-	protected override async Task OnAfterRenderAsync(bool firstRender)
-	{
-		if (firstRender)
-		{
-			// Llamada a JS después de que el componente haya sido renderizado
-			windowWidth = await JSRuntime.InvokeAsync<int>("getWindowWidth");
-			isRendered = true;
-			StateHasChanged(); // Forzar una actualización para que el componente se vuelva a renderizar con el valor actualizado
-		}
-	}
-
-	private bool ShouldShowAttendanceCard() => hasSchoolRole && windowWidth >= 768;
 }

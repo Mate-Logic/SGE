@@ -129,6 +129,7 @@ namespace SGE
             builder.Services.AddScoped<IEducationalEmailService, EducationalEmailService>();
             builder.Services.AddScoped<IReservationService, ReservationService>();
             builder.Services.AddScoped<IReservableAreaService, ReservableAreaService>();
+            builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 
             // Mapster: mapeos entre entidades y view models (ver la sección «Mapeos: Mapster» de AGENTS.md).
             // - Las reglas van en clases que implementan IRegister, en Data/Mapping; Scan las busca en
