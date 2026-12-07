@@ -1,27 +1,73 @@
-﻿/* Calendario de asistencias de la portada. Los colores salen del tema (claro u oscuro). */
+/* Calendario de asistencias de la portada. Los colores salen del tema (claro u oscuro).
+   Arriba los números del año y abajo el calendario; en pantallas angostas el calendario scrollea solo él. */
 
 .att {
     display: flex !important;
-    flex-wrap: wrap !important;
-    align-items: flex-start !important;
-    gap: 16px 32px !important;
+    flex-direction: column !important;
+    gap: 16px !important;
+    min-width: 0 !important;
+}
+
+.att__summary {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) !important;
+    gap: 12px !important;
+    margin: 0 !important;
+}
+
+.att__stat {
+    min-width: 0 !important;
+    padding: 10px 12px !important;
+    border-radius: 6px !important;
+    background: var(--sge-bg) !important;
+}
+
+.att__summary dt {
+    font-size: 12px !important;
+    color: var(--sge-text-secondary) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+.att__summary dd {
+    margin: 2px 0 0 !important;
+    font-size: 20px !important;
+    font-weight: 600 !important;
+    line-height: 1.3 !important;
+    color: var(--sge-text) !important;
+    white-space: nowrap !important;
+}
+
+.att__summary dd.att__last {
+    font-size: 16px !important;
+    line-height: 1.6 !important;
 }
 
 .att__calendar {
-    flex: 0 1 auto !important;
     min-width: 0 !important;
-    max-width: 100% !important;
-    overflow-x: auto !important;
     display: flex !important;
     flex-direction: column !important;
     gap: 8px !important;
 }
 
+/* row-reverse: si el calendario no entra, el scroll arranca a la derecha (las semanas más recientes). */
+.att__scroller {
+    display: flex !important;
+    flex-direction: row-reverse !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding-bottom: 4px !important;
+}
+
 .att__grid {
+    flex: 0 0 auto !important;
     display: grid !important;
     grid-template-columns: 28px repeat(53, 12px) !important;
     grid-template-rows: 14px repeat(7, 12px) !important;
     gap: 3px !important;
+    margin-right: auto !important;
 }
 
 .att__month {
@@ -57,11 +103,24 @@
     outline-offset: 1px !important;
 }
 
+.att__footer {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px 16px !important;
+}
+
+.att__note {
+    font-size: 12px !important;
+    color: var(--sge-text-secondary) !important;
+}
+
 .att__legend {
     display: flex !important;
     align-items: center !important;
-    justify-content: flex-end !important;
     gap: 3px !important;
+    margin-left: auto !important;
     font-size: 11px !important;
     color: var(--sge-text-secondary) !important;
 }
@@ -72,31 +131,4 @@
 
 .att__legend > span:last-child {
     margin-left: 4px !important;
-}
-
-.att__summary {
-    flex: 1 1 200px !important;
-    display: grid !important;
-    grid-template-columns: repeat(3, max-content) !important;
-    gap: 12px 40px !important;
-    margin: 0 !important;
-}
-
-.att__summary dt {
-    font-size: 12px !important;
-    color: var(--sge-text-secondary) !important;
-}
-
-.att__summary dd {
-    margin: 2px 0 0 !important;
-    font-size: 22px !important;
-    font-weight: 600 !important;
-    color: var(--sge-text) !important;
-}
-
-.att__note {
-    grid-column: 1 / -1 !important;
-    margin: 0 !important;
-    font-size: 12px !important;
-    color: var(--sge-text-secondary) !important;
 }

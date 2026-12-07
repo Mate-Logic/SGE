@@ -1,59 +1,75 @@
-﻿@using SGE.Data.ViewModels
+@using SGE.Data.ViewModels
+@inject SGE.Services.IAttendanceService AttendanceService
+@inject IMapper Mapper
 
-@* Asistencias del último año, una celda por día (semanas en columnas, de lunes a domingo).
-   El color indica cuántos registros (entradas + salidas) hubo ese día. *@
+@* Asistencias del último año del usuario conectado, una celda por día (semanas en columnas, de lunes a domingo).
+   El color indica cuántos registros (entradas + salidas) hubo ese día. En pantallas angostas el calendario
+   scrollea solo él, y arranca mostrando las semanas más recientes. *@
 <div class="att">
+    <dl class="att__summary">
+        <div class="att__stat">
+            <dt>Días en el último año</dt>
+            <dd>@(loading ? "—" : byDate.Count)</dd>
+        </div>
+        <div class="att__stat">
+            <dt>Días este mes</dt>
+            <dd>@(loading ? "—" : DaysThisMonth)</dd>
+        </div>
+        <div class="att__stat">
+            <dt>Entradas / salidas</dt>
+            <dd>@(loading ? "—" : $"{TotalEntries} / {TotalExits}")</dd>
+        </div>
+        <div class="att__stat">
+            <dt>Último registro</dt>
+            <dd class="att__last">@(loading ? "—" : LastRecordText)</dd>
+        </div>
+    </dl>
+
     <div class="att__calendar">
-        <div class="att__grid">
-            @foreach (var (column, label) in monthLabels)
-            {
-                <span class="att__month" style="grid-column: @(column + 2) / span 4 !important;">@label</span>
-            }
-            @for (int row = 0; row < 7; row++)
-            {
-                <span class="att__weekday" style="grid-row: @(row + 2) !important;">@(row is 0 or 2 or 4 ? WeekDays[row] : "")</span>
-            }
-            @for (int week = 0; week < Weeks; week++)
-            {
+        <div class="att__scroller">
+            <div class="att__grid" aria-label="Calendario de asistencias del último año">
+                @foreach (var (column, label) in monthLabels)
+                {
+                    <span class="att__month" style="grid-column: @(column + 2) / span 4 !important;">@label</span>
+                }
                 @for (int row = 0; row < 7; row++)
                 {
-                    var date = start.AddDays(week * 7 + row);
-                    if (date > today)
-                        continue;
-
-                    var day = byDate.GetValueOrDefault(date);
-                    var level = day is null ? 0 : Math.Min(day.Entries + day.Exits, 4);
-                    <span class="att__day level-@level @(date == today ? "is-today" : null)"
-                          style="grid-column: @(week + 2) !important; grid-row: @(row + 2) !important;"
-                          title="@Describe(date, day)"></span>
+                    <span class="att__weekday" style="grid-row: @(row + 2) !important;">@(row is 0 or 2 or 4 ? WeekDays[row] : "")</span>
                 }
-            }
+                @for (int week = 0; week < Weeks; week++)
+                {
+                    @for (int row = 0; row < 7; row++)
+                    {
+                        var date = start.AddDays(week * 7 + row);
+                        if (date > today)
+                            continue;
+
+                        var day = byDate.GetValueOrDefault(date);
+                        var level = day is null ? 0 : Math.Min(day.Total, 4);
+                        <span class="att__day level-@level @(date == today ? "is-today" : null)"
+                              style="grid-column: @(week + 2) !important; grid-row: @(row + 2) !important;"
+                              title="@Describe(date, day)"></span>
+                    }
+                }
+            </div>
         </div>
-        <div class="att__legend">
-            <span>Menos</span>
-            @for (int level = 0; level <= 4; level++)
-            {
-                <span class="att__day level-@level"></span>
-            }
-            <span>Más</span>
+        <div class="att__footer">
+            <span class="att__note">
+                @if (!loading && byDate.Count == 0)
+                {
+                    <text>Todavía no hay asistencias registradas en el último año.</text>
+                }
+            </span>
+            <div class="att__legend">
+                <span>Menos</span>
+                @for (int level = 0; level <= 4; level++)
+                {
+                    <span class="att__day level-@level"></span>
+                }
+                <span>Más</span>
+            </div>
         </div>
     </div>
-
-    <dl class="att__summary">
-        <div>
-            <dt>Días con registros</dt>
-            <dd>@byDate.Count</dd>
-        </div>
-        <div>
-            <dt>Entradas</dt>
-            <dd>@byDate.Values.Sum(d => d.Entries)</dd>
-        </div>
-        <div>
-            <dt>Salidas</dt>
-            <dd>@byDate.Values.Sum(d => d.Exits)</dd>
-        </div>
-        <p class="att__note">Datos de ejemplo: todavía no se leen las asistencias registradas.</p>
-    </dl>
 </div>
 
 @code {
@@ -63,36 +79,41 @@
     private static readonly string[] WeekDays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
     private static readonly string[] Months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
-    // Datos de ejemplo hasta que la asistencia se lea de un servicio
-    private readonly List<AttendanceDayViewModel> attendance =
-    [
-        new() { Date = DateTime.Today.AddDays(-1), Entries = 2, Exits = 1 },
-        new() { Date = DateTime.Today.AddDays(-2), Entries = 1, Exits = 1 },
-    ];
-
+    private bool loading = true;
     private DateTime today;
     private DateTime start;
     private Dictionary<DateTime, AttendanceDayViewModel> byDate = new();
     private List<(int Column, string Label)> monthLabels = new();
 
-    protected override void OnInitialized()
+    private int DaysThisMonth => byDate.Keys.Count(d => d.Year == today.Year && d.Month == today.Month);
+    private int TotalEntries => byDate.Values.Sum(d => d.Entries);
+    private int TotalExits => byDate.Values.Sum(d => d.Exits);
+
+    private string LastRecordText
+    {
+        get
+        {
+            var last = byDate.Values.Where(d => d.LastRecord is not null).MaxBy(d => d.LastRecord);
+            return last?.LastRecord is { } time ? $"{time:dd/MM} {time:HH:mm}" : "Sin registros";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
     {
         today = DateTime.Today;
         // Lunes de la semana actual y, desde ahí, 52 semanas para atrás
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
         start = monday.AddDays(-7 * (Weeks - 1));
+        BuildMonthLabels();
 
-        byDate = attendance
-            .Where(a => a.Date.Date >= start && a.Date.Date <= today)
-            .GroupBy(a => a.Date.Date)
-            .ToDictionary(g => g.Key, g => new AttendanceDayViewModel
-            {
-                Date = g.Key,
-                Entries = g.Sum(a => a.Entries),
-                Exits = g.Sum(a => a.Exits)
-            });
+        var days = Mapper.Map<List<AttendanceDayViewModel>>(await AttendanceService.GetMyAttendance(start, today));
+        byDate = days.ToDictionary(d => d.Date.Date);
+        loading = false;
+    }
 
-        // Cada mes se rotula en la primera semana que empieza en él (si queda lugar antes del siguiente)
+    // Cada mes se rotula en la primera semana que empieza en él (si queda lugar antes del siguiente)
+    private void BuildMonthLabels()
+    {
         monthLabels.Clear();
         var lastColumn = -4;
         for (int week = 0; week < Weeks; week++)
@@ -107,8 +128,14 @@
         }
     }
 
-    private static string Describe(DateTime date, AttendanceDayViewModel? day) =>
-        day is null
-            ? $"{date:dd/MM/yyyy}: sin registros"
-            : $"{date:dd/MM/yyyy}: {day.Entries} entrada(s), {day.Exits} salida(s)";
+    private static string Describe(DateTime date, AttendanceDayViewModel? day)
+    {
+        if (day is null)
+            return $"{date:dd/MM/yyyy}: sin registros";
+
+        var hours = day.FirstRecord is { } first && day.LastRecord is { } last
+            ? $" (de {first:HH:mm} a {last:HH:mm})"
+            : "";
+        return $"{date:dd/MM/yyyy}: {day.Entries} entrada(s), {day.Exits} salida(s){hours}";
+    }
 }
