@@ -42,7 +42,8 @@ namespace SGE.Services
 
     /// <summary>
     /// Buscador de estudiantes de los preceptores. Todos los preceptores ven a todos los estudiantes;
-    /// solo el preceptor titular de la división de un estudiante puede cargar y modificar sus responsables.
+    /// solo el preceptor titular de la división de un estudiante, o el suplente mientras dura la
+    /// suplencia, puede cargar y modificar sus responsables.
     /// </summary>
     public class StudentService(
         SGEDbContext context,
@@ -52,7 +53,7 @@ namespace SGE.Services
         ILogger<StudentService> logger) : IStudentService
     {
         private const int MaxSearchTerms = 6;
-        private const string NotTitular = "Solo el preceptor titular de la división puede modificar los responsables de este estudiante.";
+        private const string NotInCharge = "Solo el preceptor titular o el suplente de la división pueden modificar los responsables de este estudiante.";
 
         public async Task<List<StudentSearchItemDto>> SearchAsync(string? text, int? schoolYearId, int? divisionId)
         {
@@ -97,13 +98,13 @@ namespace SGE.Services
                 responsible.Dni = documents.GetValueOrDefault(responsible.Id);
 
             details.CanManageResponsibles = await GetUserIdAsync() is { } userId
-                && await IsTitularAsync(userId, studentId);
+                && await IsInChargeAsync(userId, studentId);
             return details;
         }
 
         public async Task<ResponsibleLookupDto?> LookupResponsibleAsync(string studentId, string dni)
         {
-            if (!await CurrentUserIsTitularAsync(studentId)) return null;
+            if (!await CurrentUserIsInChargeAsync(studentId)) return null;
 
             var userId = await FindUserIdAsync(dni);
             if (userId is null)
@@ -124,7 +125,7 @@ namespace SGE.Services
 
         public async Task<OperationResult> AddResponsibleAsync(string studentId, ResponsibleFormDto form)
         {
-            if (!await CurrentUserIsTitularAsync(studentId)) return OperationResult.Fail(NotTitular);
+            if (!await CurrentUserIsInChargeAsync(studentId)) return OperationResult.Fail(NotInCharge);
 
             form.Dni = DocumentNumber.Normalize(form.Dni);
             var account = mapper.Map<UserFormDto>(form);
@@ -153,7 +154,7 @@ namespace SGE.Services
 
         public async Task<OperationResult> UpdateResponsibleAsync(string studentId, string responsibleId, ResponsibleFormDto form)
         {
-            if (!await CurrentUserIsTitularAsync(studentId)) return OperationResult.Fail(NotTitular);
+            if (!await CurrentUserIsInChargeAsync(studentId)) return OperationResult.Fail(NotInCharge);
             if (!await IsLinkedAsync(studentId, responsibleId))
                 return OperationResult.Fail("Ya no es responsable de este estudiante.");
 
@@ -170,7 +171,7 @@ namespace SGE.Services
 
         public async Task<OperationResult> RemoveResponsibleAsync(string studentId, string responsibleId)
         {
-            if (!await CurrentUserIsTitularAsync(studentId)) return OperationResult.Fail(NotTitular);
+            if (!await CurrentUserIsInChargeAsync(studentId)) return OperationResult.Fail(NotInCharge);
 
             var removed = await context.StudentResponsibles
                 .Where(l => l.StudentId == studentId && l.ResponsibleId == responsibleId)
@@ -217,20 +218,22 @@ namespace SGE.Services
             await context.SaveChangesAsync();
         }
 
-        /// <summary>Si la persona es hoy el preceptor titular de la división del estudiante.</summary>
-        private Task<bool> IsTitularAsync(string preceptorId, string studentId)
+        /// <summary>
+        /// Si la persona está hoy a cargo de la división del estudiante: como titular o como suplente
+        /// mientras la suplencia no tenga fecha de fin.
+        /// </summary>
+        private Task<bool> IsInChargeAsync(string preceptorId, string studentId)
         {
             var today = DateOnly.FromDateTime(DateTime.Today);
             return context.People.OfType<Student>().AnyAsync(s => s.PersonId == studentId
                 && s.Division != null
                 && s.Division.PreceptorAssignments.Any(a => a.PreceptorId == preceptorId
-                    && a.Role == DivisionPreceptorRole.Titular
                     && a.StartDate <= today
                     && a.EndDate == null));
         }
 
-        private async Task<bool> CurrentUserIsTitularAsync(string studentId) =>
-            await GetUserIdAsync() is { } userId && await IsTitularAsync(userId, studentId);
+        private async Task<bool> CurrentUserIsInChargeAsync(string studentId) =>
+            await GetUserIdAsync() is { } userId && await IsInChargeAsync(userId, studentId);
 
         private async Task<string?> GetUserIdAsync()
         {

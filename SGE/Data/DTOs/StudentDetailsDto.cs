@@ -21,7 +21,7 @@ namespace SGE.Data.DTOs
         public string? OrientationName { get; set; }
         public string? TitularPreceptorName { get; set; }
         public string? SubstitutePreceptorName { get; set; }
-        /// <summary>Si la persona conectada es preceptor titular de la división del estudiante (lo completa el servicio).</summary>
+        /// <summary>Si la persona conectada está a cargo de la división del estudiante, como titular o suplente (lo completa el servicio).</summary>
         public bool CanManageResponsibles { get; set; }
         public List<StudentResponsibleDto> Responsibles { get; set; } = new();
     }

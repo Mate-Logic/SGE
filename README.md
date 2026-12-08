@@ -43,7 +43,7 @@ activa las funciones que quiere usar desde el propio sistema.
 | 🧭 **Equipo Directivo** | Gestiona los salones y espacios de la escuela y las inscripciones. |
 | 🔧 **EMATP** | Cumple la función de pañol: maneja el depósito de su orientación (o todos, si no tiene una), entrega y recibe los préstamos y atiende las peticiones. Si es **responsable de computadoras**, además gestiona los equipos, las netbooks y las cuentas escolares. |
 | 👩‍🏫 **Profesor** | Reserva netbooks y objetos para sus clases, y pide reparaciones o instalaciones de programas. |
-| 📋 **Preceptor** | Busca a cualquier estudiante de la escuela (por DNI, nombre, apellido, año o división) y ve sus datos y responsables. En las divisiones de las que es **titular**, carga los responsables de cada estudiante. |
+| 📋 **Preceptor** | Busca a cualquier estudiante de la escuela (por DNI, nombre, apellido, año o división) y ve sus datos y responsables. En las divisiones de las que es **titular**, o **suplente** mientras dura la suplencia, carga los responsables de cada estudiante. |
 | 🗂️ **Secretaría** | Accede a las funciones generales del sistema. |
 | 🎓 **Estudiante** | Tiene cuenta propia; se guardan su **turno**, su **año** y, desde el año configurado, su **orientación**. |
 | 👪 **Responsable** | Tiene cuenta propia. Con cada estudiante a cargo tiene un **nivel** (tutor legal, familiar o autorizado a retirar) y un **vínculo** (madre, padre, abuelo/a, etc.). |
