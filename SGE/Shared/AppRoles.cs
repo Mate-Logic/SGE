@@ -15,13 +15,13 @@ namespace SGE.Shared
         public const string Preceptor = "Preceptor";
         public const string Secretario = "Secretario";
         public const string Estudiante = "Estudiante";
-        public const string Tutor = "Tutor";
+        public const string Responsable = "Responsable";
 
         /// <summary>Todos los roles, separados por comas, para [Authorize(Roles = ...)].</summary>
-        public const string Todos = Administrador + "," + Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Secretario + "," + Estudiante + "," + Tutor;
+        public const string Todos = Administrador + "," + Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Secretario + "," + Estudiante + "," + Responsable;
 
         /// <summary>
-        /// Personal de la escuela (todos salvo estudiantes y tutores), para [Authorize(Roles = ...)].
+        /// Personal de la escuela (todos salvo estudiantes y responsables), para [Authorize(Roles = ...)].
         /// Por ejemplo, ven el plano del edificio.
         /// </summary>
         public const string Personal = Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Secretario;
@@ -30,19 +30,19 @@ namespace SGE.Shared
         public const string PrestamosYPeticiones = Profesor + "," + Ematp + "," + Directivo;
 
         /// <summary>Roles funcionales de la escuela (cada usuario tiene como máximo uno).</summary>
-        public static readonly IReadOnlyList<string> Funcionales = [Directivo, Ematp, Profesor, Preceptor, Secretario, Estudiante, Tutor];
+        public static readonly IReadOnlyList<string> Funcionales = [Directivo, Ematp, Profesor, Preceptor, Secretario, Estudiante, Responsable];
 
         public static readonly IReadOnlyList<string> All = [Administrador, .. Funcionales];
 
         /// <summary>
-        /// Roles que pueden tener y pedir correo educativo: todos los de la escuela salvo los tutores,
+        /// Roles que pueden tener y pedir correo educativo: todos los de la escuela salvo los responsables,
         /// para [Authorize(Roles = ...)].
         /// </summary>
         public const string CorreoEducativo = Directivo + "," + Ematp + "," + Profesor + "," + Preceptor + "," + Secretario + "," + Estudiante;
 
-        /// <summary>Si el rol funcional puede tener correo educativo (todos salvo los tutores).</summary>
+        /// <summary>Si el rol funcional puede tener correo educativo (todos salvo los responsables).</summary>
         public static bool PuedeTenerCorreoEducativo(string? role) =>
-            !string.IsNullOrWhiteSpace(role) && role != Tutor && Funcionales.Contains(role);
+            !string.IsNullOrWhiteSpace(role) && role != Responsable && Funcionales.Contains(role);
 
         public static string DisplayName(string? role) => role switch
         {
@@ -53,7 +53,7 @@ namespace SGE.Shared
             Preceptor => "Preceptor",
             Secretario => "Secretaría",
             Estudiante => "Estudiante",
-            Tutor => "Tutor",
+            Responsable => "Responsable",
             _ => "Sin rol"
         };
 
@@ -66,7 +66,7 @@ namespace SGE.Shared
             Preceptor => TypePerson.Preceptor,
             Secretario => TypePerson.Secretary,
             Estudiante => TypePerson.Student,
-            Tutor => TypePerson.Tutor,
+            Responsable => TypePerson.Responsible,
             _ => null
         };
     }

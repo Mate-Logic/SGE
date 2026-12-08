@@ -21,7 +21,7 @@
 	</header>
 
 	<div class="sge-home__sections">
-		@*Préstamos y peticiones: solo los roles que pueden usarlos. Correo educativo: todos salvo los tutores, si la escuela lo activó. Plano: todo el personal, solo en computadoras*@
+		@*Préstamos y peticiones: solo los roles que pueden usarlos. Correo educativo: todos salvo los responsables, si la escuela lo activó. Plano: todo el personal, solo en computadoras*@
 		@if (canUseLoans || canRequestEmail || canSeePlan)
 		{
 			@*Si el plano es el único acceso, en celulares la sección entera queda oculta*@
@@ -67,6 +67,18 @@
 			</Authorized>
 		</AuthorizeView>
 
+		@*Preceptor*@
+		<AuthorizeView Roles="@AppRoles.Preceptor">
+			<Authorized>
+				<section class="sge-home__section">
+					<h2 class="sge-home__section-title">Preceptoría</h2>
+					<div class="sge-home__grid">
+						<HomeTile Icon="solution" Title="Estudiantes" Description="Buscar estudiantes y ver sus responsables" Href="/SGE/Preceptor/Estudiantes" />
+					</div>
+				</section>
+			</Authorized>
+		</AuthorizeView>
+
 		@*Directivo*@
 		<AuthorizeView Roles="@AppRoles.Directivo">
 			<Authorized>
@@ -94,7 +106,7 @@
 			</Authorized>
 		</AuthorizeView>
 
-		@*Asistencias: solo el personal de la escuela (estudiantes y tutores no registran entradas y salidas)*@
+		@*Asistencias: solo el personal de la escuela (estudiantes y responsables no registran entradas y salidas)*@
 		@if (hasAttendance)
 		{
 			<section class="sge-home__section">
@@ -252,7 +264,7 @@
 
 @code {
 	private string? userName, userEmail, userSurname, userRole, userRoleName;
-	// Solo el personal de la escuela tiene asistencias (el administrador sin rol funcional, los estudiantes y los tutores no)
+	// Solo el personal de la escuela tiene asistencias (el administrador sin rol funcional, los estudiantes y los responsables no)
 	private bool hasAttendance;
 	private bool educationalEmailEnabled;
 	// Accesos de la sección «General» (las pantallas vuelven a comprobar los roles con [Authorize])

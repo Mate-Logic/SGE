@@ -29,7 +29,7 @@ namespace SGE.Data.Enums
         [Display(Name = "Secretario")]
         Secretary = 8,
 
-        [Display(Name = "Tutor")]
-        Tutor = 9
+        [Display(Name = "Responsable")]
+        Responsible = 9
     }
 }

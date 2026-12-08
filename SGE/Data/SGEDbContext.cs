@@ -27,7 +27,7 @@ namespace SGE.Data
         public DbSet<Computer> Computers { get; set; }
         public DbSet<ComputerMonitor> ComputerMonitors { get; set; }
         public DbSet<Person> People { get; set; }
-        public DbSet<StudentTutor> StudentTutors { get; set; }
+        public DbSet<StudentResponsible> StudentResponsibles { get; set; }
         public DbSet<Area> Areas { get; set; }
         public DbSet<Item> Items { get; set; }
         public DbSet<AbstractImage> Images { get; set; }
@@ -162,18 +162,17 @@ namespace SGE.Data
                 .HasForeignKey(s => s.OrientationId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Tutores: un estudiante puede tener varios tutores y un tutor varios estudiantes a cargo
-            modelBuilder.Entity<Student>()
-                .HasMany(s => s.Tutors)
-                .WithMany(t => t.Students)
-                .UsingEntity<StudentTutor>(
-                    link => link.HasOne(l => l.Tutor).WithMany().HasForeignKey(l => l.TutorId),
-                    link => link.HasOne(l => l.Student).WithMany().HasForeignKey(l => l.StudentId),
-                    link =>
-                    {
-                        link.ToTable("StudentTutors");
-                        link.HasKey(l => new { l.StudentId, l.TutorId });
-                    });
+            // Responsables: un estudiante puede tener varios y un responsable varios estudiantes a cargo.
+            // El vínculo tiene datos propios (nivel y parentesco), así que se mapea como entidad.
+            modelBuilder.Entity<StudentResponsible>(link =>
+            {
+                link.ToTable("StudentResponsibles");
+                link.HasKey(l => new { l.StudentId, l.ResponsibleId });
+                link.HasOne(l => l.Student).WithMany(s => s.ResponsibleLinks).HasForeignKey(l => l.StudentId);
+                link.HasOne(l => l.Responsible).WithMany(r => r.StudentLinks).HasForeignKey(l => l.ResponsibleId);
+                link.Property(l => l.Level).HasConversion<int>();
+                link.Property(l => l.Relationship).HasConversion<int>();
+            });
 
             modelBuilder.Entity<EMATP>()
                 .HasOne(e => e.Orientation)
@@ -367,7 +366,7 @@ namespace SGE.Data
                 .HasValue<SchoolEmployee>(TypePerson.SchoolEmployee)
                 .HasValue<Preceptor>(TypePerson.Preceptor)
                 .HasValue<Secretary>(TypePerson.Secretary)
-                .HasValue<Tutor>(TypePerson.Tutor);
+                .HasValue<Responsible>(TypePerson.Responsible);
 
             modelBuilder
                 .Entity<Computer>()
