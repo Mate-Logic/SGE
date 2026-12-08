@@ -156,7 +156,7 @@
                         }
                         @if (!details.CanManageResponsibles)
                         {
-                            <p class="sge-students__muted">Solo el preceptor titular de la división puede cargar o modificar los responsables.</p>
+                            <p class="sge-students__muted">Solo el preceptor titular o el suplente de la división pueden cargar o modificar los responsables.</p>
                         }
 
                         @if (details.Responsibles.Count == 0)
@@ -456,7 +456,7 @@
         lookingUp = false;
         if (found is null)
         {
-            await Message.ErrorAsync("Solo el preceptor titular de la división puede agregar responsables.");
+            await Message.ErrorAsync("Solo el preceptor titular o el suplente de la división pueden agregar responsables.");
             return;
         }
 
