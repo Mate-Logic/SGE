@@ -22,9 +22,10 @@ namespace SGE.Data.Models.Personal
         public Orientation? Orientation { get; set; }
 
         /// <summary>
-        /// Tutores a cargo (madre, padre o adulto responsable). Un estudiante menor de 18 años
-        /// tiene que tener al menos uno; desde los 18 puede no tener (por ejemplo, PLAN FINES).
+        /// Responsables (tutores legales, familiares y autorizados a retirar), con el nivel y el
+        /// vínculo de cada uno. Un estudiante menor de 18 años tiene que tener al menos un tutor legal;
+        /// desde los 18 puede no tener responsables (por ejemplo, PLAN FINES).
         /// </summary>
-        public List<Tutor> Tutors { get; set; } = new();
+        public List<StudentResponsible> ResponsibleLinks { get; set; } = new();
     }
 }

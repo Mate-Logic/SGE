@@ -427,19 +427,25 @@ namespace SGE.Data.Migrations
                     b.ToTable("AttendanceRecords");
                 });
 
-            modelBuilder.Entity("SGE.Data.Models.People.StudentTutor", b =>
+            modelBuilder.Entity("SGE.Data.Models.People.StudentResponsible", b =>
                 {
                     b.Property<string>("StudentId")
                         .HasColumnType("varchar(255)");
 
-                    b.Property<string>("TutorId")
+                    b.Property<string>("ResponsibleId")
                         .HasColumnType("varchar(255)");
 
-                    b.HasKey("StudentId", "TutorId");
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
 
-                    b.HasIndex("TutorId");
+                    b.Property<int>("Relationship")
+                        .HasColumnType("int");
 
-                    b.ToTable("StudentTutors", (string)null);
+                    b.HasKey("StudentId", "ResponsibleId");
+
+                    b.HasIndex("ResponsibleId");
+
+                    b.ToTable("StudentResponsibles", (string)null);
                 });
 
             modelBuilder.Entity("SGE.Data.Models.Personal.Person", b =>
@@ -1073,18 +1079,18 @@ namespace SGE.Data.Migrations
                     b.HasDiscriminator().HasValue(1);
                 });
 
+            modelBuilder.Entity("SGE.Data.Models.People.Responsible", b =>
+                {
+                    b.HasBaseType("SGE.Data.Models.Personal.Person");
+
+                    b.HasDiscriminator().HasValue(9);
+                });
+
             modelBuilder.Entity("SGE.Data.Models.People.SchoolEmployee", b =>
                 {
                     b.HasBaseType("SGE.Data.Models.Personal.Person");
 
                     b.HasDiscriminator().HasValue(6);
-                });
-
-            modelBuilder.Entity("SGE.Data.Models.People.Tutor", b =>
-                {
-                    b.HasBaseType("SGE.Data.Models.Personal.Person");
-
-                    b.HasDiscriminator().HasValue(9);
                 });
 
             modelBuilder.Entity("SGE.Data.Models.Personal.Student", b =>
@@ -1388,23 +1394,23 @@ namespace SGE.Data.Migrations
                         .HasForeignKey("AttendanceId");
                 });
 
-            modelBuilder.Entity("SGE.Data.Models.People.StudentTutor", b =>
+            modelBuilder.Entity("SGE.Data.Models.People.StudentResponsible", b =>
                 {
+                    b.HasOne("SGE.Data.Models.People.Responsible", "Responsible")
+                        .WithMany("StudentLinks")
+                        .HasForeignKey("ResponsibleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("SGE.Data.Models.Personal.Student", "Student")
-                        .WithMany()
+                        .WithMany("ResponsibleLinks")
                         .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("SGE.Data.Models.People.Tutor", "Tutor")
-                        .WithMany()
-                        .HasForeignKey("TutorId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                    b.Navigation("Responsible");
 
                     b.Navigation("Student");
-
-                    b.Navigation("Tutor");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.Item", b =>
@@ -1725,9 +1731,19 @@ namespace SGE.Data.Migrations
                     b.Navigation("Items");
                 });
 
+            modelBuilder.Entity("SGE.Data.Models.People.Responsible", b =>
+                {
+                    b.Navigation("StudentLinks");
+                });
+
             modelBuilder.Entity("SGE.Data.Models.People.SchoolEmployee", b =>
                 {
                     b.Navigation("Attendances");
+                });
+
+            modelBuilder.Entity("SGE.Data.Models.Personal.Student", b =>
+                {
+                    b.Navigation("ResponsibleLinks");
                 });
 
             modelBuilder.Entity("SGE.Data.Models.PhysicalObjects.Netbook", b =>

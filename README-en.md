@@ -45,8 +45,10 @@ The interface is in Spanish, so role and menu names are shown as they appear in 
 | 🧭 **Equipo Directivo** (school management) | Manages the school's classrooms and spaces, and enrollment. |
 | 🔧 **EMATP** (workshop staff) | Runs the storeroom (*pañol*): manages the depot of their orientation (or all of them, if they have none), hands out and receives loans, and handles requests. If they are **in charge of computers**, they also manage computers, netbooks and school accounts. |
 | 👩‍🏫 **Profesor** (teacher) | Books netbooks and items for their classes, and requests repairs or software installations. |
-| 📋 **Preceptor** (supervisor), 🗂️ **Secretaría** (office staff) | Access the general features of the system. |
-| 🎓 **Estudiante** (student), 👪 **Tutor** (parent or guardian) | Have their own account; students also have a **shift**, a **school year** and, from the configured year on, an **orientation**. |
+| 📋 **Preceptor** (supervisor) | Searches any student in the school (by ID number, name, surname, year or division) and sees their details and responsible adults. In the divisions where they are the **titular** preceptor, they register each student's responsible adults. |
+| 🗂️ **Secretaría** (office staff) | Accesses the general features of the system. |
+| 🎓 **Estudiante** (student) | Has their own account, with a **shift**, a **school year** and, from the configured year on, an **orientation**. |
+| 👪 **Responsable** (responsible adult) | Has their own account. For each student in their care they have a **level** (legal guardian, family member or authorized to pick up) and a **relationship** (mother, father, grandparent, etc.). |
 
 A user can have one school role and also be an administrator.
 

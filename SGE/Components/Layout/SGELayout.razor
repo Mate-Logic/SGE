@@ -312,6 +312,7 @@
         ("/SGE/Prestamos", NavLinkMatch.Prefix, "2", null),
         ("/SGE/Mis_Peticiones", NavLinkMatch.Prefix, "3", null),
         ("/SGE/Planos", NavLinkMatch.Prefix, "14", null),
+        ("/SGE/Preceptor/Estudiantes", NavLinkMatch.Prefix, "16", null),
         ("/SGE/EMATP/Computadoras", NavLinkMatch.Prefix, "4", "sub1"),
         ("/SGE/EMATP/GestionOrdenadores", NavLinkMatch.Prefix, "4", "sub1"),
         ("/SGE/EMATP/GestionSolicitudes", NavLinkMatch.Prefix, "5", "sub1"),
@@ -348,6 +349,14 @@
                 <MenuItem Key="14" RouterLink="/SGE/Planos" RouterMatch="NavLinkMatch.Prefix" Class="sge-pc-only">
                     <Icon Type="environment" Theme="IconThemeType.Outline" />
                     <span>Plano de la escuela</span>
+                </MenuItem>
+            </Authorized>
+        </AuthorizeView>
+        <AuthorizeView Roles="@AppRoles.Preceptor">
+            <Authorized>
+                <MenuItem Key="16" RouterLink="/SGE/Preceptor/Estudiantes" RouterMatch="NavLinkMatch.Prefix">
+                    <Icon Type="solution" Theme="IconThemeType.Outline" />
+                    <span>Estudiantes</span>
                 </MenuItem>
             </Authorized>
         </AuthorizeView>

@@ -1,0 +1,507 @@
+@page "/SGE/Preceptor/Estudiantes"
+@using SGE.Services
+@using SGE.Data.Enums
+@using SGE.Data.ViewModels
+@using AntDesign.TableModels
+@layout SGELayout
+@attribute [Authorize(Roles = AppRoles.Preceptor)]
+@inject IStudentService Students
+@inject ISchoolEnrollmentService SchoolEnrollment
+@inject IMessageService Message
+@inject IMapper Mapper
+
+<SgePage Title="Estudiantes">
+    <Description>Buscá a cualquier estudiante de la escuela por DNI, nombre o apellido, o elegí un año y una división.</Description>
+    <ChildContent>
+        <div class="sge-students @(selectedId is null ? null : "sge-students--detail")">
+            <div class="sge-students__list">
+                <Table TItem="StudentSearchItemViewModel"
+                       Class="sge-table"
+                       DataSource="@results"
+                       Loading="searching"
+                       PageSize="50"
+                       OnRowClick="OnRowClick"
+                       RowClassName="@(row => row.Data.Id == selectedId ? "sge-students__row sge-students__row--active" : "sge-students__row")">
+                    <TitleTemplate>
+                        <div class="sge-students__filters">
+                            <Search Placeholder="DNI, nombre o apellido"
+                                    Value="@searchText"
+                                    ValueChanged="(string? value) => OnSearchTextChanged(value)"
+                                    BindOnInput
+                                    DebounceMilliseconds="350"
+                                    AllowClear
+                                    Class="sge-students__search" />
+                            <Select TItem="string" TItemValue="string" @bind-Value="selectedYearId" @bind-Value:after="OnYearChanged"
+                                    Placeholder="Todos los años" AllowClear Class="sge-students__filter">
+                                <SelectOptions>
+                                    @foreach (var year in schoolYears)
+                                    {
+                                        <SelectOption TItem="string" TItemValue="string" Value="@year.Id.ToString()" Label="@($"{year.Number}.º año")" />
+                                    }
+                                </SelectOptions>
+                            </Select>
+                            <Select TItem="string" TItemValue="string" @bind-Value="selectedDivisionId" @bind-Value:after="SearchAsync"
+                                    Placeholder="Todas las divisiones" AllowClear Disabled="@(selectedYearId is null)" Class="sge-students__filter">
+                                <SelectOptions>
+                                    @foreach (var division in DivisionsForSelectedYear)
+                                    {
+                                        <SelectOption TItem="string" TItemValue="string" Value="@division.Id.ToString()" Label="@($"{division.SchoolYearNumber}.º {division.Name}")" />
+                                    }
+                                </SelectOptions>
+                            </Select>
+                            <span class="sge-students__count">@ResultCountLabel</span>
+                        </div>
+                    </TitleTemplate>
+                    <ColumnDefinitions>
+                        @* En el celular solo queda esta columna, con el DNI, el curso y el turno debajo del nombre *@
+                        <PropertyColumn Title="Apellido y nombre" Property="@(s => s.DisplayName)">
+                            <span class="sge-students__name">@context.DisplayName</span>
+                            <span class="sge-students__meta">@StudentMeta(context)</span>
+                        </PropertyColumn>
+                        <PropertyColumn Title="DNI" Property="@(s => s.Dni)" Width="120" Class="sge-students__col-wide" />
+                        <PropertyColumn Title="Curso" Property="@(s => s.Course)" Width="130" Class="sge-students__col-wide" />
+                        <PropertyColumn Title="Turno" Property="@(s => s.Shift)" Width="100" Class="sge-students__col-wide">
+                            @context.Shift?.GetDisplayName()
+                        </PropertyColumn>
+                    </ColumnDefinitions>
+                </Table>
+            </div>
+
+            <section class="sge-students__detail" aria-live="polite">
+                @if (loadingDetails && details is null)
+                {
+                    <div class="sge-students__placeholder"><Spin /></div>
+                }
+                else if (details is null)
+                {
+                    <div class="sge-students__placeholder">
+                        <Empty Description="@("Elegí un estudiante para ver sus datos y sus responsables.")" />
+                    </div>
+                }
+                else
+                {
+                    <header class="sge-students__detail-header">
+                        <Button Type="ButtonType.Text" Icon="arrow-left" Class="sge-students__back" OnClick="CloseDetails" AriaLabel="Volver a la lista" />
+                        <div class="sge-students__detail-title">
+                            <h2>@details.DisplayName</h2>
+                            <span>DNI @(details.Dni ?? "sin cargar") · @details.Course</span>
+                        </div>
+                    </header>
+
+                    <div class="sge-students__detail-body">
+                        <Descriptions Bordered Column="1" Size="DescriptionsSize.Small">
+                            <DescriptionsItem Title="Fecha de nacimiento">
+                                @if (details.BirthDate is { } birth)
+                                {
+                                    @($"{birth:dd/MM/yyyy} · {details.Age} años")
+                                }
+                                else
+                                {
+                                    @("Sin cargar")
+                                }
+                            </DescriptionsItem>
+                            <DescriptionsItem Title="Curso">@details.Course</DescriptionsItem>
+                            <DescriptionsItem Title="Turno">@(details.Shift?.GetDisplayName() ?? "Sin asignar")</DescriptionsItem>
+                            <DescriptionsItem Title="Salón">@(details.AreaName ?? "Sin asignar")</DescriptionsItem>
+                            @if (details.OrientationName is not null)
+                            {
+                                <DescriptionsItem Title="Orientación">@details.OrientationName</DescriptionsItem>
+                            }
+                            <DescriptionsItem Title="Preceptor">
+                                @(details.TitularPreceptorName ?? "Sin asignar")
+                                @if (details.SubstitutePreceptorName is not null)
+                                {
+                                    <span class="sge-students__muted"> · Suplente: @details.SubstitutePreceptorName</span>
+                                }
+                            </DescriptionsItem>
+                            <DescriptionsItem Title="Celular">
+                                @if (details.CellPhoneNumber is not null)
+                                {
+                                    <a href="@($"tel:{details.CellPhoneNumber}")">@details.CellPhoneNumber</a>
+                                }
+                                else
+                                {
+                                    @("Sin cargar")
+                                }
+                            </DescriptionsItem>
+                            <DescriptionsItem Title="Correo">
+                                @if (details.Email is not null)
+                                {
+                                    <a href="@($"mailto:{details.Email}")">@details.Email</a>
+                                }
+                                else
+                                {
+                                    @("Sin cargar")
+                                }
+                            </DescriptionsItem>
+                            @if (details.EducationalEmail is not null)
+                            {
+                                <DescriptionsItem Title="Correo educativo">
+                                    <a href="@($"mailto:{details.EducationalEmail}")">@details.EducationalEmail</a>
+                                </DescriptionsItem>
+                            }
+                        </Descriptions>
+
+                        <div class="sge-students__section-header">
+                            <h3>Responsables</h3>
+                            @if (details.CanManageResponsibles)
+                            {
+                                <Button Icon="user-add" OnClick="OpenAdd">Agregar responsable</Button>
+                            }
+                        </div>
+
+                        @if (details.IsMinor && !details.HasLegalGuardian)
+                        {
+                            <Alert Type="AlertType.Warning" ShowIcon Message="Es menor de edad y no tiene un tutor legal cargado." />
+                        }
+                        @if (!details.CanManageResponsibles)
+                        {
+                            <p class="sge-students__muted">Solo el preceptor titular de la división puede cargar o modificar los responsables.</p>
+                        }
+
+                        @if (details.Responsibles.Count == 0)
+                        {
+                            <Empty Description="@("No tiene responsables cargados.")" />
+                        }
+                        else
+                        {
+                            <ul class="sge-students__responsibles">
+                                @foreach (var responsible in details.Responsibles)
+                                {
+                                    <li class="sge-students__responsible">
+                                        <div class="sge-students__responsible-head">
+                                            <div class="sge-students__responsible-name">
+                                                <strong>@responsible.DisplayName</strong>
+                                                <span class="sge-students__responsible-kind">
+                                                    <Tag Color="@LevelColor(responsible.Level)">@responsible.Level.GetDisplayName()</Tag>
+                                                    <span class="sge-students__muted">@responsible.Relationship.GetDisplayName()</span>
+                                                </span>
+                                            </div>
+                                            @if (details.CanManageResponsibles)
+                                            {
+                                                <div class="sge-row-actions">
+                                                    <RowAction Label="Editar" Icon="edit" OnClick="() => OpenEdit(responsible)" />
+                                                    <RowAction Label="Quitar" Icon="user-delete" Danger OnClick="() => RemoveAsync(responsible)"
+                                                               ConfirmTitle="@($"¿Quitar a {responsible.Name} {responsible.Surname} como responsable? Su cuenta se conserva.")" />
+                                                </div>
+                                            }
+                                        </div>
+                                        <dl class="sge-students__contact">
+                                            <dt>DNI</dt>
+                                            <dd>@(responsible.Dni ?? "Sin cargar")</dd>
+                                            <dt>Celular</dt>
+                                            <dd>
+                                                @if (responsible.CellPhoneNumber is not null)
+                                                {
+                                                    <a href="@($"tel:{responsible.CellPhoneNumber}")">@responsible.CellPhoneNumber</a>
+                                                }
+                                                else
+                                                {
+                                                    @("Sin cargar")
+                                                }
+                                            </dd>
+                                            @if (responsible.Email is not null)
+                                            {
+                                                <dt>Correo</dt>
+                                                <dd><a href="@($"mailto:{responsible.Email}")">@responsible.Email</a></dd>
+                                            }
+                                        </dl>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+    </ChildContent>
+</SgePage>
+
+@if (formVisible)
+{
+    <Modal Visible="formVisible" Title="@(editingId is null ? "Agregar responsable" : "Editar responsable")" Footer="null" OnCancel="CloseForm">
+        <Form Model="@form" OnFinish="SaveAsync" Layout="@FormLayout.Vertical" Context="f">
+            <FormItem Label="DNI" Help="@(editingId is null ? "Solo números. Si ya es responsable de otro estudiante, se completan sus datos." : "El DNI solo lo puede cambiar el administrador.")">
+                @if (editingId is null)
+                {
+                    <div class="sge-students__dni">
+                        <Input @bind-Value="f.Dni" @bind-Value:after="OnDniChanged" OnPressEnter="LookupAsync" />
+                        <Button OnClick="LookupAsync" Loading="lookingUp">Buscar</Button>
+                    </div>
+                }
+                else
+                {
+                    <Input @bind-Value="f.Dni" Disabled />
+                }
+            </FormItem>
+
+            @if (lookup?.Status == ResponsibleLookupStatus.OtherRole)
+            {
+                <Alert Type="AlertType.Error" ShowIcon Message="Ese DNI es de una cuenta con otro rol (personal o estudiante): no puede ser responsable." Style="margin-bottom: 16px;" />
+            }
+            else if (lookup?.Status == ResponsibleLookupStatus.AlreadyLinked)
+            {
+                <Alert Type="AlertType.Warning" ShowIcon Message="@($"{lookup.DisplayName} ya es responsable de este estudiante.")" Style="margin-bottom: 16px;" />
+            }
+
+            @if (ShowDataFields)
+            {
+                @if (lookup?.Status == ResponsibleLookupStatus.Existing)
+                {
+                    <Alert Type="AlertType.Info" ShowIcon Style="margin-bottom: 16px;"
+                           Message="Ya tiene cuenta como responsable (por ejemplo, de un hermano). Se va a vincular con este estudiante; si corregís sus datos, se actualizan en su cuenta." />
+                }
+                <FormItem Label="Nombre">
+                    <Input @bind-Value="f.Name" />
+                </FormItem>
+                <FormItem Label="Apellido">
+                    <Input @bind-Value="f.Surname" />
+                </FormItem>
+                <FormItem Label="Celular">
+                    <Input @bind-Value="f.CellPhoneNumber" Type="InputType.Tel" />
+                </FormItem>
+                <FormItem Label="Correo (opcional)">
+                    <Input @bind-Value="f.Email" Type="InputType.Email" />
+                </FormItem>
+                <FormItem Label="Nivel" Help="@LevelHelp(f.Level)">
+                    <Select TItem="ResponsibleLevel" TItemValue="ResponsibleLevel" @bind-Value="f.Level">
+                        <SelectOptions>
+                            @foreach (var level in Enum.GetValues<ResponsibleLevel>())
+                            {
+                                <SelectOption TItem="ResponsibleLevel" TItemValue="ResponsibleLevel" Value="@level" Label="@level.GetDisplayName()" />
+                            }
+                        </SelectOptions>
+                    </Select>
+                </FormItem>
+                <FormItem Label="Vínculo">
+                    <Select TItem="ResponsibleRelationship" TItemValue="ResponsibleRelationship" @bind-Value="f.Relationship">
+                        <SelectOptions>
+                            @foreach (var relationship in Enum.GetValues<ResponsibleRelationship>())
+                            {
+                                <SelectOption TItem="ResponsibleRelationship" TItemValue="ResponsibleRelationship" Value="@relationship" Label="@relationship.GetDisplayName()" />
+                            }
+                        </SelectOptions>
+                    </Select>
+                </FormItem>
+                @if (lookup?.Status == ResponsibleLookupStatus.New)
+                {
+                    <Alert Type="AlertType.Info" ShowIcon Style="margin-bottom: 16px;"
+                           Message="Se crea su cuenta: inicia sesión con su DNI como usuario y contraseña, y la tiene que cambiar la primera vez." />
+                }
+            }
+
+            <FormItem>
+                <Space>
+                    <SpaceItem>
+                        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="saving" Disabled="@(!ShowDataFields)">Guardar</Button>
+                    </SpaceItem>
+                    <SpaceItem>
+                        <Button OnClick="CloseForm">Cancelar</Button>
+                    </SpaceItem>
+                </Space>
+            </FormItem>
+        </Form>
+    </Modal>
+}
+
+@code {
+    private List<StudentSearchItemViewModel> results = new();
+    private List<SchoolYearOptionViewModel> schoolYears = new();
+    private List<DivisionOptionViewModel> divisions = new();
+    private string? searchText;
+    private string? selectedYearId;
+    private string? selectedDivisionId;
+    private bool searching;
+    private int searchVersion;
+
+    private string? selectedId;
+    private StudentDetailsViewModel? details;
+    private bool loadingDetails;
+
+    private bool formVisible;
+    private bool saving;
+    private bool lookingUp;
+    private string? editingId;
+    private ResponsibleFormViewModel form = new();
+    private ResponsibleLookupViewModel? lookup;
+
+    private IEnumerable<DivisionOptionViewModel> DivisionsForSelectedYear =>
+        int.TryParse(selectedYearId, out var yearId) ? divisions.Where(d => d.SchoolYearId == yearId) : [];
+
+    private string ResultCountLabel => searching ? string.Empty
+        : results.Count == 1 ? "1 estudiante" : $"{results.Count} estudiantes";
+
+    // Al agregar, los datos se piden después de buscar el DNI; al editar, siempre
+    private bool ShowDataFields => editingId is not null
+        || lookup?.Status is ResponsibleLookupStatus.New or ResponsibleLookupStatus.Existing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        schoolYears = Mapper.Map<List<SchoolYearOptionViewModel>>(await SchoolEnrollment.GetSchoolYearsAsync());
+        divisions = Mapper.Map<List<DivisionOptionViewModel>>(await SchoolEnrollment.GetDivisionOptionsAsync());
+        await SearchAsync();
+    }
+
+    private async Task OnSearchTextChanged(string? value)
+    {
+        searchText = value;
+        await SearchAsync();
+    }
+
+    private async Task OnYearChanged()
+    {
+        selectedDivisionId = null;
+        await SearchAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        // Si se escribe rápido, solo vale la última búsqueda
+        var version = ++searchVersion;
+        searching = true;
+        var found = await Students.SearchAsync(
+            searchText,
+            int.TryParse(selectedYearId, out var yearId) ? yearId : null,
+            int.TryParse(selectedDivisionId, out var divisionId) ? divisionId : null);
+        if (version != searchVersion) return;
+        results = Mapper.Map<List<StudentSearchItemViewModel>>(found);
+        searching = false;
+    }
+
+    private Task OnRowClick(RowData<StudentSearchItemViewModel> row) => ShowDetailsAsync(row.Data.Id);
+
+    private async Task ShowDetailsAsync(string studentId)
+    {
+        if (selectedId != studentId) details = null;
+        selectedId = studentId;
+        loadingDetails = true;
+        var found = await Students.GetDetailsAsync(studentId);
+        if (selectedId != studentId) return;
+        details = found is null ? null : Mapper.Map<StudentDetailsViewModel>(found);
+        loadingDetails = false;
+        if (found is null)
+        {
+            selectedId = null;
+            await Message.WarningAsync("El estudiante ya no existe.");
+        }
+    }
+
+    private void CloseDetails()
+    {
+        selectedId = null;
+        details = null;
+    }
+
+    private static string StudentMeta(StudentSearchItemViewModel student) =>
+        string.Join(" · ", new[] { student.Dni is null ? null : $"DNI {student.Dni}", student.Course, student.Shift?.GetDisplayName() }
+            .Where(part => part is not null));
+
+    private static TagColor LevelColor(ResponsibleLevel level) => level switch
+    {
+        ResponsibleLevel.LegalGuardian => TagColor.Blue,
+        ResponsibleLevel.PickupAuthorized => TagColor.Green,
+        _ => TagColor.Default
+    };
+
+    private static string LevelHelp(ResponsibleLevel level) => level switch
+    {
+        ResponsibleLevel.LegalGuardian => "Responsable legal del estudiante. Puede retirarlo.",
+        ResponsibleLevel.PickupAuthorized => "Puede retirar al estudiante, sin ser su tutor legal.",
+        _ => "Familiar de contacto. No está autorizado a retirarlo."
+    };
+
+    // ---------- Responsables ----------
+
+    private void OpenAdd()
+    {
+        editingId = null;
+        lookup = null;
+        form = new ResponsibleFormViewModel();
+        formVisible = true;
+    }
+
+    private void OpenEdit(StudentResponsibleViewModel responsible)
+    {
+        editingId = responsible.Id;
+        lookup = null;
+        form = new ResponsibleFormViewModel
+        {
+            Dni = responsible.Dni ?? string.Empty,
+            Name = responsible.Name,
+            Surname = responsible.Surname,
+            CellPhoneNumber = responsible.CellPhoneNumber,
+            Email = responsible.Email,
+            Level = responsible.Level,
+            Relationship = responsible.Relationship
+        };
+        formVisible = true;
+    }
+
+    private void CloseForm() => formVisible = false;
+
+    // Si se cambia el DNI después de buscarlo, hay que volver a buscar
+    private void OnDniChanged() => lookup = null;
+
+    private async Task LookupAsync()
+    {
+        if (details is null) return;
+        if (!System.Text.RegularExpressions.Regex.IsMatch(form.Dni, "^[0-9]{6,9}$"))
+        {
+            await Message.WarningAsync("El DNI tiene que tener solo números (entre 6 y 9).");
+            return;
+        }
+
+        lookingUp = true;
+        var found = await Students.LookupResponsibleAsync(details.Id, form.Dni);
+        lookingUp = false;
+        if (found is null)
+        {
+            await Message.ErrorAsync("Solo el preceptor titular de la división puede agregar responsables.");
+            return;
+        }
+
+        lookup = Mapper.Map<ResponsibleLookupViewModel>(found);
+        if (lookup.Status is ResponsibleLookupStatus.Existing or ResponsibleLookupStatus.AlreadyLinked)
+        {
+            form.Name = lookup.Name ?? string.Empty;
+            form.Surname = lookup.Surname ?? string.Empty;
+            form.CellPhoneNumber = lookup.CellPhoneNumber;
+            form.Email = lookup.Email;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (details is null) return;
+        saving = true;
+        var data = Mapper.Map<ResponsibleFormDto>(form);
+        var result = editingId is null
+            ? await Students.AddResponsibleAsync(details.Id, data)
+            : await Students.UpdateResponsibleAsync(details.Id, editingId, data);
+        saving = false;
+
+        if (!result.Succeeded)
+        {
+            await Message.ErrorAsync(result.Error ?? "No se pudo guardar el responsable.");
+            return;
+        }
+
+        formVisible = false;
+        // Primero se actualiza la ficha: el aviso espera a cerrarse antes de volver
+        await ShowDetailsAsync(details.Id);
+        _ = Message.SuccessAsync(editingId is null ? "Responsable agregado." : "Responsable actualizado.");
+    }
+
+    private async Task RemoveAsync(StudentResponsibleViewModel responsible)
+    {
+        if (details is null) return;
+        var result = await Students.RemoveResponsibleAsync(details.Id, responsible.Id);
+        if (!result.Succeeded)
+        {
+            await Message.ErrorAsync(result.Error ?? "No se pudo quitar al responsable.");
+            return;
+        }
+        await ShowDetailsAsync(details.Id);
+        _ = Message.SuccessAsync("Responsable quitado.");
+    }
+}

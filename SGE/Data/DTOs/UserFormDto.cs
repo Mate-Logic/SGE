@@ -41,7 +41,7 @@ namespace SGE.Data.DTOs
 
         private string? email;
 
-        /// <summary>Celular, obligatorio para los tutores. Un texto vacío se guarda como null para que no falle la validación.</summary>
+        /// <summary>Celular, obligatorio para los responsables. Un texto vacío se guarda como null para que no falle la validación.</summary>
         [Phone(ErrorMessage = "El celular no es válido.")]
         [StringLength(30, ErrorMessage = "El celular puede tener hasta 30 caracteres.")]
         public string? CellPhoneNumber
@@ -52,10 +52,10 @@ namespace SGE.Data.DTOs
 
         private string? cellPhoneNumber;
 
-        /// <summary>Fecha de nacimiento. Obligatoria para estudiantes y personal; los tutores no la tienen.</summary>
+        /// <summary>Fecha de nacimiento. Obligatoria para estudiantes y personal; los responsables no la tienen.</summary>
         public DateOnly? BirthDate { get; set; }
 
-        /// <summary>Correo educativo asignado por la escuela (todos los roles salvo los tutores). Opcional.</summary>
+        /// <summary>Correo educativo asignado por la escuela (todos los roles salvo los responsables). Opcional.</summary>
         [EmailAddress(ErrorMessage = "El correo educativo no es válido.")]
         [StringLength(255)]
         public string? EducationalEmail
@@ -86,16 +86,16 @@ namespace SGE.Data.DTOs
 
         public bool IsAdmin { get; set; }
 
-        /// <summary>Celular obligatorio para tutores y fecha de nacimiento para estudiantes y personal.</summary>
+        /// <summary>Celular obligatorio para responsables y fecha de nacimiento para estudiantes y personal.</summary>
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-            var needsBirthDate = !string.IsNullOrWhiteSpace(FunctionalRole) && FunctionalRole != AppRoles.Tutor;
+            var needsBirthDate = !string.IsNullOrWhiteSpace(FunctionalRole) && FunctionalRole != AppRoles.Responsable;
             if (needsBirthDate && BirthDate is null)
                 yield return new ValidationResult("Ingresá la fecha de nacimiento.", new[] { nameof(BirthDate) });
             if (BirthDate > DateOnly.FromDateTime(DateTime.Today))
                 yield return new ValidationResult("La fecha de nacimiento no puede ser futura.", new[] { nameof(BirthDate) });
-            if (FunctionalRole == AppRoles.Tutor && string.IsNullOrWhiteSpace(CellPhoneNumber))
-                yield return new ValidationResult("Ingresá el celular del tutor.", new[] { nameof(CellPhoneNumber) });
+            if (FunctionalRole == AppRoles.Responsable && string.IsNullOrWhiteSpace(CellPhoneNumber))
+                yield return new ValidationResult("Ingresá el celular del responsable.", new[] { nameof(CellPhoneNumber) });
         }
     }
 }

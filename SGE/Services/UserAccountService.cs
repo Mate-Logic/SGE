@@ -21,8 +21,17 @@ namespace SGE.Services
     {
         Task<bool> AnyUserExistsAsync();
         Task<List<UserDto>> GetUsersAsync();
-        Task<AccountResult> CreateUserAsync(UserFormDto model);
+        /// <summary>
+        /// Crea la cuenta y su Person. <paramref name="afterCreate"/> recibe el Id del usuario nuevo y
+        /// corre dentro de la misma transacción (por ejemplo, para vincular un responsable con un estudiante).
+        /// </summary>
+        Task<AccountResult> CreateUserAsync(UserFormDto model, Func<string, Task>? afterCreate = null);
         Task<AccountResult> UpdateUserAsync(UserFormDto model, string currentUserId);
+        /// <summary>
+        /// Actualiza nombre, apellido, correo y celular de una cuenta con rol Responsable (el DNI y el rol no
+        /// cambian). <paramref name="afterUpdate"/> corre dentro de la misma transacción.
+        /// </summary>
+        Task<AccountResult> UpdateResponsibleAsync(UserFormDto model, Func<Task>? afterUpdate = null);
         Task<AccountResult> ResetPasswordAsync(string userId);
         Task<AccountResult> SetLockedAsync(string userId, bool locked, string currentUserId);
         Task<AccountResult> DeleteUserAsync(string userId, string currentUserId);
@@ -116,7 +125,7 @@ namespace SGE.Services
             }).ToList();
         }
 
-        public async Task<AccountResult> CreateUserAsync(UserFormDto model)
+        public async Task<AccountResult> CreateUserAsync(UserFormDto model, Func<string, Task>? afterCreate = null)
         {
             if (Validate(model) is { } invalid) return invalid;
             if (ValidateRole(model) is { } invalidRole) return invalidRole;
@@ -146,6 +155,8 @@ namespace SGE.Services
                 if (!roles.Succeeded) return Fail(roles);
 
                 await SyncPersonAsync(user, model);
+                if (afterCreate is not null)
+                    await afterCreate(user.Id);
                 logger.LogInformation("Usuario {UserName} creado.", user.UserName);
                 return AccountResult.Ok();
             });
@@ -205,6 +216,44 @@ namespace SGE.Services
 
                 // Invalida las sesiones abiertas para que tomen los roles y datos nuevos.
                 await userManager.UpdateSecurityStampAsync(user);
+                return AccountResult.Ok();
+            });
+        }
+
+        public async Task<AccountResult> UpdateResponsibleAsync(UserFormDto model, Func<Task>? afterUpdate = null)
+        {
+            if (model.Id is null) return AccountResult.Fail("Falta el responsable a modificar.");
+            var user = await userManager.FindByIdAsync(model.Id);
+            if (user is null) return AccountResult.Fail("El responsable ya no existe.");
+            if (!await userManager.IsInRoleAsync(user, AppRoles.Responsable))
+                return AccountResult.Fail("La cuenta ya no tiene el rol de responsable.");
+
+            // El DNI (usuario) y el rol no se cambian desde acá: solo el administrador
+            model.UserName = user.UserName ?? string.Empty;
+            model.FunctionalRole = AppRoles.Responsable;
+            model.IsAdmin = await userManager.IsInRoleAsync(user, AppRoles.Administrador);
+            if (Validate(model) is { } invalid) return invalid;
+            if (ValidateRole(model) is { } invalidRole) return invalidRole;
+            if (await ValidateStudentAsync(model) is { } invalidStudent) return invalidStudent;
+            model.EducationalEmail = null;
+
+            return await InTransactionAsync(async () =>
+            {
+                var newEmail = NullIfEmpty(model.Email);
+                if (!string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))
+                {
+                    var email = await userManager.SetEmailAsync(user, newEmail);
+                    if (!email.Succeeded) return Fail(email);
+                }
+
+                user.Name = model.Name.Trim();
+                user.Surname = model.Surname.Trim();
+                var updated = await userManager.UpdateAsync(user);
+                if (!updated.Succeeded) return Fail(updated);
+
+                await SyncPersonAsync(user, model);
+                if (afterUpdate is not null)
+                    await afterUpdate();
                 return AccountResult.Ok();
             });
         }
@@ -333,8 +382,8 @@ namespace SGE.Services
             // La responsabilidad de computadoras es propia del EMATP; para otros roles se descarta
             if (model.FunctionalRole != AppRoles.Ematp)
                 model.ManagesComputers = false;
-            // Los tutores no son personal ni estudiantes: no llevan fecha de nacimiento
-            if (model.FunctionalRole == AppRoles.Tutor)
+            // Los responsables no son personal ni estudiantes: no llevan fecha de nacimiento
+            if (model.FunctionalRole == AppRoles.Responsable)
                 model.BirthDate = null;
             return null;
         }
@@ -398,7 +447,7 @@ namespace SGE.Services
         }
 
         /// <summary>
-        /// Correo educativo: no lo tienen los tutores (ni los usuarios sin rol en la escuela) y no
+        /// Correo educativo: no lo tienen los responsables (ni los usuarios sin rol en la escuela) y no
         /// puede tenerlo otra persona.
         /// </summary>
         private async Task<AccountResult?> ValidateEducationalEmailAsync(UserFormDto model)
@@ -555,7 +604,7 @@ namespace SGE.Services
                     DivisionId = model.DivisionId,
                     OrientationId = model.OrientationId
                 },
-                TypePerson.Tutor => new Tutor(),
+                TypePerson.Responsible => new Responsible(),
                 _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Tipo de persona sin rol funcional.")
             };
             person.PersonId = user.Id;

@@ -15,7 +15,7 @@ namespace SGE.Services
     {
         /// <summary>
         /// Datos de la persona conectada y el estado de su correo educativo.
-        /// Null si no tiene un rol que pueda tener correo educativo (por ejemplo, los tutores).
+        /// Null si no tiene un rol que pueda tener correo educativo (por ejemplo, los responsables).
         /// </summary>
         Task<EducationalEmailStatusDto?> GetMyStatusAsync();
         /// <summary>Pide el correo educativo para la persona conectada.</summary>
@@ -24,7 +24,7 @@ namespace SGE.Services
 
     /// <summary>
     /// Solicitud del correo educativo del lado de quien lo pide: cualquier rol de la escuela salvo los
-    /// tutores. La gestión (completarla y cargar el correo creado) la hace el EMATP desde las
+    /// responsables. La gestión (completarla y cargar el correo creado) la hace el EMATP desde las
     /// peticiones (RequestService).
     /// </summary>
     public class EducationalEmailService(
@@ -91,10 +91,10 @@ namespace SGE.Services
             return OperationResult.Ok();
         }
 
-        /// <summary>La persona, si su rol puede tener correo educativo (todos salvo los tutores).</summary>
+        /// <summary>La persona, si su rol puede tener correo educativo (todos salvo los responsables).</summary>
         private IQueryable<Person> CanHaveEducationalEmail(string personId) =>
             context.People.AsNoTracking()
-                .Where(p => p.PersonId == personId && p.TypePerson != TypePerson.Tutor);
+                .Where(p => p.PersonId == personId && p.TypePerson != TypePerson.Responsible);
 
         /// <summary>Solicitudes de correo de la persona que todavía no se completaron.</summary>
         private IQueryable<EducationalEmailRequest> OpenRequests(string personId) =>

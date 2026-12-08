@@ -1,0 +1,279 @@
+/* Buscador de estudiantes: lista a la izquierda y ficha a la derecha. Cada panel tiene su propio
+   scroll; la página no. En pantallas angostas se ve una cosa por vez (la ficha tiene «Volver»). */
+
+.sge-students {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 440px) !important;
+    gap: 16px !important;
+}
+
+.sge-students__list {
+    min-height: 0 !important;
+    min-width: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+.sge-students__filters {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+}
+
+.sge-students__filters ::deep .sge-students__search {
+    width: 260px !important;
+    max-width: 100% !important;
+}
+
+.sge-students__filters ::deep .sge-students__filter {
+    width: 170px !important;
+}
+
+.sge-students__count {
+    margin-left: auto !important;
+    font-size: 13px !important;
+    color: var(--sge-text-secondary) !important;
+}
+
+.sge-students__list ::deep .sge-students__row {
+    cursor: pointer !important;
+}
+
+.sge-students__list ::deep .sge-students__name {
+    display: block !important;
+}
+
+/* DNI, curso y turno debajo del nombre: solo en el celular, donde no entran las columnas */
+.sge-students__list ::deep .sge-students__meta {
+    display: none !important;
+    font-size: 12px !important;
+    color: var(--sge-text-secondary) !important;
+}
+
+.sge-students__list ::deep .sge-table .ant-table-tbody > tr.sge-students__row--active > td {
+    background: var(--ant-primary-1) !important;
+    box-shadow: inset 0 -1px 0 var(--sge-border) !important;
+}
+
+.sge-students__list ::deep .sge-table .ant-table-tbody > tr.sge-students__row--active > td:first-child {
+    box-shadow: inset 3px 0 0 var(--ant-primary-color), inset 0 -1px 0 var(--sge-border) !important;
+}
+
+/* ===== Ficha del estudiante ===== */
+
+.sge-students__detail {
+    min-height: 0 !important;
+    min-width: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: var(--sge-surface) !important;
+    border: 1px solid var(--sge-border) !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+}
+
+.sge-students__placeholder {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 24px !important;
+}
+
+.sge-students__detail-header {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 14px 16px !important;
+    border-bottom: 1px solid var(--sge-border) !important;
+}
+
+.sge-students__detail-title {
+    min-width: 0 !important;
+}
+
+.sge-students__detail-title h2 {
+    margin: 0 !important;
+    font-size: 17px !important;
+    font-weight: 600 !important;
+    line-height: 1.3 !important;
+    color: var(--sge-text) !important;
+}
+
+.sge-students__detail-title span {
+    font-size: 13px !important;
+    color: var(--sge-text-secondary) !important;
+}
+
+/* «Volver» solo hace falta cuando la lista y la ficha no entran juntas */
+.sge-students__detail-header ::deep .sge-students__back {
+    display: none !important;
+}
+
+.sge-students__detail-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow: auto !important;
+    padding: 16px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+}
+
+.sge-students__section-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    margin-top: 8px !important;
+}
+
+.sge-students__section-header h3 {
+    margin: 0 !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    color: var(--sge-text) !important;
+}
+
+.sge-students__muted {
+    margin: 0 !important;
+    font-size: 13px !important;
+    color: var(--sge-text-secondary) !important;
+}
+
+.sge-students__responsibles {
+    list-style: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+}
+
+.sge-students__responsible {
+    padding: 10px 12px !important;
+    border: 1px solid var(--sge-border) !important;
+    border-radius: 8px !important;
+    background: var(--sge-bg) !important;
+}
+
+.sge-students__responsible-head {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+}
+
+.sge-students__responsible-name {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    color: var(--sge-text) !important;
+}
+
+.sge-students__responsible-kind {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+    margin-top: 4px !important;
+}
+
+.sge-students__contact {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) !important;
+    gap: 2px 12px !important;
+    margin: 8px 0 0 !important;
+    font-size: 13px !important;
+}
+
+.sge-students__contact dt {
+    color: var(--sge-text-secondary) !important;
+}
+
+.sge-students__contact dd {
+    margin: 0 !important;
+    color: var(--sge-text) !important;
+    overflow-wrap: anywhere !important;
+}
+
+/* ===== Formulario de responsable ===== */
+
+.sge-students__dni {
+    display: flex !important;
+    gap: 8px !important;
+}
+
+/* ===== Pantallas angostas: lista o ficha ===== */
+
+@media (max-width: 991px) {
+    .sge-students {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    .sge-students__detail {
+        display: none !important;
+    }
+
+    .sge-students--detail .sge-students__list {
+        display: none !important;
+    }
+
+    .sge-students--detail .sge-students__detail {
+        display: flex !important;
+    }
+
+    .sge-students__detail-header ::deep .sge-students__back {
+        display: inline-flex !important;
+    }
+}
+
+/* ===== Celulares ===== */
+
+@media (max-width: 640px) {
+    .sge-students__filters ::deep .sge-students__search {
+        width: 100% !important;
+    }
+
+    .sge-students__filters ::deep .sge-students__filter {
+        flex: 1 1 calc(50% - 4px) !important;
+        width: auto !important;
+        min-width: 0 !important;
+    }
+
+    .sge-students__count {
+        flex: 1 1 100% !important;
+        margin-left: 0 !important;
+    }
+
+    .sge-students__list ::deep .sge-students__col-wide {
+        display: none !important;
+    }
+
+    /* Ant Design reserva el ancho de cada columna en el colgroup aunque las celdas estén ocultas */
+    .sge-students__list ::deep .ant-table colgroup col:nth-child(n+2) {
+        width: 0 !important;
+        min-width: 0 !important;
+    }
+
+    .sge-students__list ::deep .sge-students__meta {
+        display: block !important;
+    }
+
+    .sge-students__detail-header {
+        padding: 10px 12px !important;
+    }
+
+    .sge-students__detail-body {
+        padding: 12px !important;
+    }
+
+    /* El botón «Agregar responsable» baja debajo del título si no entra */
+    .sge-students__section-header {
+        flex-wrap: wrap !important;
+    }
+}
